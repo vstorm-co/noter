@@ -34,6 +34,9 @@ system settings, glass is off.
 - **Text size:** from 13 to 20 points. Headings, checkboxes and pictures in the text grow with it; the title of the note
   does not.
 - **Line width:** narrow, normal or wide.
+- **Text cursor:** thin, regular or thick; blue, the color of the text, or gray; blinking or steady. Changes show at once
+  in the preview and in the open note. The cursor has the same height in every line, empty or not, and is taller only in
+  headings. If the system is set to a cursor that does not blink, it stays steady in Noter too.
 
 ## Sync
 

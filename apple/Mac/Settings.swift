@@ -184,6 +184,7 @@ struct EditorSettings: View {
                 }
                 .pickerStyle(.segmented)
             }
+            CaretSettings()
         }
     }
 }

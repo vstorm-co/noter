@@ -84,7 +84,8 @@ struct MarkdownStyle {
             at = NSMaxRange(line)
         }
         // Emoji and other characters missing from the system font need their own font again.
-        storage.fixAttributes(in: range)
+        // The other things `fixAttributes` corrects do not occur here, and looking for them reads the whole note.
+        storage.fixFontAttribute(in: range)
     }
 
     /// Returns whether the next line is inside a code fence.
@@ -139,10 +140,12 @@ struct MarkdownStyle {
             if let found = first(Self.heading) {
                 let level = found.range(at: 1).length
                 let size: CGFloat = [22, 18, 16][min(level, 3) - 1]
-                let next = neighbour(NSMaxRange(line)).trimmingCharacters(in: .whitespacesAndNewlines)
+                let next = neighbour(NSMaxRange(line))
+                // At the end of the note the next line is about to be written, and should not move then.
+                let isApart = !next.isEmpty && next.allSatisfy(\.isWhitespace)
                 storage.addAttributes([
                     .font: NSFont.systemFont(ofSize: size, weight: .semibold), .kern: -0.01 * size,
-                    .paragraphStyle: Self.paragraph(height: level == 1 ? 30 : 24, before: Self.gap, after: next.isEmpty ? 0 : 7),
+                    .paragraphStyle: Self.paragraph(height: level == 1 ? 30 : 24, before: Self.gap, after: isApart ? 0 : 7),
                 ], range: line)
                 hide(found.range)
             }
