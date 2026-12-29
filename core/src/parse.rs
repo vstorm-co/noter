@@ -114,6 +114,15 @@ fn is_tag(tag: &str) -> bool {
     tag.chars().any(|c| !c.is_ascii_digit() && c != '/')
 }
 
+/// The Markdown of a task up to its dates and other fields.
+pub fn task_name(content: &str) -> &str {
+    const MARKS: [char; 20] = [
+        '📅', '🕒', '🔁', '⌛', '➕', '✅', '🆔', '🛫', '🏷', '📄', '⏫', '❌', '📜', '⏳', '⛔', '🏁', '🔺', '🔼',
+        '🔽', '⏬',
+    ];
+    content[..content.find(MARKS).unwrap_or(content.len())].trim()
+}
+
 pub fn parse(text: &str) -> Parsed {
     let mut out = Parsed::default();
     let mut start = 0;
@@ -187,12 +196,7 @@ pub fn parse(text: &str) -> Parsed {
         if let Some(task) = TASK.captures(line) {
             let content = &task[2];
             let first = |re: &Regex| re.captures(content).map(|c| c[1].to_owned());
-            const MARKS: [char; 20] = [
-                '📅', '🕒', '🔁', '⌛', '➕', '✅', '🆔', '🛫', '🏷', '📄', '⏫', '❌', '📜', '⏳', '⛔', '🏁', '🔺',
-                '🔼', '🔽', '⏬',
-            ];
-            let end = content.find(MARKS).unwrap_or(content.len());
-            let name = plain(&content[..end]);
+            let name = plain(task_name(content));
             out.tasks.push(Checkbox {
                 line: (text[..start].matches('\n').count() + number) as u32,
                 // Dates may also be written before the name.

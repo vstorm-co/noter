@@ -270,7 +270,7 @@ fn card_text(text: &str, card: &Card) -> String {
 /// The first line up to its dates and other fields.
 fn head(card_text: &str) -> String {
     let first = card_text.lines().next().unwrap_or_default();
-    let task = parse::parse(&format!("- [ ] {first}")).tasks.pop().map(|t| t.text).unwrap_or_default();
+    let task = parse::task_name(first);
     let end = ["@{", "@[["].iter().filter_map(|mark| task.find(mark)).min().unwrap_or(task.len());
     task[..end].trim().to_owned()
 }

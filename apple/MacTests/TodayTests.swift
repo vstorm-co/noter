@@ -165,7 +165,7 @@ import Testing
 }
 
 /// The user's own switch is neither read nor changed, and nothing stays on disk.
-private nonisolated final class MemoryDefaults: UserDefaults, @unchecked Sendable {
+private nonisolated final class MemoryDefaults: UserDefaults {
     private var on = false
     override func bool(forKey key: String) -> Bool { on }
     override func set(_ value: Bool, forKey key: String) { on = value }
