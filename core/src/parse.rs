@@ -18,7 +18,12 @@ pub struct Checkbox {
     pub done: bool,
     /// ISO date after `📅`, as in the Tasks and Planner plugins.
     pub due: Option<String>,
+    /// `HH:MM`, so that times sort as text.
     pub time: Option<String>,
+    /// The rule after `🔁`, even one that is not understood.
+    pub repeats: Option<String>,
+    /// The whole line. A task is changed only while its line still reads like this.
+    pub source: String,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -49,6 +54,7 @@ macro_rules! pattern {
         static $name: LazyLock<Regex> = LazyLock::new(|| Regex::new($re).unwrap());
     };
 }
+pub(crate) use pattern;
 pattern!(TAG, r"(?:^|[\s(])#([\p{L}\p{N}_][\p{L}\p{N}_/-]*)");
 pattern!(WIKI, r"(!?)\[\[([^\[\]|#\n]+)(?:#[^\[\]|\n]*)?(?:\|[^\[\]\n]*)?\]\]");
 pattern!(INLINE, r"(!?)\[[^\[\]\n]*\]\(([^()\s#]+)(?:#[^()\s]*)?\)");
@@ -181,17 +187,21 @@ pub fn parse(text: &str) -> Parsed {
         if let Some(task) = TASK.captures(line) {
             let content = &task[2];
             let first = |re: &Regex| re.captures(content).map(|c| c[1].to_owned());
-            let end = ['📅', '🕒', '🔁', '⌛', '➕', '✅', '🆔', '🛫', '🏷', '📄', '⏫', '❌', '📜']
-                .iter()
-                .filter_map(|mark| content.find(*mark))
-                .min()
-                .unwrap_or(content.len());
+            const MARKS: [char; 20] = [
+                '📅', '🕒', '🔁', '⌛', '➕', '✅', '🆔', '🛫', '🏷', '📄', '⏫', '❌', '📜', '⏳', '⛔', '🏁', '🔺',
+                '🔼', '🔽', '⏬',
+            ];
+            let end = content.find(MARKS).unwrap_or(content.len());
+            let name = plain(&content[..end]);
             out.tasks.push(Checkbox {
                 line: (text[..start].matches('\n').count() + number) as u32,
-                text: content[..end].trim().to_owned(),
+                // Dates may also be written before the name.
+                text: if name.is_empty() { plain(content) } else { name },
                 done: matches!(&task[1], "x" | "X" | "-"),
                 due: first(&DUE).filter(|d| d.parse::<jiff::civil::Date>().is_ok()),
-                time: first(&TIME),
+                time: first(&TIME).and_then(|t| crate::task::clock(&t)),
+                repeats: crate::task::repeat_rule(content),
+                source: line.to_owned(),
             });
         }
     }
@@ -288,7 +298,7 @@ mod tests {
     #[test]
     fn dated_task_uses_the_planner_format() {
         let note = parse(
-            "---\na: 1\n---\n- [ ] Zadzwonić do Oli 📅 2026-12-30 🕒 15:00\n- [x] Zrobione\n- [ ] Zła data 📅 2026-13-40\n",
+            "---\na: 1\n---\n- [ ] Zadzwonić do **Oli** 🔁 every day 📅 2026-12-30 🕒 9:00\n- [x] Zrobione\n- [ ] Zła data 📅 2026-13-40\n",
         );
         assert_eq!(
             note.tasks[0],
@@ -297,7 +307,9 @@ mod tests {
                 text: "Zadzwonić do Oli".into(),
                 done: false,
                 due: Some("2026-12-30".into()),
-                time: Some("15:00".into())
+                time: Some("09:00".into()),
+                repeats: Some("every day".into()),
+                source: "- [ ] Zadzwonić do **Oli** 🔁 every day 📅 2026-12-30 🕒 9:00".into(),
             }
         );
         assert!(note.tasks[1].done);

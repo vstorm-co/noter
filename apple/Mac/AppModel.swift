@@ -63,6 +63,7 @@ final class AppModel {
     var message: String?
 
     @ObservationIgnored let editor = EditorProxy()
+    @ObservationIgnored let reminders = Reminders(center: SystemReminderCenter())
     @ObservationIgnored private var core: Noter?
     @ObservationIgnored private var watcher: FolderWatcher?
     @ObservationIgnored private var saveTask: Task<Void, Never>?
@@ -112,7 +113,7 @@ final class AppModel {
     }
 
     /// The index and history stay on this Mac, outside the folder that may be synced.
-    private static func dataFolder(for vault: URL) throws -> String {
+    static func dataFolder(for vault: URL) throws -> String {
         let path = vault.standardizedFileURL.resolvingSymlinksInPath().path(percentEncoded: false)
         let name = SHA256.hash(data: Data(path.utf8)).prefix(8).map { String(format: "%02x", $0) }.joined()
         let support = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
@@ -134,12 +135,19 @@ final class AppModel {
     // MARK: Lists
 
     func reload() async {
-        let today = Date.now.addingTimeInterval(7 * 86_400).formatted(.iso8601.year().month().day())
+        let nextWeek = Day.iso(adding: 7)
         guard let all = await attempt({ core in
-            (try core.notes(), try core.folders(), try core.tags(), try core.templates(), try core.trash(), try core.datedTasks(until: today))
+            (try core.notes(), try core.folders(), try core.tags(), try core.templates(), try core.trash(), try core.datedTasks(until: nextWeek))
         }) else { return }
         (notes, folders, tags, templates, trash, tasks) = all
         await updateInfo()
+        await updateReminders()
+    }
+
+    /// Later tasks count too: Noter may stay closed until they are due.
+    func updateReminders() async {
+        guard reminders.isOn, let all = await attempt({ try $0.datedTasks(until: "9999-12-31") }) else { return }
+        await reminders.update(all)
     }
 
     var visibleNotes: [NoteSummary] {
@@ -332,6 +340,32 @@ final class AppModel {
         }
     }
 
+    // MARK: Tasks
+
+    func complete(_ item: DatedTask) async -> TaskChange? {
+        let (path, task, today) = (item.path, item.task, Day.iso())
+        return await changeTask { try $0.completeTask(path: path, line: task.line, source: task.source, today: today) }
+    }
+
+    func move(_ item: DatedTask, to due: String) async -> TaskChange? {
+        let (path, task) = (item.path, item.task)
+        return await changeTask { try $0.moveTask(path: path, line: task.line, source: task.source, due: due) }
+    }
+
+    func undo(_ change: TaskChange) async -> Bool { await changeTask { try $0.undoTaskChange(change: change) } != nil }
+
+    func add(_ task: QuickTask) async -> Bool { await changeTask { try $0.addTask(task: task) } != nil }
+
+    /// Saves unsaved writing first and then reads the open note again, so that both changes stay.
+    private func changeTask<T: Sendable>(_ work: @escaping @Sendable (Noter) throws -> T) async -> T? {
+        await saveNow()
+        let result = await attempt(work)
+        if let document { await reloadDocument(document) }
+        // A refused change means that the list is older than the file.
+        if result == nil { await refresh() } else { await reload() }
+        return result
+    }
+
     // MARK: Pictures
 
     func attach(_ name: String, _ data: Data) async {
@@ -513,6 +547,8 @@ final class AppModel {
         case NoterError.NotText: report(tr("This file cannot be opened as text. It was not changed."))
         case NoterError.Io(let detail): report(tr("File error: \(detail)"))
         case NoterError.Storage(let detail): report(tr("Database error on this Mac: \(detail)"))
+        case NoterError.TaskChanged(let path): report(tr("The task has changed in “\(Self.title(of: path))”. Nothing was edited. Check it and try again."))
+        case NoterError.UnknownRepeat(let rule): report(tr("Noter does not understand the repeat rule “\(rule)”, so the task was left as it is."))
         case NoterError.Git(let detail): report("Git: \(detail)")
         default: report(error.localizedDescription)
         }

@@ -9,7 +9,7 @@ UniFFI bindings (generated)                apple/Generated
         |
 Noter: the only entry point                core/src/lib.rs
         |
-vault  parse  index  history  trash  merge  git
+vault  parse  task  index  history  trash  merge  git
 ```
 
 - **Rules live in the core.** Files, links, search, history, merging and Git are written once in Rust, for every

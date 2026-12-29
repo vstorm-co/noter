@@ -34,7 +34,8 @@ Commands work in English and Polish, whatever language the app uses.
 ## Tasks and dates
 
 Click a checkbox to complete a task. Add a due date with `/today`, or write it as `📅 2026-12-30`, with an optional
-`🕒 15:00`. The note shows it as "today 15:00" or "Friday". Dated tasks from all notes appear in **Today**.
+`🕒 15:00`. The note shows it as "today 15:00" or "Friday". Dated tasks from all notes appear in
+[Today](today.md).
 
 ## Pictures and PDFs
 

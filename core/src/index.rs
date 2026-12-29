@@ -11,7 +11,7 @@ use crate::{
     vault::{Entry, is_note, stem},
 };
 
-const SCHEMA_VERSION: i64 = 2;
+const SCHEMA_VERSION: i64 = 3;
 const PREVIEW_CHARS: usize = 140;
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
@@ -99,7 +99,8 @@ impl Index {
                  CREATE INDEX links_file ON links(file);
                  CREATE INDEX links_key ON links(key);
                  CREATE TABLE tasks(file INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
-                     line INTEGER NOT NULL, text TEXT NOT NULL, done INTEGER NOT NULL, due TEXT, time TEXT);
+                     line INTEGER NOT NULL, text TEXT NOT NULL, done INTEGER NOT NULL, due TEXT, time TEXT,
+                     repeats TEXT, source TEXT NOT NULL);
                  CREATE INDEX tasks_file ON tasks(file);",
             )?;
             db.pragma_update(None, "user_version", SCHEMA_VERSION)?;
@@ -146,8 +147,8 @@ impl Index {
         }
         for task in &parsed.tasks {
             self.db.execute(
-                "INSERT INTO tasks VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-                params![id, task.line, task.text, task.done, task.due, task.time],
+                "INSERT INTO tasks VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                params![id, task.line, task.text, task.done, task.due, task.time, task.repeats, task.source],
             )?;
         }
         Ok(())
@@ -327,12 +328,20 @@ impl Index {
     /// Open checkboxes with a date, up to and including `until`.
     pub fn dated_tasks(&self, until: &str) -> Result<Vec<DatedTask>> {
         let mut query = self.db.prepare(
-            "SELECT path, line, tasks.text, done, due, time FROM tasks JOIN files ON files.id = tasks.file
+            "SELECT path, line, tasks.text, done, due, time, repeats, source FROM tasks JOIN files ON files.id = tasks.file
              WHERE NOT done AND due IS NOT NULL AND due <= ?1 ORDER BY due, time IS NULL, time, path, line",
         )?;
         let rows = query.query_map([until], |r| {
             let path: String = r.get(0)?;
-            let task = Checkbox { line: r.get(1)?, text: r.get(2)?, done: r.get(3)?, due: r.get(4)?, time: r.get(5)? };
+            let task = Checkbox {
+                line: r.get(1)?,
+                text: r.get(2)?,
+                done: r.get(3)?,
+                due: r.get(4)?,
+                time: r.get(5)?,
+                repeats: r.get(6)?,
+                source: r.get(7)?,
+            };
             Ok(DatedTask { title: stem(&path).to_owned(), path, task })
         })?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)

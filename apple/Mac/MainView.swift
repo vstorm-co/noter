@@ -123,7 +123,7 @@ private struct Sidebar: View {
         VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: 1) {
-                    row(tr("Today"), "sun.max", .today, count: model.tasks.count { ($0.task.due ?? "") <= TodayView.today })
+                    row(tr("Today"), "sun.max", .today, count: model.tasks.count { ($0.task.due ?? "") <= Day.iso() })
                     row(tr("All Notes"), "doc.text", .all, count: model.allNotes.count)
                     HStack {
                         section(tr("Folders"))

@@ -8,6 +8,7 @@ mod history;
 mod index;
 mod merge;
 mod parse;
+mod task;
 mod text;
 mod trash;
 mod vault;
@@ -24,6 +25,7 @@ pub use history::{Version, VersionReason};
 pub use index::{Backlink, DatedTask, NoteSummary, TagCount};
 pub use merge::{DiffLine, LineKind, MergeChunk};
 pub use parse::{Checkbox, Property};
+pub use task::{QuickTask, TaskChange};
 pub use trash::TrashItem;
 
 use history::History;
@@ -88,6 +90,12 @@ pub struct NoteParts {
 pub fn split_note(text: String) -> NoteParts {
     let at = parse::body_start(&text);
     NoteParts { frontmatter: text[..at].to_owned(), body: text[at..].to_owned() }
+}
+
+/// What a phrase typed into the quick-add field means. None when it holds no task yet.
+#[uniffi::export]
+pub fn read_quick_task(input: String, today: String) -> Result<Option<QuickTask>> {
+    Ok(task::quick(&input, task::iso_date(&today)?))
 }
 
 struct State {
@@ -191,6 +199,45 @@ impl Noter {
     /// Open dated checkboxes up to an ISO date.
     pub fn dated_tasks(&self, until: String) -> Result<Vec<DatedTask>> {
         self.lock().index.dated_tasks(&until)
+    }
+
+    /// Completes the task whose line is `source`. A repeating task gets its next occurrence in the line above.
+    pub fn complete_task(&self, path: String, line: u32, source: String, today: String) -> Result<TaskChange> {
+        let today = task::iso_date(&today)?;
+        self.change_task(path, line, source, |found| task::completed(found, today))
+    }
+
+    pub fn move_task(&self, path: String, line: u32, source: String, due: String) -> Result<TaskChange> {
+        let due = task::iso_date(&due)?;
+        self.change_task(path, line, source, |found| Ok(vec![task::moved(found, due)]))
+    }
+
+    /// Puts the lines back as they were: reopens a task, returns its date, removes the next occurrence.
+    pub fn undo_task_change(&self, change: TaskChange) -> Result<()> {
+        let mut state = self.lock();
+        let now = self.vault.read(&change.path)?;
+        let old = task::replace_lines(&now, change.line, &change.after, &[&change.before])
+            .ok_or_else(|| NoterError::TaskChanged { path: change.path.clone() })?;
+        self.replace(&mut state, &change.path, &now, &old, VersionReason::Edit)
+    }
+
+    /// Adds the task to the end of `Tasks.md`, which is created when missing. Returns its path.
+    pub fn add_task(&self, task: QuickTask) -> Result<String> {
+        let (path, line) = (task::TASKS_NOTE, task::quick_line(&task));
+        let mut state = self.lock();
+        match self.vault.read(path) {
+            Ok(now) => {
+                let end = task::line_end(&now);
+                let gap = if now.is_empty() || now.ends_with('\n') { "" } else { end };
+                self.replace(&mut state, path, &now, &format!("{now}{gap}{line}{end}"), VersionReason::Edit)?;
+            }
+            Err(NoterError::NotFound { .. }) => {
+                self.vault.create(path, format!("{line}\n").as_bytes())?;
+                self.reindex(&state, path)?;
+            }
+            Err(error) => return Err(error),
+        }
+        Ok(path.to_owned())
     }
 
     pub fn read(&self, path: String) -> Result<String> {
@@ -493,6 +540,24 @@ impl Noter {
     fn reindex(&self, state: &State, path: &str) -> Result<()> {
         let text = if is_note(path) { Some(self.vault.read(path)?) } else { None };
         state.index.put(&self.vault.entry(path)?, text.as_deref())
+    }
+
+    fn change_task(
+        &self,
+        path: String,
+        line: u32,
+        source: String,
+        change: impl FnOnce(&Checkbox) -> Result<Vec<String>>,
+    ) -> Result<TaskChange> {
+        let mut state = self.lock();
+        let now = self.vault.read(&path)?;
+        let moved = || NoterError::TaskChanged { path: path.clone() };
+        let lines = change(&task::find(&now, line, &source).ok_or_else(moved)?)?;
+        let parts: Vec<&str> = lines.iter().map(String::as_str).collect();
+        let new = task::replace_lines(&now, line, &source, &parts).ok_or_else(moved)?;
+        self.replace(&mut state, &path, &now, &new, VersionReason::Edit)?;
+        let (after, added_lines) = (lines.join(task::line_end(&now)), lines.len() as u32 - 1);
+        Ok(TaskChange { path, line, before: source, after, added_lines })
     }
 
     /// History first, then the file, so the old text exists somewhere at every moment.

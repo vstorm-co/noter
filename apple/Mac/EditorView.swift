@@ -4,6 +4,8 @@ import SwiftUI
 /// Commands from menus and buttons to the editor that is on screen.
 final class EditorProxy {
     weak var textView: MarkdownTextView?
+    /// Line of the text to show once the note is on screen, counted from 0.
+    var line: Int?
     func toggleCheckbox() {
         guard let textView else { return }
         textView.toggleCheckbox(inLineAt: textView.selectedRange().location)
@@ -44,6 +46,10 @@ struct EditorView<Header: View, Footer: View>: NSViewRepresentable {
         // Both follow the document on their own; building them again would cost time on every key.
         if !coordinator.isShowing(document) { coordinator.column.set(header: AnyView(header()), footer: AnyView(footer())) }
         coordinator.show(document.body, of: document)
+        if let line = proxy.line {
+            proxy.line = nil
+            coordinator.reveal(line: line)
+        }
     }
 }
 
