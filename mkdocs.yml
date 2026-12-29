@@ -63,6 +63,7 @@ nav:
       - Write: writing.md
       - Today and tasks: today.md
       - Organise and find: organising.md
+      - Boards: boards.md
       - History, trash and conflicts: safety.md
       - Sync with Git: git-sync.md
       - Terminal and agents: agents.md

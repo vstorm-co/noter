@@ -5,13 +5,14 @@ use std::path::Path;
 use rusqlite::{Connection, OptionalExtension, params};
 
 use crate::{
+    board,
     error::Result,
     parse::{self, Checkbox},
     text::fold,
     vault::{Entry, is_note, stem},
 };
 
-const SCHEMA_VERSION: i64 = 3;
+const SCHEMA_VERSION: i64 = 4;
 const PREVIEW_CHARS: usize = 140;
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
@@ -23,6 +24,8 @@ pub struct NoteSummary {
     pub tags: Vec<String>,
     /// False for files that are not UTF-8 or are too large; they are listed but never changed.
     pub readable: bool,
+    /// A board is shown apart from notes.
+    pub board: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
@@ -87,7 +90,8 @@ impl Index {
                 "DROP TABLE IF EXISTS words; DROP TABLE IF EXISTS search; DROP TABLE IF EXISTS tags;
                  DROP TABLE IF EXISTS links; DROP TABLE IF EXISTS tasks; DROP TABLE IF EXISTS files;
                  CREATE TABLE files(id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE, key TEXT NOT NULL,
-                     modified_ms INTEGER NOT NULL, size INTEGER NOT NULL, text TEXT, preview TEXT NOT NULL);
+                     modified_ms INTEGER NOT NULL, size INTEGER NOT NULL, text TEXT, preview TEXT NOT NULL,
+                     board INTEGER NOT NULL);
                  CREATE INDEX files_key ON files(key);
                  CREATE VIRTUAL TABLE search USING fts5(title, body, tokenize = 'unicode61 remove_diacritics 0');
                  CREATE VIRTUAL TABLE words USING fts5vocab(search, row);
@@ -122,10 +126,11 @@ impl Index {
         let parsed = text.map(parse::parse).unwrap_or_default();
         let start: String = parsed.body.lines().take(20).map(parse::plain).collect::<Vec<_>>().join(" ");
         let plain = start.split_whitespace().collect::<Vec<_>>().join(" ");
+        let board = board::is_board(&parsed.properties);
         let preview: String = plain.chars().take(PREVIEW_CHARS).collect();
         self.db.execute(
-            "INSERT INTO files(path, key, modified_ms, size, text, preview) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
-            params![entry.path, link_key(&entry.path), entry.modified_ms, entry.size as i64, text, preview],
+            "INSERT INTO files(path, key, modified_ms, size, text, preview, board) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![entry.path, link_key(&entry.path), entry.modified_ms, entry.size as i64, text, preview, board],
         )?;
         let id = self.db.last_insert_rowid();
         if !is_note(&entry.path) {
@@ -145,7 +150,9 @@ impl Index {
                 params![id, link.target, link_key(&link.target), link.wiki, link.sentence],
             )?;
         }
-        for task in &parsed.tasks {
+        // Archived cards are not work to do.
+        let tasks_end = text.filter(|_| board).map_or(u32::MAX, board::end_line);
+        for task in parsed.tasks.iter().filter(|t| t.line < tasks_end) {
             self.db.execute(
                 "INSERT INTO tasks VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
                 params![id, task.line, task.text, task.done, task.due, task.time, task.repeats, task.source],
@@ -182,12 +189,20 @@ impl Index {
         let mut query = self.db.prepare_cached("SELECT tag FROM tags WHERE file = ?1")?;
         let tags = query.query_map([id], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
         Ok(self.db.query_row(
-            "SELECT path, preview, modified_ms, text IS NOT NULL FROM files WHERE id = ?1",
+            "SELECT path, preview, modified_ms, text IS NOT NULL, board FROM files WHERE id = ?1",
             [id],
             |r| {
                 let path: String = r.get(0)?;
                 let title = stem(&path).to_owned();
-                Ok(NoteSummary { path, title, preview: r.get(1)?, modified_ms: r.get(2)?, tags, readable: r.get(3)? })
+                Ok(NoteSummary {
+                    path,
+                    title,
+                    preview: r.get(1)?,
+                    modified_ms: r.get(2)?,
+                    tags,
+                    readable: r.get(3)?,
+                    board: r.get(4)?,
+                })
             },
         )?)
     }

@@ -154,3 +154,12 @@ fn tasks_are_ordered_by_day_and_timed_ones_come_first() {
     )]);
     assert_eq!(s.tasks().iter().map(|t| t.task.text.as_str()).collect::<Vec<_>>(), ["z", "a", "b", "c"]);
 }
+
+#[test]
+fn archived_cards_are_not_tasks() {
+    let board = "---\nkanban-plugin: board\n---\n\n## Plan\n\n- [ ] Nowa 📅 2026-12-29\n\n***\n\n## Archive\n\n- [ ] Stara 📅 2026-12-29\n";
+    let note = board.replace("kanban-plugin: board", "a: b");
+    let s = Setup::new(&[("board.md", board), ("note.md", &note)]);
+    let found: Vec<_> = s.tasks().iter().map(|t| format!("{} {}", t.path, t.task.text)).collect();
+    assert_eq!(found, ["board.md Nowa", "note.md Nowa", "note.md Stara"]);
+}

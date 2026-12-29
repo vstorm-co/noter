@@ -15,10 +15,11 @@ Mac app is SwiftUI with an AppKit text view (TextKit 1). iPhone, Windows, Linux 
 | Path | Contents |
 |---|---|
 | `core/src/lib.rs` | `Noter`, the only entry point to the core; each method is a use case |
-| `core/src/{vault,parse,task,index,history,trash,merge,git}.rs` | one concern each; they do not use each other's storage |
+| `core/src/{vault,parse,task,board,index,history,trash,merge,git}.rs` | one concern each; they do not use each other's storage |
 | `core/tests/` | behaviour through the public API, including a real Git remote |
 | `apple/Mac/AppModel.swift` | screen state, autosave, file watching |
 | `apple/Mac/MarkdownTextView.swift`, `MarkdownStyle.swift`, `Lists.swift`, `Caret.swift`, `SlashMenu.swift` | the editor |
+| `apple/Mac/Board.swift`, `BoardColumn.swift`, `BoardCard.swift`, `Today.swift`, `Reminders.swift` | boards and tasks |
 | `apple/Mac/Language.swift`, `Resources/pl.lproj` | text for the user |
 | `apple/Mac/Theme.swift`, `Settings.swift` | colours, sizes, glass; the settings window |
 | `apple/project.yml` | source of the Xcode project |

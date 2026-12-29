@@ -9,6 +9,9 @@ pub enum NoterError {
     AlreadyExists { path: String },
     #[error("not a readable text note: {path}")]
     NotText { path: String },
+    /// A column or card that does not exist, or an empty title or card.
+    #[error("this change does not fit the board")]
+    InvalidEdit,
     #[error("file error: {detail}")]
     Io { detail: String },
     #[error("database error: {detail}")]

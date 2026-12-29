@@ -30,6 +30,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        // A card or title still being typed is kept when its field loses focus, which SwiftUI reports a moment later.
+        sender.windows.forEach { $0.makeFirstResponder(nil) }
+        RunLoop.main.run(until: .now + 0.05)
         if model.saveBeforeQuitting() {
             model.terminals.forEach { $0.stop() }
             return .terminateNow

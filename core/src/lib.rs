@@ -2,6 +2,7 @@
 
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
+mod board;
 mod error;
 mod git;
 mod history;
@@ -19,6 +20,7 @@ use std::{
     sync::{Mutex, MutexGuard, PoisonError},
 };
 
+pub use board::{Board, BoardCard, BoardColumn, BoardEdit};
 pub use error::{NoterError, Result};
 pub use git::{GitConflict, GitOutcome, GitStatus, Side};
 pub use history::{Version, VersionReason};
@@ -96,6 +98,17 @@ pub fn split_note(text: String) -> NoteParts {
 #[uniffi::export]
 pub fn read_quick_task(input: String, today: String) -> Result<Option<QuickTask>> {
     Ok(task::quick(&input, task::iso_date(&today)?))
+}
+
+#[uniffi::export]
+pub fn read_board(text: String) -> Board {
+    board::read(&text)
+}
+
+/// The text of the board after one edit. It reaches the file through [`Noter::save`], like any other writing.
+#[uniffi::export]
+pub fn edit_board(text: String, edit: BoardEdit) -> Result<String> {
+    board::apply(&text, &edit)
 }
 
 struct State {
@@ -288,18 +301,21 @@ impl Noter {
 
     /// Creates a note, with a number in the name when it is taken. Returns its path.
     pub fn create_note(&self, folder: String, title: String, template: Option<String>) -> Result<String> {
-        let name = safe_name(&title);
-        let name = if name.is_empty() { "Untitled" } else { &name };
-        let wanted = if folder.is_empty() { format!("{name}.md") } else { format!("{folder}/{name}.md") };
-        let state = self.lock();
-        let path = self.vault.free_path(&wanted)?;
-        let text = match template {
-            Some(template) => fill_template(&self.vault.read(&template)?, stem(&path)),
-            None => String::new(),
-        };
-        self.vault.create(&path, text.as_bytes())?;
-        self.reindex(&state, &path)?;
-        Ok(path)
+        self.create_file(&folder, &title, |path| match template {
+            Some(template) => Ok(fill_template(&self.vault.read(&template)?, stem(path))),
+            None => Ok(String::new()),
+        })
+    }
+
+    /// Creates a board. The last column marks its cards as done. Returns its path.
+    pub fn create_board(&self, folder: String, title: String, columns: Vec<String>) -> Result<String> {
+        self.create_file(&folder, &title, |_| board::create(&columns))
+    }
+
+    /// What `[[ ]]` has to hold to mean this note: its name, or its path when the name is not unique.
+    pub fn link_target(&self, path: String) -> Result<String> {
+        let unique = self.lock().index.name_is_unique(&path)?;
+        Ok(if unique { stem(&path) } else { strip_md(&path) }.to_owned())
     }
 
     pub fn templates(&self) -> Result<Vec<NoteSummary>> {
@@ -535,6 +551,17 @@ impl Noter {
 impl Noter {
     fn lock(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+
+    fn create_file(&self, folder: &str, title: &str, text: impl FnOnce(&str) -> Result<String>) -> Result<String> {
+        let name = safe_name(title);
+        let name = if name.is_empty() { "Untitled" } else { &name };
+        let wanted = if folder.is_empty() { format!("{name}.md") } else { format!("{folder}/{name}.md") };
+        let state = self.lock();
+        let path = self.vault.free_path(&wanted)?;
+        self.vault.create(&path, text(&path)?.as_bytes())?;
+        self.reindex(&state, &path)?;
+        Ok(path)
     }
 
     fn reindex(&self, state: &State, path: &str) -> Result<()> {

@@ -26,8 +26,14 @@ final class Document {
     var title: String { AppModel.title(of: path) }
 
     func load(_ text: String) {
+        write(text)
+        base = text
+    }
+
+    /// New writing: it differs from the file until it is saved.
+    func write(_ text: String) {
         let parts = splitNote(text: text)
-        (base, frontmatter, body) = (text, parts.frontmatter, parts.body)
+        (frontmatter, body) = (parts.frontmatter, parts.body)
     }
 }
 
@@ -38,7 +44,7 @@ struct SaveConflict: Equatable {
 
 @Observable
 final class AppModel {
-    enum Place: Hashable { case all, today, folder(String), tag(String), trash }
+    enum Place: Hashable { case all, today, folder(String), tag(String), board(String), trash }
     enum Panel: Equatable { case history, terminal, changes, sync }
 
     private(set) var vault: URL?
@@ -46,18 +52,27 @@ final class AppModel {
     private(set) var folders: [String] = []
     private(set) var tags: [TagCount] = []
     private(set) var templates: [NoteSummary] = []
-    /// Notes without the templates they are made from.
-    var allNotes: [NoteSummary] { notes.filter { !$0.path.hasPrefix("templates/") } }
+    /// Notes without boards and the templates they are made from.
+    var allNotes: [NoteSummary] { notes.filter { !$0.path.hasPrefix("templates/") && !$0.board } }
     private(set) var trash: [TrashItem] = []
     private(set) var tasks: [DatedTask] = []
     private(set) var document: Document?
+    /// The board on screen, or the last one. It is saved like the open note.
+    private(set) var board: Document?
+    private var openDocuments: [Document] { [document, board].compactMap(\.self) }
     private(set) var git: GitStatus?
     private(set) var syncing = false
     private(set) var tools: [Tool]?
     private(set) var terminals: [TerminalSession] = []
     private(set) var changes: [NoteChange] = []
     var terminal: TerminalSession.ID?
-    var place = Place.all
+    var place = Place.all {
+        didSet {
+            if case .board(let path) = place { Task { await openBoard(path) } } else { noteBeside = false }
+        }
+    }
+    /// The open note is shown next to the board.
+    var noteBeside = false
     var panel: Panel?
     var paletteOpen = false
     var message: String?
@@ -94,18 +109,18 @@ final class AppModel {
 
     func open(_ url: URL) async {
         await saveNow()
-        guard document?.conflict == nil else { return report(tr("Resolve the conflict in the open note first.")) }
+        guard openDocuments.allSatisfy({ $0.conflict == nil }) else { return report(tr("Resolve the conflict in the open note first.")) }
         do {
             let (path, data) = (url.path(percentEncoded: false), try Self.dataFolder(for: url))
             let opened = try await Task.detached { try Noter.open(vaultFolder: path, dataFolder: data) }.value
             terminals.forEach { $0.stop() }
-            (core, vault, document, terminals, terminal, session) = (opened, url, nil, [], nil, nil)
+            (core, vault, document, board, terminals, terminal, session) = (opened, url, nil, nil, [], nil, nil)
             (place, panel, changes) = (.all, nil, [])
             pictures.removeAll()
             UserDefaults.standard.set(path, forKey: Preference.vault)
             watcher = FolderWatcher(folder: path) { [weak self] in Task { await self?.refresh() } }
             await reload()
-            if let first = notes.first(where: \.readable) { await show(first.path) }
+            if let first = notes.first(where: { $0.readable && !$0.board }) { await show(first.path) }
             await updateGit()
         } catch {
             report(error)
@@ -121,14 +136,14 @@ final class AppModel {
     }
 
     /// The core reads files and waits for locks, so it never runs on the main thread.
-    private func run<T: Sendable>(_ work: @escaping @Sendable (Noter) throws -> T) async throws -> T {
+    func run<T: Sendable>(_ work: @escaping @Sendable (Noter) throws -> T) async throws -> T {
         guard let core else { throw CancellationError() }
         return try await Task.detached(priority: .userInitiated) { try work(core) }.value
     }
 
     /// Runs an action and shows its error. Returns nil when it failed.
     @discardableResult
-    private func attempt<T: Sendable>(_ work: @escaping @Sendable (Noter) throws -> T) async -> T? {
+    func attempt<T: Sendable>(_ work: @escaping @Sendable (Noter) throws -> T) async -> T? {
         do { return try await run(work) } catch { report(error); return nil }
     }
 
@@ -152,9 +167,9 @@ final class AppModel {
 
     var visibleNotes: [NoteSummary] {
         switch place {
-        case .all, .today, .trash: allNotes
-        case .folder(let folder): notes.filter { $0.path.hasPrefix(folder + "/") }
-        case .tag(let tag): notes.filter { $0.tags.contains { Self.matches($0, tag) } }
+        case .all, .today, .board, .trash: allNotes
+        case .folder(let folder): notes.filter { !$0.board && $0.path.hasPrefix(folder + "/") }
+        case .tag(let tag): notes.filter { !$0.board && $0.tags.contains { Self.matches($0, tag) } }
         }
     }
 
@@ -175,7 +190,7 @@ final class AppModel {
         repeat {
             refreshAgain = false
             guard let changed = await attempt({ try $0.refresh() }) else { return }
-            if let document, changed.contains(document.path) { await reloadDocument(document) }
+            for document in openDocuments where changed.contains(document.path) { await reloadDocument(document) }
             if !changed.isEmpty { pictures.removeAll() }
             await reload()
             if session != nil { await updateChanges() }
@@ -192,6 +207,7 @@ final class AppModel {
             if document.text == document.base { document.load(text) }
         } catch NoterError.NotFound {
             if self.document === document { self.document = nil }
+            if board === document { closeBoard() }
         } catch {
             report(error)
         }
@@ -200,12 +216,31 @@ final class AppModel {
     // MARK: The open note
 
     func show(_ path: String) async {
+        if notes.contains(where: { $0.path == path && $0.board }) { return place = .board(path) }
+        if case .board = place { (noteBeside, panel) = (true, nil) }
         guard document?.path != path else { return }
         await saveNow()
         guard document?.conflict == nil else { return report(tr("Resolve the conflict in this note first.")) }
         guard let text = await attempt({ try $0.read(path: path) }) else { return }
         document = Document(path: path, text: text)
         await updateInfo()
+    }
+
+    private func openBoard(_ path: String) async {
+        guard board?.path != path else { return }
+        await saveNow()
+        if let board, board.conflict != nil {
+            place = .board(board.path)
+            return report(tr("Resolve the conflict in this board first."))
+        }
+        let text = await attempt { try $0.read(path: path) }
+        guard place == .board(path) else { return }
+        if let text { board = Document(path: path, text: text) } else { place = .all }
+    }
+
+    private func closeBoard() {
+        board = nil
+        if case .board = place { place = .all }
     }
 
     private func updateInfo() async {
@@ -237,8 +272,12 @@ final class AppModel {
 
     func saveNow() async {
         saveTask?.cancel()
+        for document in openDocuments { await save(document) }
+    }
+
+    func save(_ document: Document) async {
         while saving { try? await Task.sleep(for: .milliseconds(10)) }
-        guard let document, document.conflict == nil, document.text != document.base else { return }
+        guard document.conflict == nil, document.text != document.base else { return }
         saving = true
         let (path, base, text) = (document.path, document.base, document.text)
         let outcome = await attempt { try $0.save(path: path, base: base, text: text) }
@@ -265,18 +304,21 @@ final class AppModel {
 
     /// Saves during quitting, when nothing can wait for a background task.
     func saveBeforeQuitting() -> Bool {
-        guard let document, let core, document.conflict == nil, document.text != document.base else { return true }
+        guard let core else { return true }
         do {
-            apply(try core.save(path: document.path, base: document.base, text: document.text), saved: document.text, to: document)
-            return document.conflict == nil
+            for document in openDocuments where document.conflict == nil && document.text != document.base {
+                apply(try core.save(path: document.path, base: document.base, text: document.text), saved: document.text, to: document)
+                if document.conflict != nil { return false }
+            }
+            return true
         } catch {
             report(error)
             return false
         }
     }
 
-    func resolveConflict(with text: String) async {
-        guard let document, let conflict = document.conflict else { return }
+    func resolveConflict(in document: Document, with text: String) async {
+        guard let conflict = document.conflict else { return }
         document.load(text)
         document.base = conflict.onDisk
         document.conflict = nil
@@ -308,24 +350,25 @@ final class AppModel {
         await saveNow()
         let name = title ?? Self.title(of: path)
         guard let report = await attempt({ try $0.renameNote(path: path, folder: folder, title: name) }) else { return }
-        if let document, document.path == path || report.updatedNotes.contains(document.path) {
+        for document in openDocuments where document.path == path || report.updatedNotes.contains(document.path) {
             if document.path == path { document.path = report.path }
             await reloadDocument(document)
         }
+        if place == .board(path) { place = .board(report.path) }
         await reload()
         if !report.failedNotes.isEmpty {
             self.report(tr("Links could not be updated in: \(report.failedNotes.map(Self.title).joined(separator: ", "))."))
         }
     }
 
-    func open(_ target: LinkTarget) async {
-        guard let document, let vault else { return }
+    /// `source` is the file with the link when it is not the open note.
+    func open(_ target: LinkTarget, from source: String? = nil) async {
+        guard let from = source ?? document?.path, let vault else { return }
         if !target.wiki, let url = URL(string: target.name), let scheme = url.scheme {
             // A note may come from anyone, so it can only open web pages and mail.
             if ["http", "https", "mailto"].contains(scheme.lowercased()) { NSWorkspace.shared.open(url) }
             return
         }
-        let from = document.path
         guard let found = await attempt({ try $0.resolveLink(from: from, target: target.name, wiki: target.wiki) }) else { return }
         if let found, found.lowercased().hasSuffix(".md") {
             await show(found)
@@ -356,11 +399,11 @@ final class AppModel {
 
     func add(_ task: QuickTask) async -> Bool { await changeTask { try $0.addTask(task: task) } != nil }
 
-    /// Saves unsaved writing first and then reads the open note again, so that both changes stay.
+    /// Saves unsaved writing first and then reads the open note and board again, so that both changes stay.
     private func changeTask<T: Sendable>(_ work: @escaping @Sendable (Noter) throws -> T) async -> T? {
         await saveNow()
         let result = await attempt(work)
-        if let document { await reloadDocument(document) }
+        for document in openDocuments { await reloadDocument(document) }
         // A refused change means that the list is older than the file.
         if result == nil { await refresh() } else { await reload() }
         return result
@@ -418,6 +461,7 @@ final class AppModel {
         await saveNow()
         guard await attempt({ try $0.delete(path: path) }) != nil else { return }
         if document?.path == path { document = nil }
+        if board?.path == path { closeBoard() }
         await reload()
     }
 
@@ -475,7 +519,7 @@ final class AppModel {
     }
 
     private func afterGit() async {
-        if let document { await reloadDocument(document) }
+        for document in openDocuments { await reloadDocument(document) }
         await reload()
         await updateGit()
     }
@@ -523,7 +567,7 @@ final class AppModel {
         guard let session else { return }
         await saveNow()
         guard await attempt({ try $0.undoSessionChange(session: session, path: path) }) != nil else { return }
-        if let document, document.path == path { await reloadDocument(document) }
+        for document in openDocuments where document.path == path { await reloadDocument(document) }
         await reload()
         await updateChanges()
     }
@@ -538,7 +582,7 @@ final class AppModel {
 
     // MARK: Messages
 
-    private func report(_ error: Error) {
+    func report(_ error: Error) {
         switch error {
         case is CancellationError: break
         case NoterError.InvalidPath: report(tr("This name cannot be used."))
