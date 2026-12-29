@@ -4,6 +4,8 @@
 "All conflicts are resolved." = "Wszystkie konflikty są rozwiązane.";
 "Appearance" = "Wygląd";
 "Back to open ones" = "Wróć do otwartych";
+"Blinking" = "Miganie";
+"Blue" = "Niebieski";
 "Bold" = "Pogrubienie";
 "Branch" = "Gałąź";
 "Callout" = "Uwaga";
@@ -23,6 +25,7 @@
 "Close message" = "Zamknij komunikat";
 "Close panel" = "Zamknij panel";
 "Code" = "Kod";
+"Color" = "Kolor";
 "Column" = "Kolumna";
 "Conflicts: %lld" = "Konflikty: %lld";
 "Connect" = "Połącz";
@@ -50,6 +53,7 @@
 "From this Mac" = "Z tego Maca";
 "Git on this Mac handles signing in. Noter stores no passwords. Notes go to the repository without encryption." = "Logowanie obsługuje Git na tym Macu. Noter nie przechowuje haseł. Treść notatek trafi do repozytorium bez szyfrowania.";
 "Glass" = "Szkło";
+"Gray" = "Szary";
 "Heading 1" = "Nagłówek 1";
 "Heading 2" = "Nagłówek 2";
 "Heading 3" = "Nagłówek 3";
@@ -98,6 +102,7 @@
 "Plain terminal" = "Zwykły terminal";
 "Properties in YAML" = "Właściwości w YAML";
 "Quote" = "Cytat";
+"Regular" = "Zwykły";
 "Removed" = "Usunięto";
 "Repository" = "Repozytorium";
 "Repository address" = "Adres repozytorium";
@@ -105,6 +110,7 @@
 "Resolve the conflict in this note first." = "Najpierw rozwiąż konflikt w tej notatce.";
 "Restore" = "Przywróć";
 "Same as system" = "Jak w systemie";
+"Same as text" = "Jak tekst";
 "Save" = "Zapisz";
 "Search (⌘K)" = "Szukaj (⌘K)";
 "Search notes and commands" = "Szukaj notatek i poleceń";
@@ -123,19 +129,25 @@
 "Table" = "Tabela";
 "Tags" = "Tagi";
 "Task" = "Zadanie";
+"Text cursor" = "Kursor tekstu";
 "The Trash is empty." = "Kosz jest pusty.";
 "The choices made in this merge will be lost. Notes go back to the version from this Mac." = "Wybory zrobione w tym scalaniu przepadną. Notatki wrócą do wersji z tego Maca.";
 "The list also includes what was changed outside the terminal in that time." = "Lista obejmuje też to, co w tym czasie zmieniono poza terminalem.";
 "The note was changed on this Mac and deleted in the repository." = "Na tym Macu zmieniono notatkę, a w repozytorium ją usunięto.";
 "The note was deleted on this Mac and changed in the repository." = "Na tym Macu usunięto notatkę, a w repozytorium ją zmieniono.";
+"The system is set to a cursor that does not blink." = "System ma włączony kursor, który nie miga.";
 "The system is set to reduce transparency, so glass is off." = "System ma włączone ograniczenie przezroczystości, więc szkło jest wyłączone.";
 "The tool has finished." = "Narzędzie zakończyło pracę.";
 "Theme" = "Motyw";
 "There is no such file: %@" = "Nie ma takiego pliku: %@";
 "These properties cannot be read: %@" = "Tych właściwości nie da się odczytać: %@";
 "They start in the folder of this note but can reach outside it. You can review and undo what they change in notes." = "Startują w folderze tej notatki, ale mogą sięgać też poza niego. Zmiany w notatkach zobaczysz i cofniesz.";
+"Thick" = "Gruby";
+"Thickness" = "Grubość";
+"Thin" = "Cienki";
 "This file cannot be merged line by line." = "Tego pliku nie da się scalić wiersz po wierszu.";
 "This file cannot be opened as text. It was not changed." = "Tego pliku nie da się otworzyć jako tekstu. Nie został zmieniony.";
+"This is how you write" = "Tak wygląda pisanie";
 "This name already exists: %@" = "Taka nazwa już istnieje: %@";
 "This name cannot be used." = "Tej nazwy nie można użyć.";
 "This note was changed in two places" = "Notatkę zmieniono w dwóch miejscach";

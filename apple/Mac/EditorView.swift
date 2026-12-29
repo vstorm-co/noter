@@ -81,7 +81,9 @@ final class EditorCoordinator: NSObject, NSTextViewDelegate, @preconcurrency NSL
         textView.usesFindBar = true
         textView.isIncrementalSearchingEnabled = true
         textView.drawsBackground = false
-        textView.insertionPointColor = Theme.accent
+        // `CaretView` replaces the system caret, which some versions of macOS draw in a view of their own.
+        textView.insertionPointColor = .clear
+        textView.addSubview(textView.caret)
         textView.typingAttributes = MarkdownStyle.base
         // These would rewrite Markdown markers while typing.
         textView.isAutomaticQuoteSubstitutionEnabled = false
@@ -221,20 +223,27 @@ final class EditorCoordinator: NSObject, NSTextViewDelegate, @preconcurrency NSL
     func layoutManager(_ manager: NSLayoutManager, shouldGenerateGlyphs glyphs: UnsafePointer<CGGlyph>, properties: UnsafePointer<NSLayoutManager.GlyphProperty>, characterIndexes: UnsafePointer<Int>, font: NSFont, forGlyphRange range: NSRange) -> Int {
         var changed = false
         var result = Array(UnsafeBufferPointer(start: properties, count: range.length))
-        for i in 0..<range.length {
+        // Most text has none of these attributes, and asking for each character is felt in long lists.
+        var plainUntil = 0
+        for i in 0..<range.length where characterIndexes[i] >= plainUntil {
             let at = characterIndexes[i]
-            var widget = NSRange()
-            if storage.attribute(.widget, at: at, effectiveRange: &widget) != nil {
+            var (widget, date, marker) = (NSRange(), NSRange(), NSRange())
+            let isWidget = storage.attribute(.widget, at: at, effectiveRange: &widget) != nil
+            let isDate = storage.attribute(.date, at: at, effectiveRange: &date) != nil
+            let isMarker = storage.attribute(.marker, at: at, effectiveRange: &marker) != nil
+            if isWidget {
                 guard layout.revealedWidget?.contains(at) != true else { continue }
                 let isFirst = at == widget.location || storage.attribute(.widget, at: at - 1, effectiveRange: nil) == nil
                 result[i] = isFirst ? .controlCharacter : .null
                 changed = true
+            } else if !isDate, !isMarker {
+                plainUntil = min(NSMaxRange(widget), NSMaxRange(date), NSMaxRange(marker))
             } else if layout.active.location != NSNotFound, layout.active.contains(at) {
                 continue
-            } else if storage.attribute(.date, at: at, effectiveRange: &widget) != nil {
-                result[i] = at == widget.location ? .controlCharacter : .null
+            } else if isDate {
+                result[i] = at == date.location ? .controlCharacter : .null
                 changed = true
-            } else if storage.attribute(.marker, at: at, effectiveRange: nil) != nil {
+            } else {
                 // A hidden character that opens a line has to stay in it, or the line loses its spacing.
                 result[i] = startsLine(at) ? .controlCharacter : .null
                 changed = true
@@ -278,6 +287,11 @@ final class EditorCoordinator: NSObject, NSTextViewDelegate, @preconcurrency NSL
             rect.pointee.size.height -= style.minimumLineHeight - 1
             used.pointee.size.height = 1
             baselineOffset.pointee = 1
+            return true
+        }
+        if storage.mutableString.character(at: at) == 10 {
+            // AppKit puts the baseline of an empty line lower than that of a line with letters, and the caret would show it.
+            baselineOffset.pointee = manager.middleBaseline(of: font, height: style.minimumLineHeight)
             return true
         }
         let extra = style.minimumLineHeight - (font.ascender - font.descender)

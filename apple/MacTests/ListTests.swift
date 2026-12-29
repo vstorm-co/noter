@@ -1,0 +1,55 @@
+import AppKit
+import Testing
+@testable import Noter
+
+struct ListTests {
+    private func editor(_ text: String, caret: Int) -> (MarkdownTextView, EditorCoordinator) {
+        let coordinator = EditorCoordinator()
+        coordinator.show(text, of: Document(path: "a.md", text: text))
+        coordinator.textView.setSelectedRange(NSRange(location: caret, length: 0))
+        return (coordinator.textView, coordinator)
+    }
+
+    /// The new line and the new numbers are one change, so the result is checked against a note opened with the same text.
+    @Test func returnInANumberedListGivesOneConsistentResult() throws {
+        let long = (1...120).map { "\($0). **b** punkt\n" }.joined()
+        let longer = "1. **b** punkt\n2. \n" + (2...120).map { "\($0 + 1). **b** punkt\n" }.joined()
+        for (text, caret, expected, end) in [
+            (long, 14, longer, 18),
+            ("1. raz dwa\n2. trzy\n", 6, "1. raz\n2.  dwa\n3. trzy\n", 10),
+            ("1. raz", 6, "1. raz\n2. ", 10),
+            ("1. raz\n7. dwa\n8. trzy", 13, "1. raz\n2. dwa\n3. \n4. trzy", 17),
+            ("9) raz\n10) dwa\n", 6, "9) raz\n10) \n11) dwa\n", 11),
+            ("1. a\n   1. b\n   2. c\n2. d\n", 12, "1. a\n   1. b\n   2. \n   3. c\n2. d\n", 19),
+            ("8. a\n9. b\n12. c\n", 9, "8. a\n9. b\n10. \n11. c\n", 14),
+        ] {
+            let (view, coordinator) = editor(text, caret: caret)
+            var reported = ""
+            coordinator.onChange = { reported = $0 }
+            view.insertNewline(nil)
+            #expect(view.string == expected)
+            #expect(reported == expected)
+            #expect(view.selectedRange() == NSRange(location: end, length: 0), "\(expected)")
+            let fresh = try #require(editor(expected, caret: 0).0.textStorage), ours = try #require(view.textStorage)
+            for i in 0..<fresh.length {
+                #expect(NSDictionary(dictionary: ours.attributes(at: i, effectiveRange: nil)) == NSDictionary(dictionary: fresh.attributes(at: i, effectiveRange: nil)), "\(expected) \(i)")
+            }
+        }
+    }
+
+    @Test func undoTakesBackTheLineAndTheNumbers() {
+        let text = "1. raz\n2. dwa\n3. trzy\n"
+        let (view, coordinator) = editor(text, caret: 6)
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 700), styleMask: [.titled], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.contentView = coordinator.makeView()
+        view.insertNewline(nil)
+        #expect(view.string == "1. raz\n2. \n3. dwa\n4. trzy\n")
+        view.undoManager?.undo()
+        #expect(view.string == text)
+        #expect(view.selectedRanges == [NSValue(range: NSRange(location: 6, length: 0))])
+        view.undoManager?.redo()
+        #expect(view.string == "1. raz\n2. \n3. dwa\n4. trzy\n")
+        #expect(view.selectedRanges == [NSValue(range: NSRange(location: 10, length: 0))])
+    }
+}

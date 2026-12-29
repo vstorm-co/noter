@@ -236,6 +236,7 @@ struct SettingsView: View {
                 Slider(value: $transparency, in: 0...1) { Text(tr("Transparency")) }.disabled(level == 0)
                 if reduce { Text(tr("The system is set to reduce transparency, so glass is off.")).foregroundStyle(.secondary) }
             }
+            CaretSettings()
             Section(tr("Sync with Git")) {
                 if let git = model.git, git.connected {
                     LabeledContent(tr("Repository"), value: git.remote ?? tr("only on this Mac"))
