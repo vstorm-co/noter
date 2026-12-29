@@ -1,0 +1,97 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}-${{ github.event_name == 'push' && github.run_id || 'pr' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with: {workspaces: core}
+      - run: cargo fmt --check
+        working-directory: core
+      - run: cargo clippy --all-targets --locked -- -D warnings
+        working-directory: core
+      - run: shellcheck scripts/*.sh
+
+  core:
+    name: core (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # The later Windows and Linux apps use the same core, so it has to keep working there.
+        include:
+          - {name: macos, os: macos-26}
+          - {name: linux, os: ubuntu-latest}
+          - {name: windows, os: windows-latest}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with: {workspaces: core}
+      - run: cargo test --locked
+        working-directory: core
+
+  mac:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with: {workspaces: core}
+      - run: brew install --quiet xcodegen
+      - run: rustup target add aarch64-apple-darwin
+      - run: scripts/build-core.sh
+      - name: Test the app
+        env:
+          TEST_RUNNER_NOTER_REPORT_TIMING_ONLY: "1"
+        run: scripts/build-app.sh test
+      - name: Build a disk image without a Developer ID
+        run: scripts/package-mac.sh 0.0.0
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: noter-mac-unsigned
+          path: dist/
+          if-no-files-found: error
+          retention-days: 14
+      - name: Keep the build log
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: {name: build-log, path: build.log}
+
+  docs:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uvx --with-requirements docs/requirements.txt mkdocs build --strict
+
+  security:
+    name: Security Scan
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: taiki-e/install-action@fe39cc19c8f6b1bc171c48a13a5da942d7cdecbd # v2.91.13
+        with: {tool: cargo-audit}
+      - run: cargo audit
+        working-directory: core

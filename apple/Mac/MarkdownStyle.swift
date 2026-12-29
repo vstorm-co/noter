@@ -1,0 +1,301 @@
+import AppKit
+
+nonisolated extension NSAttributedString.Key {
+    /// Markdown markers that disappear while the caret is in another paragraph.
+    static let marker = Self("noter.marker")
+    /// A checkbox or bullet drawn in place of its characters.
+    static let widget = Self("noter.widget")
+    static let target = Self("noter.target")
+    static let picture = Self("noter.picture")
+    /// Lines with a background: code and quotes.
+    static let block = Self("noter.block")
+    /// A short background behind inline code and highlights.
+    static let pill = Self("noter.pill")
+    static let rule = Self("noter.rule")
+    /// A due date shown as words while the caret is elsewhere.
+    static let date = Self("noter.date")
+    /// Set on lines inside a code fence, so an edit does not need to read the note from the start.
+    static let fence = Self("noter.fence")
+}
+
+nonisolated enum Widget: Int { case open, done, bullet }
+nonisolated enum Block: Int { case code, quote }
+
+nonisolated final class LinkTarget: NSObject, Sendable {
+    let name: String
+    let wiki: Bool
+    init(name: String, wiki: Bool) { self.name = name; self.wiki = wiki }
+}
+
+/// Gives Markdown its look. It only sets attributes; the text itself never changes.
+struct MarkdownStyle {
+    nonisolated static let size: CGFloat = 16
+    nonisolated static let widgetWidth: CGFloat = 29
+    static let lineHeight: CGFloat = 26
+    /// An empty line separates paragraphs; at full height it would leave a hole.
+    static let gap: CGFloat = 14
+
+    var picture: (LinkTarget) -> NSImage? = { _ in nil }
+
+    private static func pattern(_ source: String) -> NSRegularExpression {
+        do { return try NSRegularExpression(pattern: source) } catch { fatalError("invalid pattern \(source): \(error)") }
+    }
+    private static let heading = pattern(#"^(#{1,6})[ \t]+"#)
+    private static let task = pattern(#"^([ \t]*)[-*+] \[([ xX/-])\] "#)
+    private static let bullet = pattern(#"^([ \t]*)[-*+] "#)
+    private static let number = pattern(#"^([ \t]*)\d+[.)] "#)
+    private static let quote = pattern(#"^>[ \t]?(?:\[!\w+\][+-]?[ \t]?)?"#)
+    private static let code = pattern(#"(`)[^`\n]+(`)"#)
+    private static let bold = pattern(#"(\*\*|__)(?=\S)(.+?)(?<=\S)(\1)"#)
+    private static let italic = pattern(#"(?<![\*\w])(\*)(?=[^\s\*])([^\*\n]+?)(?<=[^\s\*])(\*)(?!\*)|(?<![_\w])(_)(?=[^\s_])([^_\n]+?)(?<=[^\s_])(_)(?![_\w])"#)
+    private static let strike = pattern(#"(~~)(?=\S)(.+?)(?<=\S)(~~)"#)
+    private static let mark = pattern(#"(==)(?=\S)(.+?)(?<=\S)(==)"#)
+    private static let wiki = pattern(#"(!?\[\[)([^\[\]|#\n]+)((?:#[^\[\]|\n]*)?)(\|)?([^\[\]\n]*)(\]\])"#)
+    private static let inline = pattern(#"(!?\[)([^\[\]\n]*)(\]\()([^()\s]+)(\))"#)
+    private static let tag = pattern(#"(?:^|(?<=[\s(]))#[\p{L}\p{N}_][\p{L}\p{N}_/-]*"#)
+    private static let date = pattern(#"📅 ?(\d{4})-(\d{2})-(\d{2})(?: 🕒 ?(\d{1,2}:\d{2}))?"#)
+
+    private static func paragraph(height: CGFloat = lineHeight, first: CGFloat = 0, indent: CGFloat = 0, tail: CGFloat = 0, before: CGFloat = 0, after: CGFloat = 0) -> NSParagraphStyle {
+        let style = NSMutableParagraphStyle()
+        (style.minimumLineHeight, style.maximumLineHeight) = (height, height)
+        (style.firstLineHeadIndent, style.headIndent, style.tailIndent) = (first, indent, -tail)
+        (style.paragraphSpacingBefore, style.paragraphSpacing) = (before, after)
+        return style
+    }
+    static let plain = paragraph()
+    private static let blank = paragraph(height: gap)
+    private static let mono = NSFont.monospacedSystemFont(ofSize: 13.5, weight: .regular)
+    private static let body = NSFont.systemFont(ofSize: size)
+    /// Digits of one width, so the text of a numbered list lines up.
+    private static let digits = NSFont.monospacedDigitSystemFont(ofSize: size, weight: .regular)
+    private static let blockInset: CGFloat = 16
+    static let base: [NSAttributedString.Key: Any] =
+        [.font: body, .foregroundColor: Theme.text, .paragraphStyle: plain]
+
+    /// `range` must cover whole lines. Returns the end of what was styled.
+    func apply(to storage: NSTextStorage, in range: NSRange) {
+        let text = storage.mutableString
+        var fenced = range.location > 0
+            && storage.attribute(.fence, at: range.location - 1, effectiveRange: nil) as? Bool == true
+        var at = range.location
+        while at < NSMaxRange(range) {
+            let line = text.lineRange(for: NSRange(location: at, length: 0))
+            fenced = style(line, of: storage, text: text, fenced: fenced)
+            at = NSMaxRange(line)
+        }
+        // Emoji and other characters missing from the system font need their own font again.
+        storage.fixAttributes(in: range)
+    }
+
+    /// Returns whether the next line is inside a code fence.
+    private func style(_ line: NSRange, of storage: NSTextStorage, text: NSString, fenced: Bool) -> Bool {
+        storage.setAttributes(Self.base, range: line)
+        let content = text.substring(with: line)
+        let trimmed = content.drop { $0 == " " || $0 == "\t" }
+        let isFence = trimmed.hasPrefix("```") || trimmed.hasPrefix("~~~")
+        if fenced || isFence {
+            // The fence lines are the padding of the block; their characters return with the caret.
+            let style = Self.paragraph(height: isFence ? 13 : 22, first: Self.blockInset, indent: Self.blockInset, tail: Self.blockInset)
+            storage.addAttributes([.font: Self.mono, .paragraphStyle: style, .block: Block.code.rawValue], range: line)
+            if isFence {
+                storage.addAttributes([.foregroundColor: Theme.secondary, .font: NSFont.monospacedSystemFont(ofSize: 10, weight: .regular)], range: line)
+                let shown = content.trimmingCharacters(in: .newlines).utf16.count
+                storage.addAttribute(.marker, value: true, range: NSRange(location: line.location, length: shown))
+            }
+            let open = fenced != isFence
+            storage.addAttribute(.fence, value: open, range: line)
+            return open
+        }
+        if trimmed.allSatisfy(\.isNewline) {
+            storage.addAttribute(.paragraphStyle, value: Self.blank, range: line)
+            return false
+        }
+        func neighbour(_ location: Int) -> String {
+            guard location >= 0, location < text.length else { return "" }
+            return text.substring(with: text.lineRange(for: NSRange(location: location, length: 0)))
+        }
+
+        let local = NSRange(location: 0, length: line.length)
+        func global(_ range: NSRange) -> NSRange { NSRange(location: range.location + line.location, length: range.length) }
+        func first(_ pattern: NSRegularExpression) -> NSTextCheckingResult? {
+            pattern.firstMatch(in: content, range: local)
+        }
+        func hide(_ range: NSRange) {
+            guard range.location != NSNotFound, range.length > 0 else { return }
+            storage.addAttributes([.marker: true, .foregroundColor: Theme.secondary], range: global(range))
+        }
+
+        let signs = trimmed.filter { !$0.isWhitespace }
+        if signs.count >= 3, let sign = signs.first, "-*_".contains(sign), signs.allSatisfy({ $0 == sign }) {
+            storage.addAttribute(.rule, value: true, range: line)
+            hide(NSRange(location: 0, length: content.trimmingCharacters(in: .newlines).utf16.count))
+            return false
+        }
+
+        switch trimmed.first {
+        case "|":
+            storage.addAttribute(.font, value: Self.mono, range: line)
+        case "#":
+            if let found = first(Self.heading) {
+                let level = found.range(at: 1).length
+                let size: CGFloat = [22, 18, 16][min(level, 3) - 1]
+                let next = neighbour(NSMaxRange(line)).trimmingCharacters(in: .whitespacesAndNewlines)
+                storage.addAttributes([
+                    .font: NSFont.systemFont(ofSize: size, weight: .semibold), .kern: -0.01 * size,
+                    .paragraphStyle: Self.paragraph(height: level == 1 ? 30 : 24, before: Self.gap, after: next.isEmpty ? 0 : 7),
+                ], range: line)
+                hide(found.range)
+            }
+        case ">":
+            if let found = first(Self.quote) {
+                let style = Self.paragraph(
+                    height: 24, first: Self.blockInset, indent: Self.blockInset, tail: Self.blockInset,
+                    before: neighbour(line.location - 1).hasPrefix(">") ? 0 : 13, after: neighbour(NSMaxRange(line)).hasPrefix(">") ? 0 : 13)
+                storage.addAttributes([.block: Block.quote.rawValue, .paragraphStyle: style, .font: NSFont.systemFont(ofSize: 15.5)], range: line)
+                hide(found.range)
+            }
+        case "-", "*", "+":
+            if let found = first(Self.task) {
+                let state = (content as NSString).substring(with: found.range(at: 2))
+                let done = state == "x" || state == "X" || state == "-"
+                if done {
+                    let rest = NSRange(location: NSMaxRange(found.range), length: line.length - found.range.length)
+                    storage.addAttribute(.foregroundColor, value: Theme.secondary, range: global(rest))
+                }
+                widget(done ? .done : .open, found, line: line, storage: storage)
+            } else if let found = first(Self.bullet) {
+                widget(.bullet, found, line: line, storage: storage)
+            }
+        default:
+            if let found = first(Self.number) {
+                let width = (content as NSString).substring(with: found.range).size(withAttributes: [.font: Self.digits]).width
+                storage.addAttribute(.paragraphStyle, value: Self.paragraph(indent: width, before: 1, after: 1), range: line)
+                storage.addAttribute(.font, value: Self.digits, range: global(found.range))
+            }
+        }
+        inlineStyles(content, line: line, storage: storage, hide: hide)
+        return false
+    }
+
+    private func widget(_ kind: Widget, _ found: NSTextCheckingResult, line: NSRange, storage: NSTextStorage) {
+        let lead = found.range(at: 1)
+        let start = line.location + NSMaxRange(lead)
+        let marker = NSRange(location: start, length: found.range.length - lead.length)
+        let indent = CGFloat(lead.length) * 4.5 + Self.widgetWidth
+        let air: CGFloat = kind == .bullet ? 1 : 3
+        storage.addAttribute(.paragraphStyle, value: Self.paragraph(indent: indent, before: air, after: air), range: line)
+        storage.addAttributes([.widget: kind.rawValue, .foregroundColor: Theme.secondary], range: marker)
+    }
+
+    private func inlineStyles(_ content: String, line: NSRange, storage: NSTextStorage, hide: (NSRange) -> Void) {
+        let local = NSRange(location: 0, length: line.length)
+        var code: [NSRange] = []
+        func global(_ range: NSRange) -> NSRange { NSRange(location: range.location + line.location, length: range.length) }
+        func all(_ pattern: NSRegularExpression, when hint: String) -> [NSTextCheckingResult] {
+            guard content.contains(hint) else { return [] }
+            return pattern.matches(in: content, range: local)
+                .filter { found in !code.contains { NSIntersectionRange($0, found.range).length > 0 } }
+        }
+        func trait(_ trait: NSFontDescriptor.SymbolicTraits, _ range: NSRange) {
+            storage.enumerateAttribute(.font, in: global(range)) { value, part, _ in
+                guard let font = value as? NSFont else { return }
+                let traits = font.fontDescriptor.symbolicTraits.union(trait)
+                let styled = NSFont(descriptor: font.fontDescriptor.withSymbolicTraits(traits), size: font.pointSize)
+                storage.addAttribute(.font, value: styled ?? font, range: part)
+            }
+        }
+
+        for found in all(Self.code, when: "`") {
+            code.append(found.range)
+            storage.addAttributes([.font: Self.mono, .pill: Theme.selection], range: global(found.range))
+            hide(found.range(at: 1))
+            hide(found.range(at: 2))
+        }
+        for found in all(Self.bold, when: hint(content, "**", "__")) {
+            trait(.bold, found.range(at: 2))
+            hide(found.range(at: 1))
+            hide(found.range(at: 3))
+        }
+        for found in all(Self.italic, when: hint(content, "*", "_")) {
+            let shift = found.range(at: 1).location == NSNotFound ? 3 : 0
+            trait(.italic, found.range(at: 2 + shift))
+            hide(found.range(at: 1 + shift))
+            hide(found.range(at: 3 + shift))
+        }
+        for found in all(Self.strike, when: "~~") {
+            storage.addAttribute(.strikethroughStyle, value: NSUnderlineStyle.single.rawValue, range: global(found.range(at: 2)))
+            hide(found.range(at: 1))
+            hide(found.range(at: 3))
+        }
+        for found in all(Self.mark, when: "==") {
+            storage.addAttribute(.pill, value: Theme.added, range: global(found.range(at: 2)))
+            hide(found.range(at: 1))
+            hide(found.range(at: 3))
+        }
+        for found in all(Self.tag, when: "#") { storage.addAttribute(.foregroundColor, value: Theme.secondary, range: global(found.range)) }
+        let ns = content as NSString
+        for found in all(Self.date, when: "📅") {
+            let part = { (index: Int) in found.range(at: index).location == NSNotFound ? nil : ns.substring(with: found.range(at: index)) }
+            storage.addAttribute(.foregroundColor, value: Theme.accent, range: global(found.range))
+            if let label = Self.dateLabel(year: part(1), month: part(2), day: part(3), time: part(4)) {
+                storage.addAttribute(.date, value: label, range: global(found.range))
+            }
+        }
+        for found in all(Self.wiki, when: "[[") {
+            let target = LinkTarget(name: ns.substring(with: found.range(at: 2)).trimmingCharacters(in: .whitespaces), wiki: true)
+            link(target, found, embed: ns.substring(with: found.range(at: 1)).hasPrefix("!"), content: ns, line: line, storage: storage)
+            hide(found.range(at: 1))
+            if found.range(at: 4).location != NSNotFound {
+                for part in 2...4 { hide(found.range(at: part)) }
+            }
+            hide(found.range(at: 6))
+        }
+        for found in all(Self.inline, when: "](") {
+            let address = ns.substring(with: found.range(at: 4))
+            let target = LinkTarget(name: address.removingPercentEncoding ?? address, wiki: false)
+            link(target, found, embed: ns.substring(with: found.range(at: 1)).hasPrefix("!"), content: ns, line: line, storage: storage)
+            for part in [1, 3, 4, 5] { hide(found.range(at: part)) }
+        }
+    }
+
+    /// The first hint the text contains, or the first one so that the caller's check fails.
+    private func hint(_ content: String, _ hints: String...) -> String { hints.first(where: content.contains) ?? hints[0] }
+
+    private func link(_ target: LinkTarget, _ found: NSTextCheckingResult, embed: Bool, content: NSString, line: NSRange, storage: NSTextStorage) {
+        let range = NSRange(location: found.range.location + line.location, length: found.range.length)
+        storage.addAttributes([.target: target, .foregroundColor: Theme.accent], range: range)
+        if let font = storage.attribute(.font, at: range.location, effectiveRange: nil) as? NSFont, font.pointSize <= Self.size {
+            storage.addAttribute(.font, value: NSFont.systemFont(ofSize: font.pointSize, weight: .medium), range: range)
+        }
+        guard embed, let image = picture(target) else { return }
+        // The picture is drawn in the space below the line it is named on.
+        storage.addAttributes([.picture: image, .paragraphStyle: Self.paragraph(after: Self.pictureSize(image).height + 14)], range: line)
+        if content.trimmingCharacters(in: .whitespacesAndNewlines) == content.substring(with: found.range) {
+            storage.addAttribute(.marker, value: true, range: range)
+        }
+    }
+
+    /// "today 15:00", "Friday" or "12 Jan"; nil when the date does not exist.
+    static func dateLabel(year: String?, month: String?, day: String?, time: String?, now: Date = .now, language: Language = .current) -> String? {
+        let calendar = Calendar(identifier: .gregorian)
+        let parts = DateComponents(year: year.flatMap(Int.init), month: month.flatMap(Int.init), day: day.flatMap(Int.init))
+        guard parts.isValidDate(in: calendar), let date = calendar.date(from: parts) else { return nil }
+        let days = calendar.dateComponents([.day], from: calendar.startOfDay(for: now), to: date).day ?? 0
+        let locale = language.locale
+        let name = switch days {
+        case -1: tr("yesterday", in: language)
+        case 0: tr("today", in: language)
+        case 1: tr("tomorrow", in: language)
+        case 2...6: date.formatted(.dateTime.weekday(.wide).locale(locale))
+        default: calendar.isDate(date, equalTo: now, toGranularity: .year)
+            ? date.formatted(.dateTime.day().month(.abbreviated).locale(locale))
+            : date.formatted(.dateTime.day().month(.abbreviated).year().locale(locale))
+        }
+        return [name, time].compactMap(\.self).joined(separator: " ")
+    }
+
+    nonisolated static func pictureSize(_ image: NSImage, width: CGFloat = 580) -> NSSize {
+        let scale = min(1, width / max(image.size.width, 1), 460 / max(image.size.height, 1))
+        return NSSize(width: image.size.width * scale, height: image.size.height * scale)
+    }
+}

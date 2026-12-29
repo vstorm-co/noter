@@ -1,0 +1,219 @@
+//! The only module that touches the user's files.
+
+use std::{
+    fs,
+    io::Write,
+    path::{Component, Path, PathBuf},
+};
+
+use crate::error::{NoterError, Result};
+
+pub const ATTACHMENTS: &str = "attachments";
+pub const TEMPLATES: &str = "templates";
+pub const PRIVATE: &str = ".noter";
+const MAX_NOTE_BYTES: u64 = 10 * 1024 * 1024;
+
+pub struct Vault {
+    root: PathBuf,
+}
+
+pub struct Entry {
+    pub path: String,
+    pub modified_ms: i64,
+    pub size: u64,
+}
+
+impl Vault {
+    pub fn open(root: &Path) -> Result<Self> {
+        let root = root.canonicalize().map_err(|_| NoterError::NotFound { path: root.display().to_string() })?;
+        if !root.is_dir() {
+            return Err(NoterError::InvalidPath { path: root.display().to_string() });
+        }
+        Ok(Self { root })
+    }
+
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    /// Refuses anything that could name a file outside the vault or a hidden file.
+    pub fn resolve(&self, relative: &str) -> Result<PathBuf> {
+        let invalid = || NoterError::InvalidPath { path: relative.to_owned() };
+        let path = Path::new(relative);
+        let plain = path.components().all(|c| match c {
+            Component::Normal(name) => !name.to_string_lossy().starts_with('.'),
+            _ => false,
+        });
+        if relative.is_empty() || !plain || relative.contains(['\0', '\n', '\\']) {
+            return Err(invalid());
+        }
+        let full = self.root.join(path);
+        // A symbolic link may lead outside even when the text of the path does not.
+        let mut existing = full.as_path();
+        while !existing.exists() {
+            if existing.is_symlink() {
+                return Err(invalid());
+            }
+            existing = existing.parent().ok_or_else(invalid)?;
+        }
+        if !existing.canonicalize()?.starts_with(&self.root) {
+            return Err(invalid());
+        }
+        Ok(full)
+    }
+
+    /// Visible files; links are skipped so a loop or an outside folder is never indexed.
+    pub fn files(&self) -> Result<Vec<Entry>> {
+        let mut found = Vec::new();
+        let walk = walkdir::WalkDir::new(&self.root)
+            .into_iter()
+            .filter_entry(|e| e.depth() == 0 || !e.file_name().to_string_lossy().starts_with('.'));
+        for entry in walk {
+            let entry = entry.map_err(|e| NoterError::Io { detail: e.to_string() })?;
+            if !entry.file_type().is_file() {
+                continue;
+            }
+            let Ok(relative) = entry.path().strip_prefix(&self.root) else { continue };
+            let Some(path) = relative.to_str() else { continue };
+            let meta = entry.metadata().map_err(|e| NoterError::Io { detail: e.to_string() })?;
+            found.push(Entry { path: path.to_owned(), modified_ms: modified_ms(&meta), size: meta.len() });
+        }
+        Ok(found)
+    }
+
+    pub fn folders(&self) -> Result<Vec<String>> {
+        let mut found = Vec::new();
+        let walk = walkdir::WalkDir::new(&self.root)
+            .min_depth(1)
+            .into_iter()
+            .filter_entry(|e| !e.file_name().to_string_lossy().starts_with('.'));
+        for entry in walk {
+            let entry = entry.map_err(|e| NoterError::Io { detail: e.to_string() })?;
+            let relative = entry.path().strip_prefix(&self.root).ok().and_then(Path::to_str);
+            if let (true, Some(path)) = (entry.file_type().is_dir(), relative) {
+                found.push(path.to_owned());
+            }
+        }
+        found.sort_by_key(|p| crate::text::fold(p));
+        Ok(found)
+    }
+
+    pub fn create_folder(&self, relative: &str) -> Result<()> {
+        fs::create_dir(self.resolve(relative)?).map_err(|e| taken(e, relative))
+    }
+
+    pub fn entry(&self, relative: &str) -> Result<Entry> {
+        let meta = fs::metadata(self.resolve(relative)?).map_err(|e| missing(e, relative))?;
+        Ok(Entry { path: relative.to_owned(), modified_ms: modified_ms(&meta), size: meta.len() })
+    }
+
+    pub fn read(&self, relative: &str) -> Result<String> {
+        let full = self.resolve(relative)?;
+        let meta = fs::metadata(&full).map_err(|e| missing(e, relative))?;
+        if meta.len() > MAX_NOTE_BYTES {
+            return Err(NoterError::NotText { path: relative.to_owned() });
+        }
+        String::from_utf8(fs::read(&full).map_err(|e| missing(e, relative))?)
+            .map_err(|_| NoterError::NotText { path: relative.to_owned() })
+    }
+
+    /// Replaces the whole file or leaves the old one; a crash cannot leave half a note.
+    pub fn write(&self, relative: &str, data: &[u8]) -> Result<()> {
+        let full = self.resolve(relative)?;
+        let folder = full.parent().ok_or_else(|| NoterError::InvalidPath { path: relative.to_owned() })?;
+        fs::create_dir_all(folder)?;
+        let mut temporary = tempfile::Builder::new().prefix(".noter-").tempfile_in(folder)?;
+        temporary.write_all(data)?;
+        let permissions = match fs::metadata(&full) {
+            Ok(meta) => meta.permissions(),
+            Err(_) => default_permissions(),
+        };
+        temporary.as_file().set_permissions(permissions)?;
+        temporary.as_file().sync_all()?;
+        temporary.persist(&full).map_err(|e| NoterError::from(e.error))?;
+        Ok(())
+    }
+
+    /// Fails instead of replacing a file that appeared in the meantime.
+    pub fn create(&self, relative: &str, data: &[u8]) -> Result<()> {
+        let full = self.resolve(relative)?;
+        if let Some(folder) = full.parent() {
+            fs::create_dir_all(folder)?;
+        }
+        let mut file = fs::File::create_new(&full).map_err(|e| taken(e, relative))?;
+        file.write_all(data)?;
+        file.sync_all()?;
+        Ok(())
+    }
+
+    pub fn rename(&self, from: &str, to: &str) -> Result<()> {
+        let (source, target) = (self.resolve(from)?, self.resolve(to)?);
+        // On a case-insensitive disk "plan.md" exists when renaming "Plan.md" to it.
+        let same = target.exists() && source.canonicalize()? == target.canonicalize()?;
+        if target.exists() && !same {
+            return Err(NoterError::AlreadyExists { path: to.to_owned() });
+        }
+        if let Some(folder) = target.parent() {
+            fs::create_dir_all(folder)?;
+        }
+        fs::rename(source, target).map_err(|e| missing(e, from))
+    }
+
+    pub fn exists(&self, relative: &str) -> bool {
+        self.resolve(relative).is_ok_and(|p| p.exists())
+    }
+
+    /// `folder/name.ext`, or `folder/name 2.ext` and so on when taken.
+    pub fn free_path(&self, wanted: &str) -> Result<String> {
+        self.resolve(wanted)?;
+        let (stem, extension) = match wanted.rsplit_once('.') {
+            Some((stem, ext)) if !ext.contains('/') => (stem, format!(".{ext}")),
+            _ => (wanted, String::new()),
+        };
+        (1..10_000)
+            .map(|n| if n == 1 { wanted.to_owned() } else { format!("{stem} {n}{extension}") })
+            .find(|candidate| !self.exists(candidate))
+            .ok_or_else(|| NoterError::AlreadyExists { path: wanted.to_owned() })
+    }
+}
+
+pub fn is_note(path: &str) -> bool {
+    path.rsplit_once('.').is_some_and(|(_, ext)| ext.eq_ignore_ascii_case("md"))
+}
+
+pub fn stem(path: &str) -> &str {
+    let name = path.rsplit('/').next().unwrap_or(path);
+    name.rsplit_once('.').map_or(name, |(stem, _)| stem)
+}
+
+/// A file name from free text: characters that break paths or links are dropped.
+pub fn safe_name(title: &str) -> String {
+    let kept: String = title.chars().filter(|c| !c.is_control() && !r#"/\:*?"<>|#[]^"#.contains(*c)).collect();
+    let short: String = kept.trim().trim_start_matches('.').chars().take(120).collect();
+    short.trim().to_owned()
+}
+
+fn modified_ms(meta: &fs::Metadata) -> i64 {
+    let since = meta.modified().ok().and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok());
+    since.map_or(0, |d| d.as_millis() as i64)
+}
+
+#[cfg(unix)]
+fn default_permissions() -> fs::Permissions {
+    use std::os::unix::fs::PermissionsExt;
+    fs::Permissions::from_mode(0o644)
+}
+
+fn missing(error: std::io::Error, path: &str) -> NoterError {
+    if error.kind() == std::io::ErrorKind::NotFound {
+        return NoterError::NotFound { path: path.to_owned() };
+    }
+    error.into()
+}
+
+fn taken(error: std::io::Error, path: &str) -> NoterError {
+    if error.kind() == std::io::ErrorKind::AlreadyExists {
+        return NoterError::AlreadyExists { path: path.to_owned() };
+    }
+    error.into()
+}

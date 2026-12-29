@@ -1,0 +1,306 @@
+//! Behaviour on a real folder and real SQLite files.
+
+#![allow(clippy::unwrap_used, reason = "a failed step should fail the test")]
+
+use std::{fs, path::Path, sync::Arc};
+
+use noter_core::{ChangeKind, Noter, NoterError, SaveOutcome, VersionReason};
+use tempfile::TempDir;
+
+struct Setup {
+    vault: TempDir,
+    data: TempDir,
+    noter: Noter,
+}
+
+impl Setup {
+    fn new(files: &[(&str, &str)]) -> Self {
+        let (vault, data) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        for (path, text) in files {
+            put(vault.path(), path, text);
+        }
+        let noter = open(vault.path(), data.path());
+        Self { vault, data, noter }
+    }
+
+    fn disk(&self, path: &str) -> String {
+        fs::read_to_string(self.vault.path().join(path)).unwrap()
+    }
+
+    fn found(&self, query: &str) -> Vec<String> {
+        self.noter.search(query.into(), 20).unwrap().into_iter().map(|n| n.title).collect()
+    }
+}
+
+fn open(vault: &Path, data: &Path) -> Noter {
+    Noter::open(vault.to_str().unwrap().into(), data.to_str().unwrap().into()).unwrap()
+}
+
+fn put(root: &Path, path: &str, text: &str) {
+    let full = root.join(path);
+    fs::create_dir_all(full.parent().unwrap()).unwrap();
+    fs::write(full, text).unwrap();
+}
+
+#[test]
+fn saving_keeps_the_replaced_text() {
+    let s = Setup::new(&[("a.md", "one\n")]);
+    assert_eq!(s.noter.save("a.md".into(), "one\n".into(), "two\n".into()).unwrap(), SaveOutcome::Saved);
+    assert_eq!(s.disk("a.md"), "two\n");
+    let versions = s.noter.versions("a.md".into()).unwrap();
+    assert_eq!(versions.len(), 1);
+    s.noter.restore_version("a.md".into(), versions[0].id).unwrap();
+    assert_eq!(s.disk("a.md"), "one\n");
+    // The text replaced by the restore can be brought back as well.
+    let versions = s.noter.versions("a.md".into()).unwrap();
+    assert_eq!(versions[0].reason, VersionReason::BeforeRestore);
+    s.noter.restore_version("a.md".into(), versions[0].id).unwrap();
+    assert_eq!(s.disk("a.md"), "two\n");
+}
+
+#[test]
+fn autosaves_in_a_row_make_one_version() {
+    let s = Setup::new(&[("a.md", "0")]);
+    for n in 0..5 {
+        s.noter.save("a.md".into(), n.to_string(), (n + 1).to_string()).unwrap();
+    }
+    assert_eq!(s.noter.versions("a.md".into()).unwrap().len(), 1);
+}
+
+#[test]
+fn a_change_made_elsewhere_is_merged() {
+    let s = Setup::new(&[("a.md", "a\nb\nc\n")]);
+    put(s.vault.path(), "a.md", "a\nb\nC\n");
+    let outcome = s.noter.save("a.md".into(), "a\nb\nc\n".into(), "A\nb\nc\n".into()).unwrap();
+    assert_eq!(outcome, SaveOutcome::Merged { text: "A\nb\nC\n".into() });
+    assert_eq!(s.disk("a.md"), "A\nb\nC\n");
+}
+
+#[test]
+fn a_conflict_writes_nothing_until_it_is_resolved() {
+    let s = Setup::new(&[("a.md", "old\n")]);
+    put(s.vault.path(), "a.md", "theirs\n");
+    let outcome = s.noter.save("a.md".into(), "old\n".into(), "mine\n".into()).unwrap();
+    let SaveOutcome::Conflict { on_disk, .. } = outcome else { panic!("expected a conflict, got {outcome:?}") };
+    assert_eq!(s.disk("a.md"), "theirs\n");
+    assert_eq!(s.noter.versions("a.md".into()).unwrap()[0].reason, VersionReason::Unsaved);
+    s.noter.save("a.md".into(), on_disk, "both\n".into()).unwrap();
+    assert_eq!(s.disk("a.md"), "both\n");
+}
+
+#[test]
+fn a_note_deleted_elsewhere_returns_only_with_unsaved_writing() {
+    let s = Setup::new(&[("a.md", "x"), ("b.md", "x")]);
+    for name in ["a.md", "b.md"] {
+        fs::remove_file(s.vault.path().join(name)).unwrap();
+    }
+    s.noter.save("a.md".into(), "x".into(), "x".into()).unwrap();
+    s.noter.save("b.md".into(), "x".into(), "new".into()).unwrap();
+    assert!(!s.vault.path().join("a.md").exists());
+    assert_eq!(s.disk("b.md"), "new");
+}
+
+#[test]
+fn two_writers_never_lose_a_line() {
+    let s = Setup::new(&[("a.md", "")]);
+    let noter = Arc::new(s.noter);
+    std::thread::scope(|scope| {
+        for writer in 0..2 {
+            let noter = Arc::clone(&noter);
+            scope.spawn(move || {
+                for n in 0..25 {
+                    let line = format!("w{writer}-{n}");
+                    loop {
+                        let base = noter.read("a.md".into()).unwrap();
+                        let text = format!("{base}{line}\n");
+                        match noter.save("a.md".into(), base, text).unwrap() {
+                            SaveOutcome::Conflict { .. } => {}
+                            _ => break,
+                        }
+                    }
+                }
+            });
+        }
+    });
+    let text = noter.read("a.md".into()).unwrap();
+    for writer in 0..2 {
+        for n in 0..25 {
+            assert!(text.lines().any(|l| l == format!("w{writer}-{n}")), "lost w{writer}-{n}");
+        }
+    }
+}
+
+#[test]
+fn outside_changes_and_deletions_reach_history() {
+    let s = Setup::new(&[("a.md", "before\n"), ("b.md", "gone\n")]);
+    put(s.vault.path(), "a.md", "after, longer\n");
+    fs::remove_file(s.vault.path().join("b.md")).unwrap();
+    assert_eq!(s.noter.refresh().unwrap(), ["a.md", "b.md"]);
+    assert_eq!(s.noter.versions("a.md".into()).unwrap()[0].reason, VersionReason::OutsideChange);
+    assert_eq!(s.noter.versions("b.md".into()).unwrap().len(), 1);
+    assert!(s.noter.refresh().unwrap().is_empty());
+}
+
+#[test]
+fn paths_outside_the_vault_are_refused() {
+    let s = Setup::new(&[("a.md", "x")]);
+    let outside = tempfile::tempdir().unwrap();
+    put(outside.path(), "secret.md", "secret");
+    std::os::unix::fs::symlink(outside.path(), s.vault.path().join("link")).unwrap();
+    std::os::unix::fs::symlink(outside.path().join("new.md"), s.vault.path().join("dangling.md")).unwrap();
+    for path in ["../x.md", "/etc/hosts", "a/../../x.md", "link/secret.md", "dangling.md", ".noter/x.md", "", "a\0.md"]
+    {
+        assert!(matches!(s.noter.read(path.into()), Err(NoterError::InvalidPath { .. })), "{path:?}");
+        assert!(s.noter.save(path.into(), String::new(), "x".into()).is_err(), "{path:?}");
+    }
+    assert!(!outside.path().join("new.md").exists());
+}
+
+#[test]
+fn the_data_folder_must_be_outside_the_vault() {
+    let vault = tempfile::tempdir().unwrap();
+    let root = vault.path().to_str().unwrap().to_owned();
+    assert!(Noter::open(root.clone(), format!("{root}/data")).is_err());
+}
+
+#[test]
+fn a_file_that_is_not_text_is_listed_and_left_alone() {
+    let s = Setup::new(&[]);
+    fs::write(s.vault.path().join("bin.md"), [0xff, 0xfe, 0x00]).unwrap();
+    s.noter.refresh().unwrap();
+    assert!(!s.noter.notes().unwrap()[0].readable);
+    assert!(matches!(s.noter.save("bin.md".into(), String::new(), "x".into()), Err(NoterError::NotText { .. })));
+    assert_eq!(fs::read(s.vault.path().join("bin.md")).unwrap(), [0xff, 0xfe, 0x00]);
+}
+
+#[test]
+fn search_ignores_case_diacritics_and_small_typos() {
+    let s = Setup::new(&[
+        ("Żółta łódź.md", "Rejs po jeziorze #wakacje/mazury\n"),
+        ("Synchronizacja.md", "Git oraz iCloud #praca\n"),
+        ("Zakupy.md", "mleko\n"),
+    ]);
+    assert_eq!(s.found("zolta lodz"), ["Żółta łódź"]);
+    assert_eq!(s.found("SYNCHRO"), ["Synchronizacja"]);
+    assert_eq!(s.found("synchronizajca"), ["Synchronizacja"]);
+    assert_eq!(s.found("#wakacje"), ["Żółta łódź"]);
+    assert_eq!(s.found("#praca git"), ["Synchronizacja"]);
+    assert!(s.found("#wakacje git").is_empty());
+    // Characters with a meaning in the query language are only text here.
+    for query in ["\"", "a\" OR *", "NEAR(", "#", "-", "'; DROP TABLE files"] {
+        s.noter.search(query.into(), 5).unwrap();
+    }
+}
+
+#[test]
+fn backlinks_show_the_sentence() {
+    let s = Setup::new(&[
+        ("Plan.md", "x"),
+        ("a/Jeden.md", "Wstęp\nZobacz [[plan#Cel|nasz plan]] jutro.\n"),
+        ("a/Dwa.md", "[p](../Plan.md)"),
+        ("a/Trzy.md", "`[[Plan]]`"),
+    ]);
+    let mut links = s.noter.info("Plan.md".into()).unwrap().backlinks;
+    links.sort_by(|a, b| a.title.cmp(&b.title));
+    assert_eq!(links.iter().map(|l| l.title.as_str()).collect::<Vec<_>>(), ["Dwa", "Jeden"]);
+    assert_eq!(links[1].sentence, "Zobacz nasz plan jutro.");
+}
+
+#[test]
+fn renaming_updates_every_link_to_the_note() {
+    let s = Setup::new(&[
+        ("Plan.md", "Sam: [[Plan]], obraz ![](img/a.png)\n"),
+        ("img/a.png", "png"),
+        ("b/Notatka.md", "[[Plan#Cel|tekst]] i [x](../Plan.md) i [[Inna]]\n"),
+        ("Inna.md", ""),
+    ]);
+    let report = s.noter.rename_note("Plan.md".into(), "c".into(), "Nowy plan".into()).unwrap();
+    assert_eq!(report.path, "c/Nowy plan.md");
+    assert_eq!(report.updated_notes, ["b/Notatka.md"]);
+    assert!(report.failed_notes.is_empty());
+    assert_eq!(s.disk("b/Notatka.md"), "[[Nowy plan#Cel|tekst]] i [x](../c/Nowy%20plan.md) i [[Inna]]\n");
+    assert_eq!(s.disk("c/Nowy plan.md"), "Sam: [[Nowy plan]], obraz ![](../img/a.png)\n");
+    assert_eq!(s.noter.info("c/Nowy plan.md".into()).unwrap().backlinks.len(), 1);
+}
+
+#[test]
+fn renaming_never_replaces_another_note() {
+    let s = Setup::new(&[("a.md", "a"), ("b.md", "b")]);
+    assert!(matches!(
+        s.noter.rename_note("a.md".into(), String::new(), "b".into()),
+        Err(NoterError::AlreadyExists { .. })
+    ));
+    assert_eq!((s.disk("a.md"), s.disk("b.md")), ("a".into(), "b".into()));
+    // Changing only the case of a letter works on a case-insensitive disk.
+    assert_eq!(s.noter.rename_note("a.md".into(), String::new(), "A".into()).unwrap().path, "A.md");
+}
+
+#[test]
+fn trash_returns_the_note_without_overwriting() {
+    let s = Setup::new(&[("a/n.md", "first")]);
+    let item = s.noter.delete("a/n.md".into()).unwrap();
+    assert!(s.noter.notes().unwrap().is_empty());
+    assert_eq!(s.noter.trash_text(item.id.clone()).unwrap(), "first");
+    put(s.vault.path(), "a/n.md", "second");
+    assert_eq!(s.noter.restore_from_trash(item.id).unwrap(), "a/n 2.md");
+    assert_eq!((s.disk("a/n.md"), s.disk("a/n 2.md")), ("second".into(), "first".into()));
+    assert!(s.noter.trash().unwrap().is_empty());
+    assert!(s.noter.delete_forever("../a".into()).is_err());
+}
+
+#[test]
+fn templates_and_names() {
+    let s = Setup::new(&[("templates/Spotkanie.md", "# {{title}}\nData: {{date}}\n")]);
+    let template = s.noter.templates().unwrap()[0].path.clone();
+    let path = s.noter.create_note("Praca".into(), "Rozmowa: Ola/Jan".into(), Some(template)).unwrap();
+    assert_eq!(path, "Praca/Rozmowa OlaJan.md");
+    assert!(s.disk(&path).starts_with("# Rozmowa OlaJan\nData: 20"));
+    assert_eq!(s.noter.create_note(String::new(), "x".into(), None).unwrap(), "x.md");
+    assert_eq!(s.noter.create_note(String::new(), "x".into(), None).unwrap(), "x 2.md");
+}
+
+#[test]
+fn attachments_get_their_own_name_and_resolve() {
+    let s = Setup::new(&[("n.md", "")]);
+    assert_eq!(s.noter.add_attachment("a.png".into(), vec![1]).unwrap(), "attachments/a.png");
+    assert_eq!(s.noter.add_attachment("a.png".into(), vec![2]).unwrap(), "attachments/a 2.png");
+    let found = s.noter.resolve_link("n.md".into(), "a 2.png".into(), true).unwrap();
+    assert_eq!(found.as_deref(), Some("attachments/a 2.png"));
+}
+
+#[test]
+fn an_agent_session_can_be_reviewed_and_undone() {
+    let s = Setup::new(&[("a.md", "one\n"), ("b.md", "two\n"), ("same.md", "")]);
+    let session = s.noter.begin_agent_session().unwrap();
+    put(s.vault.path(), "a.md", "one\nadded\n");
+    put(s.vault.path(), "c.md", "new\n");
+    fs::remove_file(s.vault.path().join("b.md")).unwrap();
+    let changes = s.noter.session_changes(session).unwrap();
+    let seen: Vec<_> = changes.iter().map(|c| (c.path.as_str(), c.kind, c.added_lines, c.removed_lines)).collect();
+    assert_eq!(
+        seen,
+        [("a.md", ChangeKind::Edited, 1, 0), ("c.md", ChangeKind::Added, 1, 0), ("b.md", ChangeKind::Deleted, 0, 1)]
+    );
+    for path in ["a.md", "b.md", "c.md"] {
+        s.noter.undo_session_change(session, path.into()).unwrap();
+    }
+    assert!(s.noter.session_changes(session).unwrap().is_empty());
+    assert_eq!((s.disk("a.md"), s.disk("b.md")), ("one\n".into(), "two\n".into()));
+    assert_eq!(s.noter.trash().unwrap()[0].original_path, "c.md");
+}
+
+#[test]
+fn the_index_can_be_deleted_without_losing_history() {
+    let s = Setup::new(&[("a.md", "one #tag 1\n- [ ] Zadanie 📅 2026-12-30\n")]);
+    s.noter.save("a.md".into(), s.disk("a.md"), "dwa #tag\n- [ ] Zadanie 📅 2026-12-30\n".into()).unwrap();
+    let Setup { vault, data, noter } = s;
+    drop(noter);
+    for name in ["index.db", "index.db-wal", "index.db-shm"] {
+        let _ = fs::remove_file(data.path().join(name));
+    }
+    let noter = open(vault.path(), data.path());
+    assert_eq!(noter.tags().unwrap()[0].tag, "tag");
+    assert_eq!(noter.versions("a.md".into()).unwrap().len(), 1);
+    assert_eq!(noter.dated_tasks("2026-12-30".into()).unwrap()[0].task.text, "Zadanie");
+    assert!(noter.dated_tasks("2026-12-29".into()).unwrap().is_empty());
+}

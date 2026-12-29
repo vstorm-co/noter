@@ -1,0 +1,55 @@
+# Write
+
+Notes are Markdown. Markers such as `**` hide when the caret leaves the line and come back when it returns,
+so the text stays readable and the file stays plain. Noter saves as you type.
+
+## The `/` menu
+
+Type `/` at the start of a word, then a few letters. Return inserts the selected item; Esc closes the menu.
+Commands work in English and Polish, whatever language the app uses.
+
+| Command | Polish | Inserts |
+|---|---|---|
+| `/task` | `/zadanie` | `- [ ]` checkbox |
+| `/list` | `/lista` | `-` list |
+| `/number` | `/numerowana` | `1.` list |
+| `/h1`, `/h2`, `/h3` | `/nagłówek 1` … | heading |
+| `/quote` | `/cytat` | `>` quote |
+| `/note` | `/uwaga` | `> [!note]` callout |
+| `/code` | `/kod` | code block |
+| `/table` | `/tabela` | table |
+| `/line` | `/linia` | dividing line |
+| `/today`, `/tomorrow` | `/dziś`, `/jutro` | due date |
+| `/link` | `/notatka` | link to a note |
+| `/image` | `/zdjęcie` | picture or file |
+
+## Lists
+
+- **Return** starts the next item: a new checkbox, bullet or number.
+- **Return** on an empty item ends the list.
+- **Tab** and **Shift-Tab** change the level.
+- **Shift-Return** starts a new line in the same item.
+- Numbers below the caret are corrected when you add or remove an item.
+
+## Tasks and dates
+
+Click a checkbox to complete a task. Add a due date with `/today`, or write it as `📅 2026-12-30`, with an optional
+`🕒 15:00`. The note shows it as "today 15:00" or "Friday". Dated tasks from all notes appear in **Today**.
+
+## Pictures and PDFs
+
+Paste a picture or drag a file into the note. Noter copies it to `attachments/` and shows the picture or the first page.
+
+## Shortcuts
+
+| Keys | Action |
+|---|---|
+| ⌘N | New note |
+| ⌘O | Open another folder |
+| ⌘K | Search notes and commands |
+| ⌘S | Save now |
+| ⌘B, ⌘I | Bold, italic |
+| ⌘L | Checkbox |
+| ⇧⌘H | Version history |
+| ⇧⌘T | Terminal |
+| ⇧⌘S | Sync with Git |

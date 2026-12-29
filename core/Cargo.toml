@@ -1,0 +1,31 @@
+[package]
+name = "noter-core"
+version = "0.1.0"
+edition = "2024"
+description = "Vault, index, history, merge and sync rules shared by every Noter app"
+
+[lib]
+crate-type = ["lib", "staticlib", "cdylib"]
+
+[[bin]]
+name = "uniffi-bindgen"
+path = "src/bin/uniffi-bindgen.rs"
+
+[dependencies]
+blake3 = "1"
+jiff = "1"
+regex = "1"
+rusqlite = { version = "0.44", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+serde_yaml_ng = "0.10"
+similar = "3"
+strsim = "0.11"
+tempfile = "3"
+thiserror = "2"
+unicode-normalization = "0.1"
+uniffi = { version = "0.33", features = ["cli"] }
+walkdir = "2"
+
+[lints.rust]
+unsafe_code = "deny"

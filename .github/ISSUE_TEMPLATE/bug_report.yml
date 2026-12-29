@@ -1,0 +1,36 @@
+name: Bug report
+description: Something behaves differently than it should
+labels: ["bug"]
+body:
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What happened
+      description: What you saw, and what you expected instead. Leave out private note text.
+    validations: {required: true}
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: How to reproduce
+      placeholder: |
+        1. Open a note with a numbered list
+        2. Press Return in the middle of it
+    validations: {required: true}
+  - type: input
+    id: version
+    attributes:
+      label: Noter and system version
+      placeholder: Noter 0.1.0, macOS 26.5
+    validations: {required: true}
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where
+      options: [Editor, Notes and folders, Search and links, History and trash, Git sync, Terminal and agents, Appearance and language, Installation, Somewhere else]
+    validations: {required: true}
+  - type: checkboxes
+    id: data
+    attributes:
+      label: Data
+      options:
+        - label: Text of a note was lost or changed without my action

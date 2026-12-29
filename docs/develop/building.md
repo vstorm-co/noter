@@ -1,0 +1,36 @@
+# Build from source
+
+You need a Mac with Apple silicon, Xcode 26, [Rust](https://rustup.rs) and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
+
+```bash
+git clone https://github.com/vstorm-co/noter.git && cd noter
+brew install xcodegen
+rustup target add aarch64-apple-darwin
+scripts/build-core.sh
+CONFIGURATION=Release scripts/build-app.sh
+open build/Build/Products/Release/Noter.app
+```
+
+`scripts/build-app.sh` writes the full output to `build.log`. The Xcode project is generated from `apple/project.yml`.
+
+## Try it on a copy
+
+```bash
+open -n build/Build/Products/Release/Noter.app --args -vaultPath "$HOME/Desktop/test-notes"
+```
+
+## Tests
+
+```bash
+(cd core && cargo fmt --check && cargo clippy --all-targets -- -D warnings && cargo test)
+scripts/build-app.sh test
+```
+
+The app tests include typing speed in a note of 10,000 lines. A letter has to take under 8 ms in 95 of 100 cases. Run
+them on an idle Mac. CI prints these times without enforcing them, because its machines are too uneven.
+
+## Documentation
+
+```bash
+uvx --with-requirements docs/requirements.txt mkdocs serve
+```

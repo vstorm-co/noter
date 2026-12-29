@@ -1,0 +1,15 @@
+target/
+build/
+.build/
+*.xcodeproj
+*.xcframework
+apple/Generated/
+.DS_Store
+build.log
+site/
+dist/
+.env
+.env.*
+*.p12
+*.p8
+*.pfx
