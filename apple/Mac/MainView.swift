@@ -3,7 +3,7 @@ import SwiftUI
 
 struct MainView: View {
     @Bindable var model: AppModel
-    @AppStorage("sidebar") private var sidebarWidth = 208.0
+    @AppStorage("sidebar") private var sidebarWidth = 224.0
     @AppStorage("list") private var listWidth = 260.0
     @AppStorage("panel") private var panelWidth = 432.0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -15,7 +15,7 @@ struct MainView: View {
             } else {
                 HStack(spacing: 0) {
                     Sidebar(model: model).frame(width: sidebarWidth)
-                    PaneDivider(width: $sidebarWidth, range: 170...320)
+                    PaneDivider(width: $sidebarWidth, range: 186...336, line: false)
                     if model.place != .today && model.place != .trash {
                         NoteList(model: model).frame(width: listWidth)
                         PaneDivider(width: $listWidth, range: 210...420)
@@ -35,6 +35,7 @@ struct MainView: View {
         .overlay { if model.paletteOpen { Palette(model: model) } }
         .overlay(alignment: .bottom) { toast }
         .ignoresSafeArea(edges: .top)
+        .background(TallTitleBar())
     }
 
     @ViewBuilder private var content: some View {
@@ -67,10 +68,11 @@ private struct PaneDivider: View {
     @Binding var width: Double
     let range: ClosedRange<Double>
     var trailing = false
+    var line = true
     @State private var start: Double?
 
     var body: some View {
-        Color(\.line).frame(width: 1).frame(maxHeight: .infinity)
+        Color(\.line).opacity(line ? 1 : 0).frame(width: line ? 1 : 0).frame(maxHeight: .infinity)
             .overlay {
                 Color.clear.frame(width: 9).contentShape(Rectangle())
                     .onHover { $0 ? NSCursor.resizeLeftRight.push() : NSCursor.pop() }
@@ -151,7 +153,7 @@ private struct Sidebar: View {
                         ForEach(model.tags, id: \.tag) { row($0.tag, "number", .tag($0.tag), count: Int($0.notes)) }
                     }
                 }
-                .padding(.horizontal, 10).padding(.top, 53).padding(.bottom, 12)
+                .padding(.horizontal, 10).padding(.top, 45).padding(.bottom, 12)
             }
             .scrollIndicators(.never)
             VStack(alignment: .leading, spacing: 1) {
@@ -164,7 +166,7 @@ private struct Sidebar: View {
             }
             .padding(10)
         }
-        .background(PaneBackground(color: \.sidebar, from: .sidebar))
+        .sidebarPanel()
     }
 
     private func section(_ title: String) -> some View {
@@ -323,13 +325,13 @@ private struct NoteView: View {
                         header: { NoteHeader(model: model, document: document) },
                         footer: { Backlinks(model: model, document: document) }
                     )
-                    // Text fades out under the floating buttons.
+                    // Only the edge of the window is soft: text has to stay visible under the glass buttons.
                     .mask(VStack(spacing: 0) {
-                        LinearGradient(stops: [.init(color: .clear, location: 0.18), .init(color: .black, location: 1)], startPoint: .top, endPoint: .bottom).frame(height: 58)
+                        LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom).frame(height: 10)
                         Color.black
                     })
                 }
-                toolbar
+                FloatingGroups { toolbar }
             } else {
                 Text(tr("Choose a note or create a new one.")).font(.system(size: 14)).foregroundStyle(Color(\.secondary))
                     .frame(maxHeight: .infinity)
@@ -380,7 +382,7 @@ private struct NoteView: View {
             }
             .padding(3).floating()
         }
-        .padding(.horizontal, 16).padding(.top, 12)
+        .padding(.horizontal, 10).padding(.top, 6)
     }
 
     private func toggle(_ panel: AppModel.Panel) { model.panel = model.panel == panel ? nil : panel }

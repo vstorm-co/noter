@@ -14,6 +14,7 @@
 "Changed files" = "Zmienione pliki";
 "Changed notes: %lld" = "Zmienione notatki: %lld";
 "Changes since the terminal opened" = "Zmiany od otwarcia terminala";
+"Change…" = "Zmień…";
 "Checkbox (⌘L)" = "Pole wyboru (⌘L)";
 "Checkbox" = "Pole wyboru";
 "Choose Folder" = "Wybierz folder";
@@ -44,6 +45,7 @@
 "Due tomorrow" = "Termin jutro";
 "Earlier versions appear after the first change to this note." = "Wcześniejsze wersje pojawią się po pierwszej zmianie tej notatki.";
 "Edit properties" = "Edytuj właściwości";
+"Editor" = "Edytor";
 "File error: %@" = "Błąd pliku: %@";
 "Files to resolve: %lld" = "Pliki do rozwiązania: %lld";
 "Finish Syncing" = "Dokończ synchronizację";
@@ -54,6 +56,7 @@
 "From disk" = "Z dysku";
 "From the repository" = "Z repozytorium";
 "From this Mac" = "Z tego Maca";
+"General" = "Ogólne";
 "Git on this Mac handles signing in. Noter stores no passwords. Notes go to the repository without encryption." = "Logowanie obsługuje Git na tym Macu. Noter nie przechowuje haseł. Treść notatek trafi do repozytorium bez szyfrowania.";
 "Glass" = "Szkło";
 "Heading 1" = "Nagłówek 1";
@@ -68,6 +71,7 @@
 "Language" = "Język";
 "Left to choose: %lld" = "Do wyboru: %lld";
 "Light" = "Jasny";
+"Line width" = "Szerokość wiersza";
 "Link to a note" = "Link do notatki";
 "Linked from" = "Linkują tutaj";
 "Links could not be updated in: %@." = "Nie udało się zmienić linków w: %@.";
@@ -79,6 +83,7 @@
 "Move to" = "Przenieś do";
 "Move" = "Przenieś";
 "Name" = "Imię i nazwisko";
+"Narrow" = "Wąska";
 "New Note" = "Nowa notatka";
 "New folder" = "Nowy folder";
 "New from Template" = "Nowa z szablonu";
@@ -87,10 +92,12 @@
 "Next 7 days" = "Najbliższe 7 dni";
 "Next week" = "Przyszły tydzień";
 "No notes here yet." = "Nie ma tu jeszcze notatek.";
+"Normal" = "Zwykła";
 "Not found: %@" = "Nie znaleziono: %@";
 "Note text" = "Treść notatki";
 "Noter does not understand the repeat rule “%@”, so the task was left as it is." = "Noter nie rozumie reguły powtarzania „%@”, więc zadanie zostało bez zmian.";
 "Noter opens an ordinary folder of Markdown files. It moves nothing and renames nothing." = "Noter otwiera zwykły folder z plikami Markdown. Nic nie przenosi i nie zmienia nazw.";
+"Notes folder" = "Folder z notatkami";
 "Nothing is due in the next 7 days. Add a task above, or a date next to a checkbox in a note." = "Na najbliższe 7 dni nic nie ma. Dodaj zadanie powyżej albo datę przy polu wyboru w notatce.";
 "Nothing to review." = "Nie ma zmian do przejrzenia.";
 "Numbered list" = "Lista numerowana";
@@ -144,6 +151,7 @@
 "Table" = "Tabela";
 "Tags" = "Tagi";
 "Task" = "Zadanie";
+"Text size" = "Wielkość tekstu";
 "The Trash is empty." = "Kosz jest pusty.";
 "The choices made in this merge will be lost. Notes go back to the version from this Mac." = "Wybory zrobione w tym scalaniu przepadną. Notatki wrócą do wersji z tego Maca.";
 "The list also includes what was changed outside the terminal in that time." = "Lista obejmuje też to, co w tym czasie zmieniono poza terminalem.";
@@ -178,6 +186,7 @@
 "What changed since this version" = "Co zmieniło się od tej wersji";
 "Where do you keep your notes?" = "Gdzie trzymasz notatki?";
 "Whole window" = "Całe okno";
+"Wide" = "Szeroka";
 "Your name and picture stay on this Mac." = "Imię i zdjęcie zostają na tym Macu.";
 "Yours" = "Twoja";
 "before a merge" = "przed scaleniem";

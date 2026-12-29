@@ -25,6 +25,8 @@ struct EditorView<Header: View, Footer: View>: NSViewRepresentable {
     let completions: (String) -> [String]
     @ViewBuilder let header: () -> Header
     @ViewBuilder let footer: () -> Footer
+    @AppStorage(Preference.textSize) var textSize = Double(MarkdownStyle.size)
+    @AppStorage(Preference.lineWidth) var lineWidth = Double(EditorColumn.widest)
 
     func makeCoordinator() -> EditorCoordinator { EditorCoordinator() }
 
@@ -46,6 +48,7 @@ struct EditorView<Header: View, Footer: View>: NSViewRepresentable {
         // Both follow the document on their own; building them again would cost time on every key.
         if !coordinator.isShowing(document) { coordinator.column.set(header: AnyView(header()), footer: AnyView(footer())) }
         coordinator.show(document.body, of: document)
+        coordinator.column.set(textSize: textSize, lineWidth: lineWidth)
         if let line = proxy.line {
             proxy.line = nil
             coordinator.reveal(line: line)
@@ -105,6 +108,7 @@ final class EditorCoordinator: NSObject, NSTextViewDelegate, @preconcurrency NSL
         scroll.automaticallyAdjustsContentInsets = false
         scroll.documentView = column
         column.follow(scroll.contentView)
+        if #available(macOS 26, *) { EditorScroller.install(in: scroll) }
         return scroll
     }
 
@@ -317,6 +321,8 @@ final class EditorColumn: NSView {
     private let header = SizingHost()
     private let footer = SizingHost()
     private var arranging = false
+    private var lineWidth = EditorColumn.widest
+    private var zoom: CGFloat = 1
 
     init(textView: MarkdownTextView) {
         self.textView = textView
@@ -346,6 +352,15 @@ final class EditorColumn: NSView {
         needsLayout = true
     }
 
+    /// The text view is drawn larger, not laid out again, so headings, checkboxes and pictures keep their proportions.
+    func set(textSize: CGFloat, lineWidth: CGFloat) {
+        let zoom = textSize / MarkdownStyle.size
+        guard zoom != self.zoom || lineWidth != self.lineWidth else { return }
+        textView.scaleUnitSquare(to: NSSize(width: zoom / self.zoom, height: zoom / self.zoom))
+        (self.zoom, self.lineWidth) = (zoom, lineWidth)
+        needsLayout = true
+    }
+
     func scrollToTop() { enclosingScrollView?.contentView.scroll(to: .zero) }
 
     override func layout() {
@@ -354,12 +369,13 @@ final class EditorColumn: NSView {
         arranging = true
         defer { arranging = false }
         let width = clip.bounds.width
-        let text = min(Self.widest, width - 88)
+        let text = min(lineWidth * zoom, width - 88)
         let left = ((width - text) / 2).rounded()
         header.view.frame = NSRect(x: left, y: 60, width: text, height: header.height(width: text))
-        let wide = text + 2 * Self.gutter
+        let gutter = Self.gutter * zoom
+        let wide = text + 2 * gutter
         if textView.frame.width != wide { textView.setFrameSize(NSSize(width: wide, height: textView.frame.height)) }
-        textView.setFrameOrigin(NSPoint(x: left - Self.gutter, y: header.view.frame.maxY + 14))
+        textView.setFrameOrigin(NSPoint(x: left - gutter, y: header.view.frame.maxY + 14))
         if let storage = textView.textStorage, storage.length < Self.fullLayoutLimit, let container = textView.textContainer {
             textView.layoutManager?.ensureLayout(for: container)
         }

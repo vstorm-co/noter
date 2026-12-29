@@ -82,7 +82,7 @@ struct Palette: View {
                 .frame(maxHeight: 400).fixedSize(horizontal: false, vertical: true)
             }
             .frame(width: 600)
-            .background(Color(\.content).opacity(0.72), in: RoundedRectangle(cornerRadius: 22))
+            .background(Color(\.content).opacity(0.45), in: RoundedRectangle(cornerRadius: 22))
             .floating(in: RoundedRectangle(cornerRadius: 22))
             .padding(.top, 120)
         }
@@ -160,50 +160,5 @@ struct TrashView: View {
         .confirmationDialog(tr("Delete forever?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { item in
             Button(tr("Delete Forever"), role: .destructive) { Task { await model.deleteForever(item) } }
         } message: { Text(tr("“\(AppModel.title(of: $0.originalPath))” will leave the Trash and cannot be restored.")) }
-    }
-}
-
-struct SettingsView: View {
-    let model: AppModel
-    @AppStorage(Preference.glass) private var level = GlassLevel.buttons.rawValue
-    @AppStorage(Preference.transparency) private var transparency = 0.7
-    @AppStorage(Preference.appearance) private var appearance = "system"
-    @AppStorage(Language.key) private var language = Language.en.rawValue
-    @State private var languageChanged = false
-    @Environment(\.accessibilityReduceTransparency) private var reduce
-    @State private var address = ""
-
-    var body: some View {
-        Form {
-            ProfileSettings()
-            Section(tr("Appearance")) {
-                Picker(tr("Language"), selection: $language) { ForEach(Language.allCases) { Text($0.name).tag($0.rawValue) } }
-                    .onChange(of: language) { Language.current.apply(); languageChanged = true }
-                if languageChanged { Text(tr("System menus change after Noter is opened again.")).foregroundStyle(.secondary) }
-                Picker(tr("Theme"), selection: $appearance) {
-                    Text(tr("Same as system")).tag("system")
-                    Text(tr("Light")).tag("light")
-                    Text(tr("Dark")).tag("dark")
-                }
-                Picker(tr("Glass"), selection: $level) { ForEach(GlassLevel.allCases) { Text($0.name).tag($0.rawValue) } }
-                Slider(value: $transparency, in: 0...1) { Text(tr("Transparency")) }.disabled(level == 0)
-                if reduce { Text(tr("The system is set to reduce transparency, so glass is off.")).foregroundStyle(.secondary) }
-            }
-            Section(tr("Sync with Git")) {
-                if let git = model.git, git.connected {
-                    LabeledContent(tr("Repository"), value: git.remote ?? tr("only on this Mac"))
-                    LabeledContent(tr("Branch"), value: git.branch)
-                    LabeledContent(tr("Changed files"), value: "\(git.changedFiles)")
-                    Button(tr("Sync")) { Task { await model.sync() } }.disabled(model.syncing)
-                } else {
-                    TextField(tr("Repository address"), text: $address, prompt: Text("git@github.com:ja/notatki.git"))
-                    Text(tr("Git on this Mac handles signing in. Noter stores no passwords. Notes go to the repository without encryption."))
-                        .foregroundStyle(.secondary)
-                    Button(tr("Connect")) { Task { await model.connectGit(address) } }.disabled(model.vault == nil || model.syncing)
-                }
-            }
-        }
-        .formStyle(.grouped).frame(width: 520).fixedSize(horizontal: false, vertical: true)
-        .task { await model.updateGit() }
     }
 }
