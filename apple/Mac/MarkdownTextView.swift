@@ -65,25 +65,25 @@ nonisolated final class MarkdownLayoutManager: NSLayoutManager {
             draw(kind, in: widgetRect(at: range.location).offsetBy(dx: origin.x, dy: origin.y))
         }
         storage.enumerateAttribute(.date, in: characters) { value, range, _ in
-            guard let label = value as? String, active.location == NSNotFound || !active.contains(range.location) else { return }
-            draw(date: label, at: range.location, origin: origin)
+            guard let label = value as? FieldLabel, active.location == NSNotFound || !active.contains(range.location) else { return }
+            draw(label, at: range.location, origin: origin)
         }
     }
 
     static var dateFont: NSFont { .systemFont(ofSize: 14, weight: .medium) }
 
-    static func dateWidth(_ label: String) -> CGFloat { label.size(withAttributes: [.font: dateFont]).width.rounded(.up) + 25 }
+    static func dateWidth(_ label: FieldLabel) -> CGFloat { label.text.size(withAttributes: [.font: dateFont]).width.rounded(.up) + 25 }
 
-    private func draw(date label: String, at character: Int, origin: NSPoint) {
+    private func draw(_ label: FieldLabel, at character: Int, origin: NSPoint) {
         let glyph = glyphIndexForCharacter(at: character)
         let line = lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
         let place = location(forGlyphAt: glyph)
         let (x, baseline) = (origin.x + line.minX + place.x + 6, origin.y + line.minY + place.y)
         let look = NSImage.SymbolConfiguration(pointSize: 12, weight: .medium).applying(.init(paletteColors: [Theme.accent]))
-        if let icon = NSImage(systemSymbolName: "calendar", accessibilityDescription: nil)?.withSymbolConfiguration(look) {
+        if let icon = NSImage(systemSymbolName: label.symbol, accessibilityDescription: nil)?.withSymbolConfiguration(look) {
             icon.draw(in: NSRect(x: x, y: baseline - 5 - icon.size.height / 2, width: icon.size.width, height: icon.size.height), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
         }
-        (label as NSString).draw(at: NSPoint(x: x + 19, y: baseline - Self.dateFont.ascender), withAttributes: [.font: Self.dateFont, .foregroundColor: Theme.accent])
+        (label.text as NSString).draw(at: NSPoint(x: x + 19, y: baseline - Self.dateFont.ascender), withAttributes: [.font: Self.dateFont, .foregroundColor: Theme.accent])
     }
 
     /// The circle itself, in the container's coordinates.

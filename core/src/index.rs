@@ -12,7 +12,7 @@ use crate::{
     vault::{Entry, is_note, stem},
 };
 
-const SCHEMA_VERSION: i64 = 4;
+const SCHEMA_VERSION: i64 = 5;
 const PREVIEW_CHARS: usize = 140;
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
@@ -124,7 +124,7 @@ impl Index {
     pub fn put(&self, entry: &Entry, text: Option<&str>) -> Result<()> {
         self.remove(&entry.path)?;
         let parsed = text.map(parse::parse).unwrap_or_default();
-        let start: String = parsed.body.lines().take(20).map(parse::plain).collect::<Vec<_>>().join(" ");
+        let start: String = parsed.body.lines().take(20).map(parse::preview).collect::<Vec<_>>().join(" ");
         let plain = start.split_whitespace().collect::<Vec<_>>().join(" ");
         let board = board::is_board(&parsed.properties);
         let preview: String = plain.chars().take(PREVIEW_CHARS).collect();

@@ -1,5 +1,10 @@
 import AppKit
 
+nonisolated struct FieldLabel: Hashable {
+    let symbol: String
+    let text: String
+}
+
 nonisolated extension NSAttributedString.Key {
     /// Markdown markers that disappear while the caret is in another paragraph.
     static let marker = Self("noter.marker")
@@ -12,7 +17,7 @@ nonisolated extension NSAttributedString.Key {
     /// A short background behind inline code and highlights.
     static let pill = Self("noter.pill")
     static let rule = Self("noter.rule")
-    /// A due date shown as words while the caret is elsewhere.
+    /// A `FieldLabel` shown instead of a task's date or repeat rule while the caret is elsewhere.
     static let date = Self("noter.date")
     /// Set on lines inside a code fence, so an edit does not need to read the note from the start.
     static let fence = Self("noter.fence")
@@ -53,6 +58,7 @@ struct MarkdownStyle {
     private static let wiki = pattern(#"(!?\[\[)([^\[\]|#\n]+)((?:#[^\[\]|\n]*)?)(\|)?([^\[\]\n]*)(\]\])"#)
     private static let inline = pattern(#"(!?\[)([^\[\]\n]*)(\]\()([^()\s]+)(\))"#)
     private static let tag = pattern(#"(?:^|(?<=[\s(]))#[\p{L}\p{N}_][\p{L}\p{N}_/-]*"#)
+    private static let repeats = pattern(#"🔁\uFE0F? ?([\p{L}\p{N}](?:[\p{L}\p{N}, ]*[\p{L}\p{N}])?)"#)
     private static let date = pattern(#"📅 ?(\d{4})-(\d{2})-(\d{2})(?: 🕒 ?(\d{1,2}:\d{2}))?"#)
 
     private static func paragraph(height: CGFloat = lineHeight, first: CGFloat = 0, indent: CGFloat = 0, tail: CGFloat = 0, before: CGFloat = 0, after: CGFloat = 0) -> NSParagraphStyle {
@@ -241,8 +247,12 @@ struct MarkdownStyle {
             let part = { (index: Int) in found.range(at: index).location == NSNotFound ? nil : ns.substring(with: found.range(at: index)) }
             storage.addAttribute(.foregroundColor, value: Theme.accent, range: global(found.range))
             if let label = Self.dateLabel(year: part(1), month: part(2), day: part(3), time: part(4)) {
-                storage.addAttribute(.date, value: label, range: global(found.range))
+                storage.addAttribute(.date, value: FieldLabel(symbol: "calendar", text: label), range: global(found.range))
             }
+        }
+        for found in all(Self.repeats, when: "🔁") {
+            storage.addAttribute(.foregroundColor, value: Theme.accent, range: global(found.range))
+            storage.addAttribute(.date, value: FieldLabel(symbol: "repeat", text: ns.substring(with: found.range(at: 1))), range: global(found.range))
         }
         for found in all(Self.wiki, when: "[[") {
             let target = LinkTarget(name: ns.substring(with: found.range(at: 2)).trimmingCharacters(in: .whitespaces), wiki: true)

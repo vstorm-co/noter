@@ -52,4 +52,25 @@ struct ListTests {
         #expect(view.string == "1. raz\n2. \n3. dwa\n4. trzy\n")
         #expect(view.selectedRanges == [NSValue(range: NSRange(location: 10, length: 0))])
     }
+
+    @Test func slashAfterTheEndOfAListStaysOnItsLine() {
+        let (view, _) = editor("- [ ] raz", caret: 9)
+        view.insertNewline(nil)
+        view.insertText("dwa", replacementRange: NSRange(location: NSNotFound, length: 0))
+        view.insertNewline(nil)
+        view.insertNewline(nil)
+        let ended = view.string
+        view.insertText("/", replacementRange: NSRange(location: NSNotFound, length: 0))
+        #expect(view.string == ended + "/")
+        view.cancelOperation(nil)
+        view.deleteBackward(nil)
+        #expect(view.string == ended && ended.hasPrefix("- [ ] raz\n- [ ] dwa\n"))
+    }
+
+    @Test func aRepeatRuleIsShownAsALabel() {
+        let text = "- [ ] Przegląd 🔁 every monday, friday 📅 2026-12-30\n"
+        let (view, _) = editor(text, caret: (text as NSString).length)
+        let at = (text as NSString).range(of: "🔁").location
+        #expect(view.textStorage?.attribute(.date, at: at, effectiveRange: nil) as? FieldLabel == FieldLabel(symbol: "repeat", text: "every monday, friday"))
+    }
 }

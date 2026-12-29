@@ -279,7 +279,7 @@ final class EditorCoordinator: NSObject, NSTextViewDelegate, @preconcurrency NSL
     }
 
     func layoutManager(_ manager: NSLayoutManager, boundingBoxForControlGlyphAt glyph: Int, for container: NSTextContainer, proposedLineFragment proposed: NSRect, glyphPosition position: NSPoint, characterIndex index: Int) -> NSRect {
-        let width = if let label = storage.attribute(.date, at: index, effectiveRange: nil) as? String {
+        let width = if let label = storage.attribute(.date, at: index, effectiveRange: nil) as? FieldLabel {
             MarkdownLayoutManager.dateWidth(label)
         } else {
             storage.attribute(.widget, at: index, effectiveRange: nil) == nil ? 0 : MarkdownStyle.widgetWidth

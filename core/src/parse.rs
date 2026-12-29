@@ -214,6 +214,12 @@ pub fn parse(text: &str) -> Parsed {
     out
 }
 
+/// A line for the list of notes, where the dates of a task are only noise.
+pub fn preview(line: &str) -> String {
+    let name = if TASK.is_match(line) { plain(task_name(line)) } else { String::new() };
+    if name.is_empty() { plain(line) } else { name }
+}
+
 /// A line as a reader sees it, for previews and backlinks.
 pub fn plain(line: &str) -> String {
     let named = WIKI.replace_all(line, |c: &regex::Captures| {
@@ -246,6 +252,12 @@ fn percent_decode(input: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn previews_leave_out_the_dates_of_tasks() {
+        assert_eq!(preview("- [ ] Odpisać **Oli** 🔁 every day 📅 2026-12-29"), "Odpisać Oli");
+        assert_eq!(preview("Spotkanie 📅 2026-12-29"), "Spotkanie 📅 2026-12-29");
+    }
 
     #[test]
     fn frontmatter_and_inline_tags_are_one_list() {
