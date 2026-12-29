@@ -15,6 +15,7 @@
 "Checkbox" = "Pole wyboru";
 "Checkbox (⌘L)" = "Pole wyboru (⌘L)";
 "Choose Folder" = "Wybierz folder";
+"Choose Picture…" = "Wybierz zdjęcie…";
 "Choose a folder with notes or create a new one." = "Wybierz folder z notatkami albo utwórz nowy.";
 "Choose a note or create a new one." = "Wybierz notatkę albo utwórz nową.";
 "Choose what stays in each place." = "Wybierz, co zostaje w każdym miejscu.";
@@ -71,6 +72,7 @@
 "More" = "Więcej";
 "Move to" = "Przenieś do";
 "Move to Trash" = "Przenieś do Kosza";
+"Name" = "Imię i nazwisko";
 "New Note" = "Nowa notatka";
 "New folder" = "Nowy folder";
 "New from Template" = "Nowa z szablonu";
@@ -96,8 +98,11 @@
 "Overdue" = "Zaległe";
 "Picture or file" = "Zdjęcie lub plik";
 "Plain terminal" = "Zwykły terminal";
+"Profile" = "Profil";
+"Profile: %@" = "Profil: %@";
 "Properties in YAML" = "Właściwości w YAML";
 "Quote" = "Cytat";
+"Remove Picture" = "Usuń zdjęcie";
 "Removed" = "Usunięto";
 "Repository" = "Repozytorium";
 "Repository address" = "Adres repozytorium";
@@ -135,6 +140,7 @@
 "These properties cannot be read: %@" = "Tych właściwości nie da się odczytać: %@";
 "They start in the folder of this note but can reach outside it. You can review and undo what they change in notes." = "Startują w folderze tej notatki, ale mogą sięgać też poza niego. Zmiany w notatkach zobaczysz i cofniesz.";
 "This file cannot be merged line by line." = "Tego pliku nie da się scalić wiersz po wierszu.";
+"This file cannot be opened as a picture." = "Tego pliku nie da się otworzyć jako zdjęcia.";
 "This file cannot be opened as text. It was not changed." = "Tego pliku nie da się otworzyć jako tekstu. Nie został zmieniony.";
 "This name already exists: %@" = "Taka nazwa już istnieje: %@";
 "This name cannot be used." = "Tej nazwy nie można użyć.";
@@ -154,6 +160,7 @@
 "What changed since this version" = "Co zmieniło się od tej wersji";
 "Where do you keep your notes?" = "Gdzie trzymasz notatki?";
 "Whole window" = "Całe okno";
+"Your name and picture stay on this Mac." = "Imię i zdjęcie zostają na tym Macu.";
 "Yours" = "Twoja";
 "before a merge" = "przed scaleniem";
 "before a restore" = "przed przywróceniem";
