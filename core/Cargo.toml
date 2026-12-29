@@ -25,7 +25,7 @@ tempfile = "3"
 thiserror = "2"
 unicode-normalization = "0.1"
 uniffi = { version = "0.33", features = ["cli"] }
-walkdir = "2"
+walkdir = "3"
 
 [lints.rust]
 unsafe_code = "deny"
