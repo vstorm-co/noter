@@ -13,7 +13,7 @@ struct NoterApp: App {
             MainView(model: delegate.model)
                 .id(language)
                 .environment(\.locale, Language.current.locale)
-                .preferredColorScheme(appearance == "light" ? .light : appearance == "dark" ? .dark : nil)
+                .preferredColorScheme(Preference.colorScheme(appearance))
                 .task { await delegate.model.openLastVault() }
         }
         .windowStyle(.hiddenTitleBar)

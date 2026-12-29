@@ -12,7 +12,7 @@ struct SidePanel: View {
                 Spacer()
                 IconButton(symbol: "xmark", label: tr("Close panel")) { model.panel = nil }.padding(3).floating()
             }
-            .padding(.leading, 20).padding(.trailing, 16).padding(.top, 12).frame(height: 64)
+            .padding(.leading, 20).padding(.trailing, 10).frame(height: 52)
             switch panel {
             case .history: HistoryPanel(model: model).id(model.document?.path)
             case .terminal: TerminalPanel(model: model)

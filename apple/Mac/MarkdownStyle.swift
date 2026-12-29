@@ -294,8 +294,8 @@ struct MarkdownStyle {
         return [name, time].compactMap(\.self).joined(separator: " ")
     }
 
-    nonisolated static func pictureSize(_ image: NSImage, width: CGFloat = 580) -> NSSize {
-        let scale = min(1, width / max(image.size.width, 1), 460 / max(image.size.height, 1))
+    nonisolated static func pictureSize(_ image: NSImage, width: CGFloat = .infinity) -> NSSize {
+        let scale = min(1, min(width, 580) / max(image.size.width, 1), 460 / max(image.size.height, 1))
         return NSSize(width: image.size.width * scale, height: image.size.height * scale)
     }
 }

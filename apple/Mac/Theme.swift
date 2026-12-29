@@ -48,13 +48,36 @@ enum Preference {
     static let transparency = "glassTransparency"
     static let appearance = "appearance"
     static let vault = "vaultPath"
+    static let textSize = "textSize"
+    static let lineWidth = "lineWidth"
+
+    static func colorScheme(_ appearance: String) -> ColorScheme? {
+        appearance == "light" ? .light : appearance == "dark" ? .dark : nil
+    }
 }
 
-/// The system blur of whatever is behind the window.
+/// The glass settings together with the system's Reduce Transparency.
+struct GlassSettings: DynamicProperty {
+    @AppStorage(Preference.glass) private var level = GlassLevel.buttons.rawValue
+    @AppStorage(Preference.transparency) private var transparency = 0.7
+    @Environment(\.accessibilityReduceTransparency) private var reduce
+
+    func covers(_ part: GlassLevel) -> Bool { level >= part.rawValue && !reduce }
+
+    // How much of its own colour a surface keeps. Text needs contrast on any wallpaper, so it is never zero,
+    // and it stays higher under the text of a note.
+    var sidebarTint: Double { 1 - transparency * 0.85 }
+    var paneTint: Double { 1 - transparency * 0.65 }
+    var buttonTint: Double { (1 - transparency) * 0.6 }
+}
+
+/// The system blur of whatever is behind the window. Glass itself is only known to show what is inside the window.
 private struct Blur: NSViewRepresentable {
+    let material: NSVisualEffectView.Material
+
     func makeNSView(context: Context) -> NSVisualEffectView {
         let view = NSVisualEffectView()
-        view.material = .underWindowBackground
+        view.material = material
         view.blendingMode = .behindWindow
         view.state = .followsWindowActiveState
         return view
@@ -65,32 +88,87 @@ private struct Blur: NSViewRepresentable {
 struct PaneBackground: View {
     let color: KeyPath<Theme.Type, NSColor>
     let from: GlassLevel
-    @AppStorage(Preference.glass) private var level = GlassLevel.buttons.rawValue
-    @AppStorage(Preference.transparency) private var transparency = 0.7
-    @Environment(\.accessibilityReduceTransparency) private var reduce
+    private var glass = GlassSettings()
+
+    init(color: KeyPath<Theme.Type, NSColor>, from: GlassLevel) { (self.color, self.from) = (color, from) }
 
     var body: some View {
-        if level >= from.rawValue && !reduce {
-            // Text needs contrast on any wallpaper, so some of the pane colour always stays.
-            ZStack { Blur(); Color(color).opacity(1 - transparency * 0.65) }.ignoresSafeArea()
+        if glass.covers(from) {
+            ZStack { Blur(material: .underWindowBackground); Color(color).opacity(glass.paneTint) }.ignoresSafeArea()
         } else {
             Color(color).ignoresSafeArea()
         }
     }
 }
 
-private struct FloatingSurface<S: Shape>: ViewModifier {
-    let shape: S
-    @AppStorage(Preference.glass) private var level = GlassLevel.buttons.rawValue
-    @Environment(\.accessibilityReduceTransparency) private var reduce
+/// A sheet of glass floating inside the window, with the desktop showing through it.
+private struct SidebarPanel: ViewModifier {
+    private static let inset: CGFloat = 8
+    private var glass = GlassSettings()
+
+    /// Follows the corner of the window, which is rounder since macOS 26.
+    private var shape: RoundedRectangle {
+        if #available(macOS 26, *) { RoundedRectangle(cornerRadius: 18, style: .continuous) } else { RoundedRectangle(cornerRadius: 10, style: .continuous) }
+    }
 
     func body(content: Content) -> some View {
-        if level < GlassLevel.buttons.rawValue || reduce {
+        content.clipShape(shape)
+            .background { surface }
+            .padding(Self.inset)
+            .background { backdrop.ignoresSafeArea() }
+    }
+
+    @ViewBuilder private var surface: some View {
+        if !glass.covers(.sidebar) {
+            shape.fill(Color(\.sidebar)).overlay(shape.strokeBorder(Color(\.line)))
+        } else if #available(macOS 26, *) {
+            Color.clear.glassEffect(.regular, in: shape)
+        } else {
+            shape.strokeBorder(Color(\.text).opacity(0.1))
+        }
+    }
+
+    @ViewBuilder private var backdrop: some View {
+        if !glass.covers(.sidebar) {
+            Color(\.content)
+        } else {
+            ZStack {
+                if glass.covers(.window) {
+                    PaneBackground(color: \.content, from: .window)
+                } else {
+                    Blur(material: .sidebar)
+                    Around(shape: shape, inset: Self.inset).fill(Color(\.content), style: FillStyle(eoFill: true))
+                }
+                shape.fill(Color(\.sidebar).opacity(glass.sidebarTint)).padding(Self.inset)
+            }
+        }
+    }
+
+    /// Everything but the panel, so that nothing opaque lies under the glass.
+    private struct Around: Shape {
+        let shape: RoundedRectangle
+        let inset: CGFloat
+        nonisolated func path(in rect: CGRect) -> Path {
+            var path = Path(rect)
+            path.addPath(shape.path(in: rect.insetBy(dx: inset, dy: inset)))
+            return path
+        }
+    }
+}
+
+private struct FloatingSurface<S: Shape>: ViewModifier {
+    let shape: S
+    private var glass = GlassSettings()
+
+    init(shape: S) { self.shape = shape }
+
+    func body(content: Content) -> some View {
+        if !glass.covers(.buttons) {
             content.background(Color(\.content), in: shape)
                 .overlay(shape.stroke(Color(\.line)))
                 .shadow(color: .black.opacity(0.1), radius: 8, y: 2)
         } else if #available(macOS 26, *) {
-            content.glassEffect(.regular, in: shape)
+            content.glassEffect(.regular.tint(Color(\.content).opacity(glass.buttonTint)), in: shape)
         } else {
             content.background(.regularMaterial, in: shape)
                 .overlay(shape.stroke(Color(\.line)))
@@ -101,6 +179,40 @@ private struct FloatingSurface<S: Shape>: ViewModifier {
 
 extension View {
     func floating(in shape: some Shape = Capsule()) -> some View { modifier(FloatingSurface(shape: shape)) }
+    func sidebarPanel() -> some View { modifier(SidebarPanel()) }
+}
+
+/// Floating groups side by side. Glass cannot show other glass, so the system has to draw them together.
+struct FloatingGroups<Content: View>: View {
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        // Less than the space between the groups, or they would melt into one.
+        if #available(macOS 26, *) { GlassEffectContainer(spacing: 4) { content } } else { content }
+    }
+}
+
+/// An empty toolbar: it makes the title bar tall enough for the window buttons to sit inside the sidebar panel.
+struct TallTitleBar: NSViewRepresentable {
+    func makeNSView(context: Context) -> NSView { Probe() }
+    func updateNSView(_ view: NSView, context: Context) {}
+
+    private final class Probe: NSView {
+        override func viewDidMoveToWindow() {
+            super.viewDidMoveToWindow()
+            NotificationCenter.default.removeObserver(self)
+            guard let window else { return }
+            window.toolbar = NSToolbar()
+            window.toolbarStyle = .unified
+            window.titlebarSeparatorStyle = .none
+            // In full screen it would be an empty bar over the notes.
+            NotificationCenter.default.addObserver(self, selector: #selector(hide), name: NSWindow.willEnterFullScreenNotification, object: window)
+            NotificationCenter.default.addObserver(self, selector: #selector(show), name: NSWindow.willExitFullScreenNotification, object: window)
+        }
+
+        @objc private func hide() { window?.toolbar?.isVisible = false }
+        @objc private func show() { window?.toolbar?.isVisible = true }
+    }
 }
 
 struct IconButton: View {
