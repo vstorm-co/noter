@@ -156,7 +156,7 @@ private struct Sidebar: View {
             .scrollIndicators(.never)
             VStack(alignment: .leading, spacing: 1) {
                 row(tr("Trash"), "trash", .trash, count: model.trash.count)
-                HStack(spacing: 0) {
+                ProfileRow {
                     syncRow
                     SettingsLink { Image(systemName: "gearshape").font(.system(size: 13)).frame(width: 28, height: 28).contentShape(Rectangle()) }
                         .buttonStyle(.plain).foregroundStyle(Color(\.secondary)).accessibilityLabel(tr("Settings"))

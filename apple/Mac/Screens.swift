@@ -223,6 +223,7 @@ struct SettingsView: View {
 
     var body: some View {
         Form {
+            ProfileSettings()
             Section(tr("Appearance")) {
                 Picker(tr("Language"), selection: $language) { ForEach(Language.allCases) { Text($0.name).tag($0.rawValue) } }
                     .onChange(of: language) { Language.current.apply(); languageChanged = true }
