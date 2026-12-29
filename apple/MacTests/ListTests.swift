@@ -67,10 +67,19 @@ struct ListTests {
         #expect(view.string == ended && ended.hasPrefix("- [ ] raz\n- [ ] dwa\n"))
     }
 
-    @Test func aRepeatRuleIsShownAsALabel() {
+    @Test func aRepeatRuleIsShownAsALabel() throws {
         let text = "- [ ] Przegląd 🔁 every monday, friday 📅 2026-12-30\n"
         let (view, _) = editor(text, caret: (text as NSString).length)
         let at = (text as NSString).range(of: "🔁").location
         #expect(view.textStorage?.attribute(.date, at: at, effectiveRange: nil) as? FieldLabel == FieldLabel(symbol: "repeat", text: "every monday, friday"))
+        for label in [FieldLabel(symbol: "repeat", text: "every monday, friday"), FieldLabel(symbol: "calendar", text: "15 Jan 2020")] {
+            let line = label.symbol == "repeat" ? "raz 🔁 every monday, friday 📅 2026-12-30\nkoniec" : "raz 📅 2020-01-15 dwa\nkoniec"
+            let (view, _) = editor(line, caret: (line as NSString).length)
+            let layout = try #require(view.layoutManager)
+            let x = { (character: Int) in layout.location(forGlyphAt: layout.glyphIndexForCharacter(at: character)).x }
+            var shown = NSRange()
+            _ = view.textStorage?.attribute(.date, at: 4, longestEffectiveRange: &shown, in: NSRange(location: 0, length: (line as NSString).length))
+            #expect(abs(x(NSMaxRange(shown)) - x(4) - MarkdownLayoutManager.dateWidth(label)) < 1, "\(label.text)")
+        }
     }
 }

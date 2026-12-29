@@ -8,13 +8,13 @@ struct SettingsView: View {
 
     var body: some View {
         TabView {
-            GeneralSettings(model: model, languageChanged: $languageChanged).page(language)
+            GeneralSettings(model: model, languageChanged: $languageChanged).page("general \(language)")
                 .tabItem { Label(tr("General"), systemImage: "gearshape") }
-            AppearanceSettings().page(language)
+            AppearanceSettings().page("appearance \(language)")
                 .tabItem { Label(tr("Appearance"), systemImage: "circle.lefthalf.filled") }
-            EditorSettings().page(language)
+            EditorSettings().page("editor \(language)")
                 .tabItem { Label(tr("Editor"), systemImage: "textformat") }
-            SyncSettings(model: model).page(language)
+            SyncSettings(model: model).page("sync \(language)")
                 .tabItem { Label(tr("Sync"), systemImage: "arrow.triangle.2.circlepath") }
         }
         .frame(width: 560)
@@ -24,9 +24,9 @@ struct SettingsView: View {
 }
 
 private extension View {
-    /// A tab as tall as its content, built again when the language changes.
-    func page(_ language: String) -> some View {
-        formStyle(.grouped).scrollDisabled(true).fixedSize(horizontal: false, vertical: true).id(language)
+    /// A tab as tall as its content, built again when the language in its `id` changes. Tabs with the same `id` share one label.
+    func page(_ id: String) -> some View {
+        formStyle(.grouped).scrollDisabled(true).fixedSize(horizontal: false, vertical: true).id(id)
     }
 }
 

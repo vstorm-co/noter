@@ -189,15 +189,18 @@ private final class KeyWindow: NSWindow {
         defaults.set(CaretWidth.thick.rawValue, forKey: Preference.caretWidth)
         defaults.set(CaretColor.text.rawValue, forKey: Preference.caretColor)
         defaults.set(false, forKey: Preference.caretBlinks)
-        for _ in 0..<50 where view.caret.look.blinks || view.caret.look.width != .thick { try await Task.sleep(for: .milliseconds(20)) }
-        settle(window)
+        var expected: CGColor?
+        view.effectiveAppearance.performAsCurrentDrawingAppearance { expected = Theme.text.cgColor }
+        // The color reaches the layer with the next drawing, which other tests can delay.
+        for _ in 0..<50 where view.caret.layer?.backgroundColor != expected {
+            try await Task.sleep(for: .milliseconds(20))
+            settle(window)
+        }
         // An odd width cannot keep its middle on a screen with one pixel per point.
         let onePixel = 1 / window.backingScaleFactor
         #expect(view.caret.look == CaretLook(width: .thick, color: .text, blinks: false))
         #expect(view.caret.frame.width == 3 && abs(view.caret.frame.midX - before.midX) <= onePixel / 2 && view.caret.frame.height == before.height)
         #expect(view.caret.layer?.animation(forKey: "blink") == nil)
-        var expected: CGColor?
-        view.effectiveAppearance.performAsCurrentDrawingAppearance { expected = Theme.text.cgColor }
         #expect(view.caret.layer?.backgroundColor == expected)
     }
 

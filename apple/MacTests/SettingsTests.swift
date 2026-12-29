@@ -103,4 +103,17 @@ struct SettingsTests {
         _ = bar.sendAction(bar.action, to: bar.target)
         #expect(abs(scroll.contentView.bounds.minY - end) < 1)
     }
+
+    @Test func everySettingsTabHasItsOwnName() async throws {
+        let menu = try #require(NSApp.mainMenu?.items.first?.submenu)
+        let settings = try #require(menu.items.firstIndex { $0.keyEquivalent == "," })
+        menu.performActionForItem(at: settings)
+        var names: [String] = []
+        for _ in 0..<100 where names.count < 4 {
+            try await Task.sleep(for: .milliseconds(20))
+            names = NSApp.windows.filter { $0.toolbar != nil }.flatMap { $0.toolbar?.items ?? [] }.map(\.label).filter { !$0.isEmpty }
+        }
+        // The window stays open: closing the last one would quit the app, and the tests with it.
+        #expect(names == [tr("General"), tr("Appearance"), tr("Editor"), tr("Sync")])
+    }
 }

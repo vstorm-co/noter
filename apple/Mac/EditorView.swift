@@ -239,7 +239,8 @@ final class EditorCoordinator: NSObject, NSTextViewDelegate, @preconcurrency NSL
             let at = characterIndexes[i]
             var (widget, date, marker) = (NSRange(), NSRange(), NSRange())
             let isWidget = storage.attribute(.widget, at: at, effectiveRange: &widget) != nil
-            let isDate = storage.attribute(.date, at: at, effectiveRange: &date) != nil
+            let label = storage.attribute(.date, at: at, effectiveRange: &date) as? FieldLabel
+            let isDate = label != nil
             let isMarker = storage.attribute(.marker, at: at, effectiveRange: &marker) != nil
             if isWidget {
                 guard layout.revealedWidget?.contains(at) != true else { continue }
@@ -251,7 +252,9 @@ final class EditorCoordinator: NSObject, NSTextViewDelegate, @preconcurrency NSL
             } else if layout.active.location != NSNotFound, layout.active.contains(at) {
                 continue
             } else if isDate {
-                result[i] = at == date.location ? .controlCharacter : .null
+                // The emoji has a font of its own, so one label can cover several ranges.
+                let isFirst = at == date.location && (at == 0 || storage.attribute(.date, at: at - 1, effectiveRange: nil) as? FieldLabel != label)
+                result[i] = isFirst ? .controlCharacter : .null
                 changed = true
             } else {
                 // A hidden character that opens a line has to stay in it, or the line loses its spacing.
