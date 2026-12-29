@@ -43,7 +43,7 @@ struct Palette: View {
             }
         }
         let notes = (query.isEmpty ? Array(model.allNotes.prefix(6)) : found).map { note in
-            Item(id: note.path, title: note.title, detail: note.path.contains("/") ? String(note.path[..<note.path.lastIndex(of: "/")!]) : "", symbol: "doc.text") {
+            Item(id: note.path, title: note.title, detail: note.path.contains("/") ? String(note.path[..<note.path.lastIndex(of: "/")!]) : "", symbol: note.board ? "rectangle.split.3x1" : "doc.text") {
                 if model.place == .today || model.place == .trash { model.place = .all }
                 await model.show(note.path)
             }

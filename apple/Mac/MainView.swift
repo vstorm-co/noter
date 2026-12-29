@@ -16,7 +16,7 @@ struct MainView: View {
                 HStack(spacing: 0) {
                     Sidebar(model: model).frame(width: sidebarWidth)
                     PaneDivider(width: $sidebarWidth, range: 170...320)
-                    if model.place != .today && model.place != .trash {
+                    if model.place.hasList {
                         NoteList(model: model).frame(width: listWidth)
                         PaneDivider(width: $listWidth, range: 210...420)
                     }
@@ -25,9 +25,14 @@ struct MainView: View {
                         PaneDivider(width: $panelWidth, range: 320...760, trailing: true)
                         SidePanel(model: model, panel: panel).frame(width: panelWidth)
                             .transition(.move(edge: .trailing).combined(with: .opacity))
+                    } else if model.noteBeside {
+                        PaneDivider(width: $panelWidth, range: 320...760, trailing: true)
+                        NoteView(model: model).frame(width: panelWidth)
+                            .transition(.move(edge: .trailing).combined(with: .opacity))
                     }
                 }
                 .animation(reduceMotion ? nil : .smooth(duration: 0.24), value: model.panel)
+                .animation(reduceMotion ? nil : .smooth(duration: 0.24), value: model.noteBeside)
             }
         }
         .foregroundStyle(Color(\.text))
@@ -41,6 +46,7 @@ struct MainView: View {
         switch model.place {
         case .today: TodayView(model: model)
         case .trash: TrashView(model: model)
+        case .board: BoardPane(model: model)
         default: NoteView(model: model)
         }
     }
@@ -125,6 +131,7 @@ private struct Sidebar: View {
                 VStack(alignment: .leading, spacing: 1) {
                     row(tr("Today"), "sun.max", .today, count: model.tasks.count { ($0.task.due ?? "") <= TodayView.today })
                     row(tr("All Notes"), "doc.text", .all, count: model.allNotes.count)
+                    BoardsSection(model: model, heading: section(tr("Boards"))) { row($0.title, "rectangle.split.3x1", .board($0.path)) }
                     HStack {
                         section(tr("Folders"))
                         Spacer()
@@ -133,7 +140,7 @@ private struct Sidebar: View {
                             .accessibilityLabel(tr("New folder"))
                     }
                     ForEach(model.folders.filter { $0 != "attachments" }, id: \.self) { folder in
-                        row(AppModel.title(of: folder), "folder", .folder(folder), count: model.notes.count { $0.path.hasPrefix(folder + "/") }, depth: folder.count { $0 == "/" })
+                        row(AppModel.title(of: folder), "folder", .folder(folder), count: model.notes.count { !$0.board && $0.path.hasPrefix(folder + "/") }, depth: folder.count { $0 == "/" })
                             .dropDestination(for: String.self) { paths, _ in
                                 Task { for path in paths { await model.move(path, to: folder) } }
                                 return true
@@ -305,7 +312,7 @@ private struct NoteView: View {
                             title: tr("This note was changed in two places"),
                             detail: tr("Choose what stays. Your version is also saved in the history."),
                             oursName: tr("Yours"), theirsName: tr("From disk"), chunks: conflict.chunks
-                        ) { text in Task { await model.resolveConflict(with: text) } }
+                        ) { text in Task { await model.resolveConflict(in: document, with: text) } }
                         .frame(maxWidth: 580).padding(.horizontal, 44).padding(.top, 76).padding(.bottom, 40)
                         .frame(maxWidth: .infinity)
                     }
@@ -341,6 +348,13 @@ private struct NoteView: View {
 
     private var toolbar: some View {
         HStack(spacing: 8) {
+            if model.noteBeside {
+                HStack(spacing: 0) {
+                    IconButton(symbol: "xmark", label: tr("Close note")) { model.noteBeside = false }
+                    IconButton(symbol: "arrow.up.left.and.arrow.down.right", label: tr("Show without the board")) { model.place = .all }
+                }
+                .padding(3).floating()
+            }
             if !model.changes.isEmpty && model.panel != .changes {
                 Button { model.panel = .changes } label: {
                     Text(tr("Changed notes: \(model.changes.count)")).font(.system(size: 13, weight: .medium)).padding(.horizontal, 16).frame(height: 40)
