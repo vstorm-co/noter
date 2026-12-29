@@ -111,7 +111,7 @@ impl Noter {
         let vault = Vault::open(Path::new(&vault_folder))?;
         let data = Path::new(&data_folder);
         std::fs::create_dir_all(data)?;
-        if data.canonicalize()?.starts_with(vault.root()) {
+        if vault::canonical(data)?.starts_with(vault.root()) {
             return Err(NoterError::InvalidPath { path: data_folder });
         }
         let state =

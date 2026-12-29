@@ -146,10 +146,16 @@ fn paths_outside_the_vault_are_refused() {
     let s = Setup::new(&[("a.md", "x")]);
     let outside = tempfile::tempdir().unwrap();
     put(outside.path(), "secret.md", "secret");
-    std::os::unix::fs::symlink(outside.path(), s.vault.path().join("link")).unwrap();
-    std::os::unix::fs::symlink(outside.path().join("new.md"), s.vault.path().join("dangling.md")).unwrap();
-    for path in ["../x.md", "/etc/hosts", "a/../../x.md", "link/secret.md", "dangling.md", ".noter/x.md", "", "a\0.md"]
+    let mut paths = vec!["../x.md", "/etc/hosts", "a/../../x.md", ".noter/x.md", "", "a\0.md", "C:/x.md", "a\\b.md"];
+    // Making a link on Windows needs administrator rights.
+    #[cfg(unix)]
     {
+        std::os::unix::fs::symlink(outside.path(), s.vault.path().join("link")).unwrap();
+        std::os::unix::fs::symlink(outside.path().join("new.md"), s.vault.path().join("dangling.md")).unwrap();
+        paths.extend(["link/secret.md", "dangling.md"]);
+    }
+    paths.retain(|path| cfg!(windows) || *path != "C:/x.md");
+    for path in paths {
         assert!(matches!(s.noter.read(path.into()), Err(NoterError::InvalidPath { .. })), "{path:?}");
         assert!(s.noter.save(path.into(), String::new(), "x".into()).is_err(), "{path:?}");
     }

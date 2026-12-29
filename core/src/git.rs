@@ -59,7 +59,16 @@ struct Output {
 fn run(root: &Path, args: &[&str]) -> Result<Output> {
     let output = Command::new("git")
         // Opening a folder must not run code stored in it.
-        .args(["-c", "core.hooksPath=/dev/null", "-c", "core.fsmonitor=false", "-c", "core.quotePath=false"])
+        .args([
+            "-c",
+            "core.hooksPath=/dev/null",
+            "-c",
+            "core.fsmonitor=false",
+            "-c",
+            "core.quotePath=false",
+            "-c",
+            "core.autocrlf=false",
+        ])
         .args(["-c", "http.lowSpeedLimit=1000", "-c", "http.lowSpeedTime=30", "-c", "merge.conflictStyle=merge"])
         .arg("-C")
         .arg(root)
