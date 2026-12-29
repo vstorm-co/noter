@@ -15,7 +15,7 @@ Mac app is SwiftUI with an AppKit text view (TextKit 1). iPhone, Windows, Linux 
 | Path | Contents |
 |---|---|
 | `core/src/lib.rs` | `Noter`, the only entry point to the core; each method is a use case |
-| `core/src/{vault,parse,index,history,trash,merge,git}.rs` | one concern each; they do not use each other's storage |
+| `core/src/{vault,parse,task,index,history,trash,merge,git}.rs` | one concern each; they do not use each other's storage |
 | `core/tests/` | behaviour through the public API, including a real Git remote |
 | `apple/Mac/AppModel.swift` | screen state, autosave, file watching |
 | `apple/Mac/MarkdownTextView.swift`, `MarkdownStyle.swift`, `Lists.swift`, `SlashMenu.swift` | the editor |

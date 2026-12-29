@@ -118,54 +118,6 @@ struct Palette: View {
     }
 }
 
-struct TodayView: View {
-    let model: AppModel
-    static var today: String { Date.now.formatted(.iso8601.year().month().day().dateSeparator(.dash).timeZoneSeparator(.omitted)) }
-
-    var body: some View {
-        let today = Self.today
-        ScrollView {
-            VStack(alignment: .leading, spacing: 26) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(tr("Today")).font(.system(size: 30, weight: .bold)).tracking(-0.6)
-                    Text(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Language.current.locale))).font(.system(size: 15)).foregroundStyle(Color(\.secondary))
-                }
-                group(tr("Overdue"), model.tasks.filter { ($0.task.due ?? "") < today })
-                group(tr("Today"), model.tasks.filter { $0.task.due == today })
-                group(tr("Next 7 days"), model.tasks.filter { ($0.task.due ?? "") > today })
-                if model.tasks.isEmpty {
-                    Text(tr("No tasks with a date. Add one next to a checkbox, for example 📅 \(today).")).font(.system(size: 14)).foregroundStyle(Color(\.secondary))
-                }
-            }
-            .frame(maxWidth: 580, alignment: .leading).padding(.horizontal, 44).padding(.top, 60).padding(.bottom, 40).frame(maxWidth: .infinity)
-        }
-        .background(PaneBackground(color: \.content, from: .window))
-    }
-
-    @ViewBuilder private func group(_ title: String, _ tasks: [DatedTask]) -> some View {
-        if !tasks.isEmpty {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(Color(\.secondary)).padding(.bottom, 6)
-                ForEach(Array(tasks.enumerated()), id: \.offset) { _, item in
-                    Button { Task { model.place = .all; await model.show(item.path) } } label: {
-                        HStack(spacing: 12) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(item.task.text).font(.system(size: 15.5)).multilineTextAlignment(.leading)
-                                Text(item.title).font(.system(size: 13)).foregroundStyle(Color(\.secondary))
-                            }
-                            Spacer()
-                            Text([item.task.due == Self.today ? nil : item.task.due, item.task.time].compactMap(\.self).joined(separator: ", "))
-                                .font(.system(size: 13)).foregroundStyle(Color(\.accent)).monospacedDigit()
-                        }
-                        .frame(minHeight: 54).overlay(alignment: .top) { Color(\.line).frame(height: 1) }.contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain).help(tr("Open note"))
-                }
-            }
-        }
-    }
-}
-
 struct TrashView: View {
     let model: AppModel
     @State private var selected: String?
