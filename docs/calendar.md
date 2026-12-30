@@ -27,4 +27,7 @@ Internet Accounts. Noter never changes, copies or sends events.
 Click an event and choose **Create a meeting note**. Noter creates a note in the folder `Meetings` with the time, place, people
 and room for notes and next steps. If that folder has a template, its text comes first. Later the same button opens the note.
 
+A meeting that comes back starts from the last one. When a note of an earlier meeting has the same name, the new note links to it
+and lists what is not checked off there. Those lines are not checkboxes: the tasks stay in the earlier note.
+
 **Record** opens the note as well and starts a [recording](recording.md).

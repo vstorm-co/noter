@@ -14,13 +14,24 @@ extension CalendarEvent {
     var noteTitle: String { "\(title.isEmpty ? tr("Meeting") : title) \(Day.iso(start))" }
 
     /// What a meeting note begins with, below the template of its folder.
-    var noteText: String {
+    func noteText(after last: LastMeeting?) -> String {
         var lines = [([when, place].compactMap(\.self)).joined(separator: " · "), ""]
         if !people.isEmpty { lines += ["**\(tr("People")):** " + people.joined(separator: ", "), ""] }
+        if let last {
+            lines += ["**\(tr("Last time")):** [[\(last.link)]]", ""]
+            // Not checkboxes: the tasks live in the last note, and the same one in two places would have to be done twice.
+            if !last.open.isEmpty { lines += ["**\(tr("Still open")):**", ""] + last.open.map { "- \($0)" } + [""] }
+        }
         return lines.joined(separator: "\n") + "\n" + Self.emptyMeeting
     }
 
     static var emptyMeeting: String { "## \(tr("Notes"))\n\n\n## \(tr("Next steps"))\n\n- [ ] \n" }
+}
+
+/// The note of the previous meeting with the same name.
+struct LastMeeting: Equatable {
+    let link: String
+    let open: [String]
 }
 
 extension NotesModel {
@@ -30,6 +41,30 @@ extension NotesModel {
     func meetingNote(for event: CalendarEvent) -> String? {
         let wanted = Self.plain(event.noteTitle)
         return allNotes.first { Self.plain($0.title) == wanted }?.path
+    }
+
+    /// The note of this meeting with what the last one left open. It is not opened.
+    func newMeetingNote(for event: CalendarEvent) async -> String? {
+        await saveNow()
+        var last: LastMeeting?
+        if let path = lastMeetingNote(before: event) {
+            // A note that cannot be read is no reason to have none for today.
+            last = try? await run(.reading(path)) { LastMeeting(link: try $0.linkTarget(path: path), open: openTasks(text: try $0.read(path: path))) }
+        }
+        return await newNote(in: tr("Meetings"), title: event.noteTitle, text: event.noteText(after: last))
+    }
+
+    /// Notes of meetings end with their day, so the last one before this has the highest name.
+    func lastMeetingNote(before event: CalendarEvent) -> String? {
+        let (name, today) = (Self.plain(event.title), Self.plain(Day.iso(event.start)))
+        guard !name.isEmpty else { return nil }
+        return allNotes.compactMap { note -> (day: String, path: String)? in
+            let title = Self.plain(note.title)
+            guard title.hasPrefix(name) else { return nil }
+            let day = String(title.dropFirst(name.count))
+            return day.count == today.count && day.allSatisfy(\.isNumber) && day < today ? (day, note.path) : nil
+        }
+        .max { $0.day < $1.day }?.path
     }
 
     /// Writes a note without opening it. The text comes after the template of the folder.

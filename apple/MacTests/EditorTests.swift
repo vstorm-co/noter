@@ -310,4 +310,23 @@ struct EditorTests {
         measure("caret", count: 200) { view.moveDown(nil) }
         #expect(document.body == view.string)
     }
+
+    @Test func onlyWhatOthersWroteIsFresh() {
+        func fresh(_ old: String, _ new: String) -> [String] { MarkdownEngine.freshLines(in: new, since: old).map { (new as NSString).substring(with: $0) } }
+        #expect(fresh("a\nb\nc\n", "a\nb\nc\n") == [])
+        #expect(fresh("a\nb\nc\n", "a\nnew\nb\nc\nend 🎉\n") == ["new", "end 🎉"])
+        #expect(fresh("a\n", "a\n\none\ntwo\n") == ["one\ntwo"])
+        #expect(fresh("a\nb\n", "a\n") == [])
+        #expect(MarkdownEngine.freshLines(in: "a\nb", since: "a", limit: 1) == [])
+    }
+
+    @Test func anEditorTintsAnOutsideChangeUntilTheNextKey() {
+        let (editor, document) = (EditorCoordinator(), Document(path: "a.md", text: "one\n"))
+        editor.show("one\n", of: document)
+        #expect(editor.engine.layout.fresh.lines.isEmpty)
+        editor.show("one\ntwo\n", of: document)
+        #expect(editor.engine.layout.fresh.lines == [NSRange(location: 4, length: 3)])
+        editor.textView.insertText("x", replacementRange: NSRange(location: 0, length: 0))
+        #expect(editor.engine.layout.fresh.lines.isEmpty)
+    }
 }

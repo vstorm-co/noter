@@ -44,15 +44,9 @@ nonisolated enum RecordingText {
         return formatter.string(from: date)
     }
 
-    static func clock(_ seconds: TimeInterval) -> String {
-        let whole = Int(max(seconds, 0))
-        let (hours, rest) = (whole / 3600, String(format: "%02d", whole % 60))
-        return hours > 0 ? "\(hours):\(String(format: "%02d", whole / 60 % 60)):\(rest)" : "\(whole / 60):\(rest)"
-    }
-
     static func markdown(_ speeches: [Speech]) -> String {
         speeches.map { speech in
-            let mark = [clock(speech.start), speech.speaker?.name].compactMap(\.self).joined(separator: " · ")
+            let mark = [speech.start.clock, speech.speaker?.name].compactMap(\.self).joined(separator: " · ")
             return "**\(mark)** \(oneLine(speech.text))"
         }
         .joined(separator: "\n\n")

@@ -1,9 +1,18 @@
+import AppIntents
 import QuickLook
 import SwiftUI
 
 @main
 struct NoterPhoneApp: App {
-    @State private var model = PhoneModel()
+    @State private var model: PhoneModel
+
+    init() {
+        let model = PhoneModel()
+        self.model = model
+        // A shortcut may start the app without a screen.
+        let notes: NotesModel = model
+        AppDependencyManager.shared.add(dependency: notes)
+    }
 
     var body: some Scene {
         WindowGroup { RootView(model: model) }
@@ -30,7 +39,7 @@ struct RootView: View {
         .environment(\.locale, Language.current.locale)
         .preferredColorScheme(Preference.colorScheme(appearance))
         .quickLookPreview($model.preview)
-        .task { await model.start() }
+        .task { await model.prepare() }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .background: Task { await model.pause() }

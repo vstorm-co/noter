@@ -1,0 +1,7 @@
+"Add a task in ${applicationName}" = "Dodaj zadanie w ${applicationName}";
+"New ${applicationName} task" = "Nowe zadanie ${applicationName}";
+"Create a note in ${applicationName}" = "Utwórz notatkę w ${applicationName}";
+"New ${applicationName} note" = "Nowa notatka ${applicationName}";
+"What is due today in ${applicationName}" = "Co mam dziś w ${applicationName}";
+"Today in ${applicationName}" = "Dziś w ${applicationName}";
+"Open a note in ${applicationName}" = "Otwórz notatkę w ${applicationName}";

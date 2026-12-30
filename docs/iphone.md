@@ -20,7 +20,7 @@ You can choose another folder later in **Settings**.
 ## Write
 
 Notes look the same as on the Mac: signs of Markdown hide outside the paragraph you are writing in. Tap a checkbox to change
-it and a link to open it. The buttons above the keyboard make a checkbox, a list, bold and italic text and a link to a note.
+it and a link to open it. Tap a [recording](recording.md#listen) or a time in its transcript to listen. The buttons above the keyboard make a checkbox, a list, bold and italic text and a link to a note.
 
 Tap the values under the title to change the properties of a note. The **…** menu has the version history.
 

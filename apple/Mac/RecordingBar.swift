@@ -29,8 +29,8 @@ private struct RecordingControls: View {
         let paused = recorder.state == .paused
         HStack(spacing: 12) {
             Circle().fill(.red).frame(width: 9, height: 9).opacity(paused ? 0.35 : 1)
-            Text(RecordingText.clock(recorder.seconds)).font(.system(size: 13.5, weight: .medium)).monospacedDigit()
-                .accessibilityLabel(paused ? tr("Recording paused") : tr("Recording")).accessibilityValue(RecordingText.clock(recorder.seconds))
+            Text(recorder.seconds.clock).font(.system(size: 13.5, weight: .medium)).monospacedDigit()
+                .accessibilityLabel(paused ? tr("Recording paused") : tr("Recording")).accessibilityValue(recorder.seconds.clock)
             Waveform(levels: recorder.levels).frame(width: CGFloat(Recorder.shownLevels) * Waveform.step, height: 22).opacity(paused ? 0.4 : 1).accessibilityHidden(true)
             HStack(spacing: 0) {
                 IconButton(symbol: paused ? "play.fill" : "pause.fill", label: paused ? tr("Continue recording") : tr("Pause recording")) {

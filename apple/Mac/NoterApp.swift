@@ -1,3 +1,4 @@
+import AppIntents
 import SwiftUI
 
 @main
@@ -15,7 +16,7 @@ struct NoterApp: App {
                 .id(language)
                 .environment(\.locale, Language.current.locale)
                 .preferredColorScheme(Preference.colorScheme(appearance))
-                .task { await delegate.model.openLastVault() }
+                .task { await delegate.model.prepare() }
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1320, height: 860)
@@ -37,6 +38,12 @@ struct NoterApp: App {
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = AppModel()
     private(set) lazy var capture = QuickCapture(model: model)
+
+    func applicationWillFinishLaunching(_ notification: Notification) {
+        // A shortcut may start the app without its window.
+        let notes: NotesModel = model
+        AppDependencyManager.shared.add(dependency: notes)
+    }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         // Tests run inside the app and must not take keys from the user.
@@ -90,6 +97,8 @@ private struct NoterCommands: Commands {
             Button(tr("Quick capture") + (capture.isOn ? "   \(capture.shortcut.name)" : "")) { capture.open() }
             Button(model.recorder.isActive ? tr("Stop recording") : tr("Record a meeting")) { Task { await model.recorder.isActive ? model.finishRecording() : model.record() } }
                 .keyboardShortcut("r", modifiers: [.command, .shift]).disabled(model.vault == nil)
+            Button(model.playback.isPlaying ? tr("Pause playback") : tr("Continue playback")) { model.togglePlayback() }
+                .keyboardShortcut("p", modifiers: [.command, .option]).disabled(model.playback.recording == nil)
             Divider()
             Button(tr("Open Folder…")) { Task { await model.chooseVault() } }.keyboardShortcut("o")
         }

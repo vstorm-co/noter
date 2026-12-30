@@ -144,6 +144,14 @@ pub fn read_quick_phrase(input: String, today: String) -> Result<Option<QuickPhr
     Ok(task::quick(&input, task::iso_date(&today)?))
 }
 
+/// What is still to do in a note, without dates and other fields.
+#[uniffi::export]
+pub fn open_tasks(text: String) -> Vec<String> {
+    let tasks = parse::parse(&text).tasks;
+    let open = tasks.iter().filter(|task| !task.done).map(|task| parse::task_name(&task.text).to_owned());
+    open.filter(|name| !name.is_empty()).collect()
+}
+
 #[uniffi::export]
 pub fn tasks_note() -> String {
     task::TASKS_NOTE.to_owned()

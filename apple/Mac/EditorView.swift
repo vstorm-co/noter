@@ -23,6 +23,10 @@ final class EditorProxy {
         Task { readingDown = down }
     }
 
+    @ObservationIgnored fileprivate var onFollow: (String?, TimeInterval) -> Void = { _, _ in }
+    /// Marks what is being heard in the note on screen; nil when nothing is.
+    func follow(_ recording: String?, at time: TimeInterval = 0) { onFollow(recording, time) }
+
     func toggleCheckbox() {
         guard let textView else { return }
         textView.toggleCheckbox(inLineAt: textView.selectedRange().location)
@@ -52,6 +56,7 @@ struct EditorView<Header: View, Footer: View>: NSViewRepresentable {
         let view = context.coordinator.makeView()
         proxy.textView = context.coordinator.textView
         proxy.scrolled(to: 0)
+        proxy.onFollow = { [weak coordinator = context.coordinator] in coordinator?.follow($0, at: $1) }
         context.coordinator.onScroll = { [weak proxy] in proxy?.scrolled(to: $0) }
         update(context.coordinator)
         return view
@@ -93,6 +98,7 @@ final class EditorCoordinator: NSObject, NSTextViewDelegate {
         column = EditorColumn(textView: textView)
         super.init()
         engine.renumbered = { [weak self] in self?.textView.renumbered }
+        textView.target = { [weak self] in self?.engine.target(at: $0) }
         engine.onRestyle = { [weak self] in self?.column.needsLayout = true }
         textView.delegate = self
         textView.isVerticallyResizable = true
@@ -138,20 +144,41 @@ final class EditorCoordinator: NSObject, NSTextViewDelegate {
     func show(_ text: String, of document: Document) {
         let isNew = shown != ObjectIdentifier(document)
         guard isNew || (text != reported && text != textView.string) else { return }
+        let old = reported
         shown = ObjectIdentifier(document)
         reported = text
         textView.slash.close()
         let caret = textView.selectedRange()
         engine.replacing = true
         engine.forgetCaret()
+        engine.prepare(for: text)
         textView.string = text
         let location = isNew ? 0 : min(caret.location, (text as NSString).length)
         textView.setSelectedRange(NSRange(location: location, length: 0))
         textView.undoManager?.removeAllActions()
         engine.replacing = false
-        if isNew { column.scrollToTop() }
+        if isNew { column.scrollToTop() } else { engine.showFresh(since: old) }
         updateActive()
         column.needsLayout = true
+    }
+
+    /// The text moves along only when the last thing said was on screen: the reader may be looking at something else.
+    func follow(_ recording: String?, at time: TimeInterval) {
+        let last = engine.layout.spoken.flatMap(area)
+        guard let paragraph = engine.follow(recording, at: time), let next = area(of: paragraph) else { return }
+        let seen = textView.visibleRect
+        guard let last, seen.intersects(last), !seen.contains(next.insetBy(dx: 0, dy: -40).intersection(textView.bounds)) else { return }
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.24
+            context.allowsImplicitAnimation = true
+            textView.scrollToVisible(next.insetBy(dx: 0, dy: -120))
+        }
+    }
+
+    private func area(of characters: NSRange) -> NSRect? {
+        guard NSMaxRange(characters) <= storage.length else { return nil }
+        let glyphs = engine.layout.glyphRange(forCharacterRange: characters, actualCharacterRange: nil)
+        return engine.layout.boundingRect(forGlyphRange: glyphs, in: engine.container).offsetBy(dx: textView.textContainerOrigin.x, dy: textView.textContainerOrigin.y)
     }
 
     // MARK: Hidden markers

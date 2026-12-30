@@ -63,14 +63,14 @@ nonisolated final class FakeVersions: VersionSource, @unchecked Sendable {
         #expect(!first.store.isOnThisPhone)
 
         let second = PhoneModel(store: place.store())
-        await second.start()
+        await second.prepare()
         #expect(second.phase == .ready && second.notes.map(\.title) == ["Plan"])
 
         // A bookmark follows the folder, which a path would not.
         let moved = place.root.appending(path: "elsewhere/Inne")
         try FileManager.default.moveItem(at: place.elsewhere, to: moved)
         let third = PhoneModel(store: place.store())
-        await third.start()
+        await third.prepare()
         #expect(third.phase == .ready && third.store.name == "Inne")
         #expect(third.notes.map(\.title) == ["Plan"])
     }
@@ -101,7 +101,7 @@ nonisolated final class FakeVersions: VersionSource, @unchecked Sendable {
         #expect(await place.model().phase == .ready)
         try FileManager.default.removeItem(at: place.elsewhere)
         let model = PhoneModel(store: place.store())
-        await model.start()
+        await model.prepare()
         #expect(model.phase == .welcome && model.folderProblem != nil)
     }
 
@@ -109,7 +109,7 @@ nonisolated final class FakeVersions: VersionSource, @unchecked Sendable {
         let place = try Place()
         defer { place.remove() }
         let model = PhoneModel(store: place.store())
-        await model.start()
+        await model.prepare()
         #expect(model.phase == .welcome && model.folderProblem == nil)
         await model.createFolder()
         #expect(model.phase == .ready && model.store.isOnThisPhone)

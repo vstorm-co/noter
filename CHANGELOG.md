@@ -10,6 +10,9 @@
   recovery after a crash
 - Transcripts with times and speakers, on this Mac (Parakeet v3) or with your own OpenAI or ElevenLabs key; optional summary
   and next steps with OpenAI
+- Listen in Noter: click a time in a transcript to hear it, with the spoken paragraph marked, on the Mac and the iPhone
+- A note for a meeting that comes back links to the last one and lists what is still open
+- Actions for the Shortcuts app, Spotlight and Siri: add a task, create, open and read notes, add to a note, today's tasks
 - App icon
 - An MCP server lets Claude Code, Codex, Gemini CLI and other agents search, read and add to your notes
 - A first screen that makes a new folder with a short note, or opens one you have

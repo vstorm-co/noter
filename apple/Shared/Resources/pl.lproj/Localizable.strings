@@ -15,14 +15,18 @@
 "A small window for a note or a task, over whatever you are doing" = "Małe okno na notatkę lub zadanie, nad tym, co właśnie robisz";
 "Accounts such as iCloud, Google and Microsoft are added in System Settings › Internet Accounts. Noter only reads events." = "Konta takie jak iCloud, Google i Microsoft dodasz w Ustawieniach systemowych › Konta internetowe. Noter tylko odczytuje wydarzenia.";
 "Add" = "Dodaj";
+"Add ${text} to ${note}" = "Dopisz ${text} do ${note}";
 "Add a task" = "Dodaj zadanie";
 "Add a task above, or a date next to a checkbox in a note." = "Dodaj zadanie powyżej albo datę przy polu wyboru w notatce.";
 "Add a task, for example: Send offer tomorrow 15:00" = "Dodaj zadanie, na przykład: Wyślij ofertę jutro 15:00";
 "Add card" = "Dodaj kartę";
 "Add column" = "Dodaj kolumnę";
 "Add property" = "Dodaj właściwość";
+"Add the task ${text}" = "Dodaj zadanie ${text}";
+"Add to a note" = "Dopisz do notatki";
 "Add your %@ key first." = "Najpierw dodaj swój klucz %@.";
 "Added" = "Dodano";
+"Adds a task to Noter. A day and an hour can be a part of its text, such as “tomorrow 15:00”." = "Dodaje zadanie do Notera. Dzień i godzina mogą być częścią tekstu, na przykład „jutro 15:00”.";
 "Adds created, updated and tags. The updated date then follows your edits." = "Dodaje daty utworzenia i zmiany oraz tagi. Data zmiany podąża potem za edycją.";
 "AI agents" = "Agenci AI";
 "All conflicts are resolved." = "Wszystkie konflikty są rozwiązane.";
@@ -33,6 +37,7 @@
 "Another app already uses these keys. Choose different ones." = "Inna aplikacja używa już tych klawiszy. Wybierz inne.";
 "Another name…" = "Inna nazwa…";
 "Appearance" = "Wygląd";
+"Back 10 seconds" = "Cofnij o 10 sekund";
 "Back to open ones" = "Wróć do otwartych";
 "before a merge" = "przed scaleniem";
 "before a restore" = "przed przywróceniem";
@@ -74,6 +79,7 @@
 "Close note" = "Zamknij notatkę";
 "Close panel" = "Zamknij panel";
 "Close settings" = "Zamknij ustawienia";
+"Close the recording" = "Zamknij nagranie";
 "Code" = "Kod";
 "Collapsed" = "Zwinięta";
 "Color" = "Kolor";
@@ -85,6 +91,7 @@
 "Completed: %@" = "Ukończono: %@";
 "Conflicts: %lld" = "Konflikty: %lld";
 "Connect" = "Połącz";
+"Continue playback" = "Wznów odtwarzanie";
 "Continue recording" = "Wznów nagrywanie";
 "Copied" = "Skopiowano";
 "Copy command" = "Kopiuj polecenie";
@@ -92,9 +99,12 @@
 "Counts" = "Liczniki";
 "Create" = "Utwórz";
 "Create a meeting note" = "Utwórz notatkę ze spotkania";
+"Create a note" = "Utwórz notatkę";
 "Create a note from the card" = "Utwórz notatkę z karty";
+"Create the note ${name} with ${text}" = "Utwórz notatkę ${name} z tekstem ${text}";
 "Create “%@”" = "Utwórz „%@”";
 "Created" = "Utworzono";
+"Creates a note without opening Noter." = "Tworzy notatkę bez otwierania Notera.";
 "Current version" = "Obecna wersja";
 "Dark" = "Ciemny";
 "Database error on this iPhone: %@" = "Błąd bazy danych na tym iPhonie: %@";
@@ -149,7 +159,11 @@
 "From the repository" = "Z repozytorium";
 "From this Mac" = "Z tego Maca";
 "General" = "Ogólne";
+"Get the text of ${note}" = "Pobierz tekst: ${note}";
+"Get the text of a note" = "Pobierz tekst notatki";
+"Get today’s tasks" = "Pobierz zadania na dziś";
 "Git on this Mac handles signing in. Noter stores no passwords. Notes go to the repository without encryption." = "Logowanie obsługuje Git na tym Macu. Noter nie przechowuje haseł. Treść notatek trafi do repozytorium bez szyfrowania.";
+"Gives the Markdown of a note to the next step of a shortcut." = "Przekazuje Markdown notatki do następnego kroku skrótu.";
 "Glass" = "Szkło";
 "Graph" = "Graf";
 "Graph: %lld notes, %lld links" = "Graf: notatki %lld, linki %lld";
@@ -177,6 +191,7 @@
 "Keep Both" = "Zostaw obie";
 "Kind" = "Rodzaj";
 "Language" = "Język";
+"Last time" = "Poprzednio";
 "Later" = "Później";
 "Left to choose: %lld" = "Do wyboru: %lld";
 "Licences" = "Licencje";
@@ -189,6 +204,7 @@
 "Linked from" = "Linkują tutaj";
 "Links could not be updated in: %@." = "Nie udało się zmienić linków w: %@.";
 "List" = "Lista";
+"Lists what is due today and what is late." = "Podaje zadania na dziś i zaległe.";
 "Looking for tools" = "Szukam narzędzi";
 "Low" = "Niski";
 "Lowest" = "Najniższy";
@@ -259,6 +275,7 @@
 "Nothing found" = "Nic nie znaleziono";
 "Nothing is due in the next 7 days" = "Na najbliższe 7 dni nic nie ma";
 "Nothing is due today" = "Na dziś nic nie ma";
+"Nothing is due today." = "Na dziś nie ma zadań.";
 "Nothing to connect yet" = "Nie ma jeszcze czego łączyć";
 "Nothing to review." = "Nie ma zmian do przejrzenia.";
 "Numbered list" = "Lista numerowana";
@@ -270,9 +287,11 @@
 "only on this Mac" = "tylko na tym Macu";
 "Only the microphone is recorded. The sound of the Mac could not be used: %@" = "Nagrywany jest tylko mikrofon. Nie udało się użyć dźwięku Maca: %@";
 "Open" = "Otwórz";
+"Open ${target}" = "Otwórz ${target}";
 "Open %@" = "Otwórz %@";
 "Open a folder" = "Otwórz folder";
 "Open a folder with notes" = "Otwórz folder z notatkami";
+"Open a note" = "Otwórz notatkę";
 "Open another tool" = "Otwórz kolejne narzędzie";
 "Open Folder…" = "Otwórz folder…";
 "Open note" = "Otwórz notatkę";
@@ -287,10 +306,12 @@
 "Otherwise choose it in the menu of the note" = "W przeciwnym razie wybierz to w menu notatki";
 "Overdue" = "Zaległe";
 "Paste the key" = "Wklej klucz";
+"Pause playback" = "Wstrzymaj odtwarzanie";
 "Pause recording" = "Wstrzymaj nagrywanie";
 "People" = "Uczestnicy";
 "Pick a date…" = "Wybierz datę…";
 "Picture or file" = "Zdjęcie lub plik";
+"Place in the recording" = "Miejsce w nagraniu";
 "Plain terminal" = "Zwykły terminal";
 "Press new keys…" = "Naciśnij nowe klawisze…";
 "Press ⌃⌥N in any app to write something down" = "Naciśnij ⌃⌥N w dowolnej aplikacji, żeby coś zapisać";
@@ -367,12 +388,14 @@
 "Space" = "Spacja";
 "Speaker %lld" = "Osoba %lld";
 "Speech model" = "Model mowy";
+"Speed" = "Szybkość";
 "Standard properties" = "Standardowe właściwości";
 "Start here" = "Zacznij tutaj";
 "Start on this iPhone" = "Zacznij na tym iPhonie";
 "Start Recording" = "Zacznij nagrywać";
 "Start with a new folder" = "Zacznij od nowego folderu";
 "Status" = "Status";
+"Still open" = "Nadal otwarte";
 "Stop" = "Przerwij";
 "Stop recording" = "Zakończ nagrywanie";
 "Stop Syncing" = "Przerwij synchronizację";
@@ -412,6 +435,7 @@
 "The note was deleted on this Mac and changed in the repository." = "Na tym Macu usunięto notatkę, a w repozytorium ją zmieniono.";
 "The notes are on this iPhone, in the Files app under Noter." = "Notatki są na tym iPhonie, w aplikacji Pliki, w miejscu Noter.";
 "The number of notes and tasks next to each name" = "Liczba notatek i zadań przy każdej nazwie";
+"The recording cannot be played: %@" = "Nie można odtworzyć nagrania: %@";
 "The recording could not be opened." = "Nie udało się otworzyć nagrania.";
 "The recording could not be read (%lld)." = "Nie udało się odczytać nagrania (%lld).";
 "The recording is too large for %@." = "Nagranie jest za duże dla usługi %@.";
@@ -424,6 +448,7 @@
 "The Trash is empty" = "Kosz jest pusty";
 "Theme" = "Motyw";
 "There is no such file: %@" = "Nie ma takiego pliku: %@";
+"There is no text to save." = "Nie ma tekstu do zapisania.";
 "These properties cannot be read: %@" = "Tych właściwości nie da się odczytać: %@";
 "They start in the folder of this note but can reach outside it. You can review and undo what they change in notes." = "Startują w folderze tej notatki, ale mogą sięgać też poza niego. Zmiany w notatkach zobaczysz i cofniesz.";
 "Thick" = "Gruby";
@@ -438,6 +463,7 @@
 "This name already exists: %@" = "Taka nazwa już istnieje: %@";
 "This name cannot be used." = "Tej nazwy nie można użyć.";
 "This note is an ordinary file. Delete it when you no longer need it." = "Ta notatka to zwykły plik. Usuń ją, gdy nie będzie już potrzebna.";
+"This note is not here any more." = "Tej notatki już tu nie ma.";
 "This note was changed in two places" = "Notatkę zmieniono w dwóch miejscach";
 "Tick this box" = "Zaznacz to pole";
 "Title" = "Tytuł";
@@ -475,6 +501,9 @@
 "Welcome to Noter" = "Witaj w Noterze";
 "What cards show" = "Co widać na kartach";
 "What changed since this version" = "Co zmieniło się od tej wersji";
+"What should be added?" = "Co dopisać?";
+"What should be done?" = "Co jest do zrobienia?";
+"What should the note be called?" = "Jak ma się nazywać notatka?";
 "What the graph shows" = "Co widać w grafie";
 "Where do you keep your notes?" = "Gdzie trzymasz notatki?";
 "Whole window" = "Całe okno";
@@ -483,6 +512,7 @@
 "Works without the internet; nothing leaves this Mac. The model is Parakeet v3 by NVIDIA (CC BY 4.0) and knows 25 European languages." = "Działa bez internetu, nic nie opuszcza tego Maca. Model to Parakeet v3 firmy NVIDIA (CC BY 4.0), zna 25 języków europejskich.";
 "Write [[ in a note to link it to another one." = "Napisz [[ w notatce, aby połączyć ją z inną.";
 "Write a note, or a task with a date" = "Napisz notatkę albo zadanie z datą";
+"Writes text at the end of a note." = "Dopisuje tekst na końcu notatki.";
 "Writing the summary" = "Tworzę podsumowanie";
 "yesterday" = "wczoraj";
 "Your %@ account has no credit left or has reached its limit." = "Na Twoim koncie %@ skończyły się środki albo osiągnięto limit.";

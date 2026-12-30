@@ -32,8 +32,10 @@ class NotesModel {
 
     @ObservationIgnored let reminders = Reminders(center: SystemReminderCenter())
     @ObservationIgnored let events: Events
+    @ObservationIgnored let playback = Playback()
     @ObservationIgnored private(set) var core: Noter?
     @ObservationIgnored private(set) var access: FileAccess?
+    @ObservationIgnored private var preparing: Task<Void, Never>?
     @ObservationIgnored private var saveTask: Task<Void, Never>?
     @ObservationIgnored private var waitTask: Task<Void, Never>?
     /// Seconds until the folder is read again. Offline nothing arrives, so it grows while the same notes are missing.
@@ -62,8 +64,22 @@ class NotesModel {
         (core, vault, document, board, self.access) = (opened, url, nil, nil, access)
         (waiting, conflicted) = ([], [])
         pictures.removeAll()
+        playback.close()
         access.start()
     }
+
+    /// Opens the last folder once, whether the window or a shortcut asks first.
+    func prepare() async {
+        let task = preparing ?? Task { await openLast() }
+        preparing = task
+        await task.value
+    }
+
+    /// Each app remembers its folder in its own way.
+    func openLast() async {}
+
+    /// Brings a note on screen from outside of the app.
+    func present(_ path: String) async {}
 
     /// The core reads files and waits for locks, so it never runs on the main thread.
     func run<T: Sendable>(_ use: FileUse, _ work: @escaping @Sendable (Noter) throws -> T) async throws -> T {
@@ -81,6 +97,25 @@ class NotesModel {
 
     @discardableResult
     func attempt<T: Sendable>(_ work: @escaping @Sendable (Noter) throws -> T) async -> T? { await attempt(.none, work) }
+
+    // MARK: Recordings
+
+    /// Plays a file of the vault that a note links to, and goes on from the same place when it was only paused.
+    func listen(to path: String, from moment: TimeInterval?) {
+        guard let vault else { return }
+        let name = path.split(separator: "/").last.map(String.init) ?? path
+        attemptPlayback { playback in
+            if moment == nil, playback.recording == name { return try playback.toggle() }
+            try playback.play(name, at: vault.appending(path: path), from: moment ?? 0)
+        }
+    }
+
+    func togglePlayback() { attemptPlayback { try $0.toggle() } }
+
+    /// Starting sound can fail, for example when no device can play it.
+    func attemptPlayback(_ action: (Playback) throws -> Void) {
+        do { try action(playback) } catch { message = tr("The recording cannot be played: \(error.localizedDescription)") }
+    }
 
     // MARK: Lists
 
@@ -359,6 +394,22 @@ class NotesModel {
         // A refused change means that the list is older than the file.
         if result == nil { await refresh() } else { await reload() }
         return result
+    }
+
+    /// Adds text that was not typed, such as a transcript. The note may be open or changed by another program at the same time,
+    /// so it goes through the same comparison as every save.
+    func change(_ path: String, _ edit: @escaping @Sendable (String) -> String) async -> Bool {
+        await saveNow()
+        let outcome = await attempt(.writing([path])) { core in
+            let base = try core.read(path: path)
+            return try core.save(path: path, base: base, text: edit(base))
+        }
+        for document in openDocuments where document.path == path { await reloadDocument(document) }
+        await reload()
+        switch outcome {
+        case .saved, .merged: return true
+        case .conflict, nil: return false
+        }
     }
 
     // MARK: Pictures

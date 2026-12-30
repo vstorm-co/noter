@@ -8,11 +8,14 @@ final class MarkdownEngine: NSObject, @preconcurrency NSLayoutManagerDelegate, @
     private(set) var look = MarkdownLook.standard
     /// While the whole text is being put in, and not written.
     var replacing = false
+    private var hasSound = false
     /// Lines that are new while a list gets new numbers. Everything else keeps its look.
     var renumbered: () -> [NSRange]? = { nil }
     var picture: (LinkTarget, @escaping @MainActor () -> Void) -> PlatformImage? = { _, _ in nil }
     /// The height of the text may have changed without an edit.
     var onRestyle: () -> Void = {}
+    /// Only the background changed. A text view of iOS does not notice that by itself.
+    var onFade: () -> Void = {}
 
     init(width: CGFloat) {
         container = NSTextContainer(size: CGSize(width: width, height: CGFloat.greatestFiniteMagnitude))
@@ -39,10 +42,104 @@ final class MarkdownEngine: NSObject, @preconcurrency NSLayoutManagerDelegate, @
         storage.endEditing()
     }
 
+    /// Called before a note is put in.
+    func prepare(for text: String) {
+        hasSound = text.contains(".m4a]]")
+        layout.spoken = nil
+        fading?.cancel()
+        layout.fresh = ([], 0)
+    }
+
+    // MARK: Writing of others
+
+    private var fading: Task<Void, Never>?
+
+    /// Lines of `new` that are not in `old`, joined when they touch. Beyond this many lines the comparison would be felt.
+    static func freshLines(in new: String, since old: String, limit: Int = 4_000) -> [NSRange] {
+        let (before, after) = (old.components(separatedBy: "\n"), new.components(separatedBy: "\n"))
+        guard before.count <= limit, after.count <= limit else { return [] }
+        let added = Set(after.difference(from: before).insertions.map { change in if case .insert(let at, _, _) = change { at } else { -1 } })
+        var (ranges, at) = ([NSRange](), 0)
+        for (index, line) in after.enumerated() {
+            let length = line.utf16.count
+            // An empty line shows nothing by itself.
+            if added.contains(index), length > 0 {
+                if let last = ranges.last, NSMaxRange(last) + 1 >= at { ranges[ranges.count - 1].length = at + length - last.location } else { ranges.append(NSRange(location: at, length: length)) }
+            }
+            at += length + 1
+        }
+        return ranges
+    }
+
+    /// Shows what an agent or another device changed in the open note, and lets it fade.
+    func showFresh(since old: String) {
+        let lines = Self.freshLines(in: storage.string, since: old)
+        guard !lines.isEmpty else { return }
+        layout.fresh = (lines, 1)
+        redrawFresh()
+        fading = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(1.6))
+            for step in (0..<20).reversed() {
+                guard !Task.isCancelled, let self else { return }
+                layout.fresh.strength = CGFloat(step) / 20
+                redrawFresh()
+                try? await Task.sleep(for: .milliseconds(40))
+            }
+            if !Task.isCancelled { self?.layout.fresh = ([], 0) }
+        }
+    }
+
+    private func redrawFresh() {
+        for lines in layout.fresh.lines where NSMaxRange(lines) <= storage.length { layout.invalidateDisplay(forCharacterRange: lines) }
+        onFade()
+    }
+
+    // MARK: Recordings
+
+    /// What a click on this character opens. A time leads into the recording above it.
+    func target(at index: Int) -> LinkTarget? {
+        guard let found = storage.attribute(.target, at: index, effectiveRange: nil) as? LinkTarget, let moment = found.moment else {
+            return storage.attribute(.target, at: index, effectiveRange: nil) as? LinkTarget
+        }
+        var recording: LinkTarget?
+        storage.enumerateAttribute(.target, in: NSRange(location: 0, length: index), options: .reverse) { value, _, stop in
+            guard let target = value as? LinkTarget, target.isSound else { return }
+            recording = LinkTarget(name: target.name, wiki: target.wiki, moment: moment)
+            stop.pointee = true
+        }
+        return recording
+    }
+
+    /// Marks what is being said at this time of a recording; nil marks nothing. Returns the paragraph when it is a new one.
+    @discardableResult
+    func follow(_ recording: String?, at time: TimeInterval = 0) -> NSRange? {
+        var spoken: NSRange?
+        if let recording {
+            var inside = false
+            storage.enumerateAttribute(.target, in: NSRange(location: 0, length: storage.length)) { value, range, stop in
+                guard let target = value as? LinkTarget else { return }
+                if target.isSound {
+                    if inside { stop.pointee = true }
+                    inside = (target.name as NSString).lastPathComponent == recording
+                } else if inside, let moment = target.moment {
+                    if moment <= time { spoken = range } else { stop.pointee = true }
+                }
+            }
+        }
+        let paragraph = spoken.map { storage.mutableString.lineRange(for: $0) }
+        guard paragraph != layout.spoken else { return nil }
+        let old = layout.spoken
+        layout.spoken = paragraph
+        for range in [old, paragraph].compactMap(\.self) {
+            layout.invalidateDisplay(forCharacterRange: NSIntersectionRange(range, NSRange(location: 0, length: storage.length)))
+        }
+        return paragraph
+    }
+
     // MARK: Styling
 
     private var style: MarkdownStyle {
-        MarkdownStyle(look: look) { [weak self] target in
+        MarkdownStyle(look: look, hasSound: hasSound) { [weak self] target in
             guard let self else { return nil }
             return picture(target) { [weak self] in self?.restyleLines(naming: target) }
         }
@@ -50,6 +147,8 @@ final class MarkdownEngine: NSObject, @preconcurrency NSLayoutManagerDelegate, @
 
     func textStorage(_ storage: NSTextStorage, didProcessEditing edited: PlatformTextEdits, range: NSRange, changeInLength delta: Int) {
         guard edited.contains(.editedCharacters) else { return }
+        // The marked lines have moved.
+        if !layout.fresh.lines.isEmpty { layout.fresh = ([], 0) }
         let text = storage.mutableString
         guard text.length > 0 else { return }
         if let moved = renumbered() { return moved.forEach { style.apply(to: storage, in: $0) } }

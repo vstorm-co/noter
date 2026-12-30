@@ -9,6 +9,9 @@ final class EditorProxy {
         guard let textView else { return }
         textView.edit(textView.selectedRange, with: text)
     }
+
+    /// Marks what is being heard; nil when nothing is.
+    func follow(_ recording: String?, at time: TimeInterval = 0) { textView?.follow(recording, at: time) }
 }
 
 struct NoteEditor<Header: View, Footer: View>: UIViewRepresentable {
@@ -69,6 +72,7 @@ final class NoteEditorCoordinator: NSObject, UITextViewDelegate {
         super.init()
         textView.delegate = self
         engine.onRestyle = { [weak self] in self?.textView.setNeedsLayout() }
+        engine.onFade = { [weak self] in self?.textView.setNeedsDisplay() }
     }
 
     func isShowing(_ document: Document) -> Bool { shown == ObjectIdentifier(document) }
@@ -84,14 +88,17 @@ final class NoteEditorCoordinator: NSObject, UITextViewDelegate {
     func show(_ text: String, of document: Document) {
         let isNew = shown != ObjectIdentifier(document)
         guard isNew || (text != reported && text != textView.text) else { return }
+        let old = reported
         (shown, reported) = (ObjectIdentifier(document), text)
         let caret = textView.selectedRange
         engine.replacing = true
         engine.forgetCaret()
+        engine.prepare(for: text)
         engine.storage.replaceCharacters(in: NSRange(location: 0, length: engine.storage.length), with: text)
         textView.selectedRange = NSRange(location: isNew ? 0 : min(caret.location, engine.storage.length), length: 0)
         textView.undoManager?.removeAllActions()
         engine.replacing = false
+        if !isNew { engine.showFresh(since: old) }
         textView.setNeedsLayout()
         updateActive()
     }
@@ -207,6 +214,26 @@ final class NoteTextView: UITextView, UIGestureRecognizerDelegate {
         return rect
     }
 
+    // MARK: Recordings
+
+    /// The text moves along only when the last thing said was on screen: the reader may be looking at something else.
+    func follow(_ recording: String?, at time: TimeInterval) {
+        let last = engine.layout.spoken.flatMap(area)
+        guard let paragraph = engine.follow(recording, at: time), let next = area(of: paragraph) else { return setNeedsDisplay() }
+        setNeedsDisplay()
+        let seen = bounds.inset(by: adjustedContentInset)
+        guard let last, seen.intersects(last), !seen.insetBy(dx: 0, dy: 120).intersects(next) else { return }
+        let highest = contentSize.height + adjustedContentInset.bottom - bounds.height
+        let top = min(max(next.minY - bounds.height / 3, -adjustedContentInset.top), max(highest, -adjustedContentInset.top))
+        setContentOffset(CGPoint(x: contentOffset.x, y: top), animated: !UIAccessibility.isReduceMotionEnabled)
+    }
+
+    private func area(of characters: NSRange) -> CGRect? {
+        guard NSMaxRange(characters) <= engine.storage.length else { return nil }
+        let glyphs = engine.layout.glyphRange(forCharacterRange: characters, actualCharacterRange: nil)
+        return engine.layout.boundingRect(forGlyphRange: glyphs, in: engine.container).offsetBy(dx: textContainerInset.left, dy: textContainerInset.top)
+    }
+
     // MARK: Tapping
 
     /// What a tap at this point does instead of placing the caret: a checkbox changes, a link opens.
@@ -231,7 +258,7 @@ final class NoteTextView: UITextView, UIGestureRecognizerDelegate {
             let room = max(44 - rect.width, 0) / 2
             if CGRect(x: rect.minX - room, y: rect.midY - 22, width: rect.width + 2 * room, height: 44).contains(place) { return .checkbox(widget.location) }
         }
-        guard !paragraphHasCaret(index), let target = storage.attribute(.target, at: index, effectiveRange: nil) as? LinkTarget else { return nil }
+        guard !paragraphHasCaret(index), let target = engine.target(at: index) else { return nil }
         if storage.attribute(.picture, at: index, effectiveRange: nil) != nil { return .link(target) }
         let bounds = engine.layout.boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: engine.container)
         return bounds.insetBy(dx: -6, dy: -6).contains(place) ? .link(target) : nil

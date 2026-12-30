@@ -6,6 +6,10 @@ nonisolated final class MarkdownLayoutManager: NSLayoutManager {
     var revealedWidget: NSRange?
     /// The paragraph with the caret, which shows its Markdown.
     var active = NSRange(location: NSNotFound, length: 0)
+    /// The paragraph that is being heard.
+    var spoken: NSRange?
+    /// Lines that another program just wrote, and how strongly they are tinted.
+    var fresh: (lines: [NSRange], strength: CGFloat) = ([], 0)
     /// How much larger than standard the text is.
     var scale: CGFloat = 1
 
@@ -19,6 +23,16 @@ nonisolated final class MarkdownLayoutManager: NSLayoutManager {
             let area = blockRect(of: run, width: container.size.width).offsetBy(dx: origin.x, dy: origin.y)
             Theme.block.setFill()
             PlatformPath.rounded(area, 10).fill()
+        }
+        for lines in fresh.lines where NSMaxRange(lines) <= storage.length && NSIntersectionRange(lines, characters).length > 0 {
+            let area = blockRect(of: lines, width: container.size.width).insetBy(dx: -10, dy: 0).offsetBy(dx: origin.x, dy: origin.y)
+            Theme.added.withAlphaComponent(fresh.strength).setFill()
+            PlatformPath.rounded(area, 6).fill()
+        }
+        if let spoken, NSMaxRange(spoken) <= storage.length, NSIntersectionRange(spoken, characters).length > 0 {
+            let area = blockRect(of: spoken, width: container.size.width).insetBy(dx: -10, dy: -3).offsetBy(dx: origin.x, dy: origin.y)
+            Theme.selection.setFill()
+            PlatformPath.rounded(area, 8).fill()
         }
         storage.enumerateAttribute(.pill, in: characters) { value, part, _ in
             guard let color = value as? PlatformColor else { return }
