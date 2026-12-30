@@ -353,7 +353,8 @@ struct MarkdownStyle {
             let part = { (index: Int) in found.range(at: index).location == NSNotFound ? nil : ns.substring(with: found.range(at: index)) }
             storage.addAttribute(.foregroundColor, value: Theme.accent, range: global(found.range))
             if let label = Self.dateLabel(year: part(2), month: part(3), day: part(4), time: part(5) ?? part(1)) {
-                storage.addAttribute(.date, value: FieldLabel(symbol: "calendar", text: label), range: global(found.range))
+                let rings = (part(5) ?? part(1)) != nil && Reminders.areOn && !ns.contains("[x]")
+                storage.addAttribute(.date, value: FieldLabel(symbol: rings ? "bell" : "calendar", text: label), range: global(found.range))
             }
         }
         for found in all(Self.repeats, when: "🔁") {

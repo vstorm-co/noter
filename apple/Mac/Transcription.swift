@@ -63,7 +63,7 @@ final class SpeechSettings {
         } catch { keyProblem = error.localizedDescription }
     }
 
-    private func key(for service: SpeechService) throws -> String {
+    func key(for service: SpeechService) throws -> String {
         guard let key = try keys.key(named: service.rawValue) else { throw SpeechProblem.noKey(service) }
         return key
     }
@@ -74,13 +74,6 @@ final class SpeechSettings {
         case .openAI: PieceTranscriber(engine: OpenAISpeech(key: try key(for: .openAI)))
         case .elevenLabs: ElevenLabsSpeech(key: try key(for: .elevenLabs))
         }
-    }
-
-    /// Nil when the user does not want summaries.
-    func summariser() throws -> (@Sendable ([Speech]) async throws -> MeetingSummary)? {
-        guard summarises else { return nil }
-        let summary = OpenAISummary(key: try key(for: .openAI))
-        return { try await summary($0) }
     }
 }
 
@@ -163,7 +156,7 @@ final class Transcription {
                 next()
             } catch {
                 if Task.isCancelled || error is CancellationError { return next() }
-                state = .failed(error.localizedDescription, inSettings: (error as? SpeechProblem)?.isAboutSettings == true)
+                state = .failed(error.localizedDescription, inSettings: (error as? SpeechProblem)?.isAboutSettings == true || error is LocalModelProblem)
                 task = nil
                 // The others wait for the user too: most problems would stop them in the same way.
             }

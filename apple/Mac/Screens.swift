@@ -25,7 +25,9 @@ struct Palette: View {
             },
             Item(id: "today", title: tr("Today"), detail: "", symbol: "sun.max") { model.place = .today },
             Item(id: "calendar", title: SidebarPart.calendar.name, detail: "⌃⌘K", symbol: SidebarPart.calendar.symbol) { model.place = .calendar },
+            Item(id: "review", title: SidebarPart.review.name, detail: "", symbol: SidebarPart.review.symbol) { model.place = .review },
             Item(id: "graph", title: SidebarPart.graph.name, detail: "⌃⌘G", symbol: SidebarPart.graph.symbol) { model.place = .graph },
+            Item(id: "ask", title: tr("Ask your notes"), detail: "⇧⌘K", symbol: "questionmark.bubble") { model.askNotes(query) },
             Item(id: "trash", title: tr("Trash"), detail: "", symbol: "trash") { model.place = .trash },
             Item(id: "settings", title: tr("Settings"), detail: "⌘,", symbol: "gearshape") { model.openSettings() },
         ]
@@ -60,7 +62,13 @@ struct Palette: View {
             }
         }
         if query.isEmpty { return notes + actions }
-        let matching = actions.dropFirst().filter { $0.title.localizedStandardContains(query) }
+        var matching = actions.dropFirst().filter { $0.title.localizedStandardContains(query) }
+        // A question is offered as one, also when no note has all its words.
+        if query.contains(" "), let ask = actions.first(where: { $0.id == "ask" }) {
+            matching.removeAll { $0.id == ask.id }
+            let item = Item(id: ask.id, title: tr("Ask your notes: “\(query)”"), detail: ask.detail, symbol: ask.symbol, run: ask.run)
+            return matching + notes + (query.hasSuffix("?") ? [item, actions[0]] : [actions[0], item])
+        }
         return matching + notes + [actions[0]]
     }
 

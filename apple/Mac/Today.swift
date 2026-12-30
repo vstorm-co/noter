@@ -38,7 +38,13 @@ struct TodayView: View {
     @State private var tasks: TodayTasks
     @State private var today = Day.iso()
     @State private var events: [CalendarEvent] = []
+    @State private var adding: CalendarView.NewEntry?
+    @AppStorage("todayView") private var style = Style.list
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    enum Style: String { case list, timeline }
+    /// More overdue tasks would push the day off the screen.
+    private static let overdueShown = 3
 
     init(model: AppModel) {
         self.model = model
@@ -46,23 +52,7 @@ struct TodayView: View {
     }
 
     var body: some View {
-        let rows = tasks.rows
-        ScrollView {
-            VStack(alignment: .leading, spacing: 26) {
-                header
-                QuickAdd(model: model, today: today)
-                if let problem = model.reminders.problem { ReminderProblem(problem: problem) }
-                agenda
-                group(tr("Overdue"), rows.filter { ($0.item.task.due ?? "") < today })
-                group(tr("Today"), rows.filter { $0.item.task.due == today })
-                group(tr("Next 7 days"), rows.filter { ($0.item.task.due ?? "") > today })
-                if rows.isEmpty, events.isEmpty {
-                    EmptyState(symbol: "sun.max", title: tr("Nothing is due in the next 7 days"), detail: tr("Add a task above, or a date next to a checkbox in a note.")).padding(.top, 60)
-                }
-            }
-            .animation(reduceMotion ? .easeOut(duration: 0.15) : .smooth(duration: 0.26), value: rows.map(\.id))
-            .frame(maxWidth: 580, alignment: .leading).padding(.horizontal, 44).padding(.top, 60).padding(.bottom, 90).frame(maxWidth: .infinity)
-        }
+        Group { if style == .list { list } else { timeline } }
         .background(PaneBackground(color: \.content, from: .window))
         .overlay(alignment: .bottom) { if model.message == nil { undoBar } }
         .task(id: "\(today)|\(model.events.revision)") {
@@ -77,6 +67,63 @@ struct TodayView: View {
             // The user may be back from allowing notifications in System Settings.
             if model.reminders.problem != nil { Task { await model.updateReminders() } }
             if model.events.isOn { model.events.refresh() }
+        }
+    }
+
+    /// The day with its hours, and above it what should have been done before.
+    private var timeline: some View {
+        let late = model.tasks.filter { ($0.task.due ?? "") < today }
+        let items = events.map { CalendarItem.event($0) } + model.tasks.filter { $0.task.due == today }.map { .task($0) }
+        return VStack(alignment: .leading, spacing: 0) {
+            VStack(alignment: .leading, spacing: 20) {
+                header
+                QuickAdd(model: model, today: today)
+                if let problem = model.reminders.problem { ReminderProblem(problem: problem) }
+                if model.events.isOn, model.events.denied { EventsProblem() }
+                if !late.isEmpty {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(tr("Overdue")).font(.system(size: 13, weight: .semibold)).foregroundStyle(Color(\.secondary)).padding(.bottom, 4)
+                        ForEach(late.prefix(Self.overdueShown).map { CalendarItem.task($0) }) { row($0, .line) }
+                        if late.count > Self.overdueShown {
+                            Button(tr("\(late.count - Self.overdueShown) more")) { style = .list }
+                                .buttonStyle(.plain).font(.system(size: 12)).foregroundStyle(Color(\.secondary)).padding(.leading, 6).padding(.top, 2)
+                        }
+                    }
+                }
+            }
+            .padding(.bottom, 16)
+            TimeGrid(span: CalendarSpan(mode: .day, anchor: Day.date(today)), today: today, items: { _ in items }, pick: { _ in }, adding: $adding, model: model, row: row) { id, place in
+                guard let task = model.tasks.first(where: { CalendarItem.task($0).id == id }) else { return false }
+                let (due, time) = place.schedule(task.task)
+                tasks.schedule(task, to: due, at: time)
+                return true
+            }
+            .id(today)
+        }
+        .frame(maxWidth: 580).padding(.horizontal, 44).padding(.top, 60).frame(maxWidth: .infinity)
+    }
+
+    private func row(_ item: CalendarItem, _ style: CalendarRow.Style) -> CalendarRow {
+        CalendarRow(model: model, item: item, style: style) { tasks.complete($0) }
+    }
+
+    private var list: some View {
+        let rows = tasks.rows
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 26) {
+                header
+                QuickAdd(model: model, today: today)
+                if let problem = model.reminders.problem { ReminderProblem(problem: problem) }
+                agenda
+                group(tr("Overdue"), rows.filter { ($0.item.task.due ?? "") < today })
+                group(tr("Today"), rows.filter { $0.item.task.due == today })
+                group(tr("Next 7 days"), rows.filter { ($0.item.task.due ?? "") > today })
+                if rows.isEmpty, events.isEmpty {
+                    EmptyState(symbol: "sun.max", title: tr("Nothing is due in the next 7 days"), detail: tr("Add a task above, or a date next to a checkbox in a note.")).padding(.top, 60)
+                }
+            }
+            .animation(reduceMotion ? .easeOut(duration: 0.15) : .smooth(duration: 0.26), value: rows.map(\.id))
+            .frame(maxWidth: 580, alignment: .leading).padding(.horizontal, 44).padding(.top, 60).padding(.bottom, 90).frame(maxWidth: .infinity)
         }
     }
 
@@ -98,6 +145,7 @@ struct TodayView: View {
                 Text(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Language.current.locale))).font(.system(size: 15)).foregroundStyle(Color(\.secondary))
             }
             Spacer()
+            Choice(label: tr("View"), value: $style, options: [(.list, tr("List")), (.timeline, tr("Timeline"))])
             Menu {
                 Toggle(tr("Remind me about tasks with a time"), isOn: Binding(get: { model.reminders.isOn }, set: { on in
                     Task {
@@ -161,7 +209,7 @@ private struct AgendaRow: View {
     }
 }
 
-private struct TaskRow: View {
+struct TaskRow: View {
     let row: TodayTasks.Row
     let today: String
     let toggle: () -> Void
@@ -268,7 +316,7 @@ private struct QuickAdd: View {
                     .onExitCommand { text = "" }
             }
             .padding(.horizontal, 14).frame(height: 44).background(Color(\.block), in: RoundedRectangle(cornerRadius: 12))
-            if let task { QuickPreview(task: task) }
+            if let task { QuickPreview(task: task, reminds: model.reminders.isOn) }
         }
     }
 
@@ -286,15 +334,25 @@ private struct QuickAdd: View {
 
 struct QuickPreview: View {
     let task: QuickTask
+    /// Noter will tell about a task with an hour.
+    let reminds: Bool
+    @State private var rung = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         HStack(spacing: 8) {
+            if reminds, task.time != nil {
+                Image(systemName: "bell.fill").font(.system(size: 11)).foregroundStyle(Color(\.accent)).symbolEffect(.bounce, value: rung)
+                    .onAppear { if !reduceMotion { rung += 1 } }
+                    .transition(reduceMotion ? .opacity : .scale(scale: 0.4).combined(with: .opacity)).accessibilityLabel(tr("Noter will remind you"))
+            }
             Text(Day.label(task.due, time: task.time)).foregroundStyle(Color(\.accent)).monospacedDigit().fixedSize()
             Text(task.text).lineLimit(1)
             Spacer()
             Text(tr("Return adds it to the note Tasks")).foregroundStyle(Color(\.secondary)).fixedSize()
         }
         .font(.system(size: 13)).padding(.leading, 41).padding(.trailing, 14)
+        .animation(.snappy(duration: 0.22), value: task.time)
     }
 }
 

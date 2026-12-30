@@ -33,12 +33,13 @@ struct MainView: View {
                     } else if model.noteBeside {
                         PaneDivider(width: $panelWidth, range: 320...760, trailing: true)
                         NoteView(model: model).frame(width: panelWidth)
-                            .transition(.move(edge: .trailing).combined(with: .opacity))
+                            .transition(model.growsFrom == nil ? .move(edge: .trailing).combined(with: .opacity) : .opacity)
                     }
                 }
                 .animation(reduceMotion ? nil : .smooth(duration: 0.24), value: model.panel)
                 .animation(reduceMotion ? nil : .smooth(duration: 0.24), value: model.noteBeside)
                 .animation(reduceMotion ? nil : .smooth(duration: 0.24), value: sidebarShown)
+                .overlay { if let card = model.growsFrom, !reduceMotion { GrowingCard(card: card, isOpen: model.noteBeside, width: panelWidth) { model.growsFrom = nil } } }
                 .overlay(alignment: .topLeading) { sidebarButton }
             }
         }
@@ -79,6 +80,7 @@ struct MainView: View {
                 switch model.place {
                 case .today: TodayView(model: model)
                 case .calendar: CalendarView(model: model)
+                case .review: ReviewView(model: model)
                 case .graph: GraphView(model: model)
                 case .trash: TrashView(model: model)
                 case .settings: SettingsView(model: model)
@@ -105,6 +107,40 @@ struct MainView: View {
                 try? await Task.sleep(for: .seconds(8))
                 if !Task.isCancelled { model.message = nil }
             }
+        }
+    }
+}
+
+/// The surface of a card on its way to the note beside the board, and back. The text of both only fades.
+private struct GrowingCard: View {
+    let card: CGRect
+    let isOpen: Bool
+    let width: Double
+    let onReturn: () -> Void
+    @State private var grown = false
+    @State private var visible = false
+
+    var body: some View {
+        GeometryReader { window in
+            let panel = CGRect(x: window.size.width - width, y: 0, width: width, height: window.size.height)
+            let frame = grown ? panel : card.offsetBy(dx: -window.frame(in: .global).minX, dy: -window.frame(in: .global).minY)
+            RoundedRectangle(cornerRadius: grown ? 0 : 12, style: .continuous).fill(Color(\.content))
+                .overlay(RoundedRectangle(cornerRadius: grown ? 0 : 12, style: .continuous).strokeBorder(Color(\.line)))
+                .shadow(color: .black.opacity(grown ? 0 : 0.14), radius: 12, y: 4)
+                .frame(width: max(frame.width, 1), height: max(frame.height, 1)).offset(x: frame.minX, y: frame.minY)
+                .opacity(visible ? 1 : 0)
+        }
+        .allowsHitTesting(false).accessibilityHidden(true)
+        .task(id: isOpen) {
+            guard isOpen != grown else { return }
+            visible = true
+            withAnimation(.smooth(duration: 0.28)) { grown = isOpen }
+            try? await Task.sleep(for: .milliseconds(200))
+            guard !Task.isCancelled else { return }
+            withAnimation(.easeOut(duration: 0.16)) { visible = false }
+            guard !isOpen else { return }
+            try? await Task.sleep(for: .milliseconds(170))
+            if !Task.isCancelled { onReturn() }
         }
     }
 }
@@ -197,6 +233,7 @@ private struct Sidebar: View {
                 VStack(alignment: .leading, spacing: 1) {
                     row(tr("Today"), "sun.max", .today, count: model.tasks.count { ($0.task.due ?? "") <= Day.iso() })
                     page(.calendar, .calendar)
+                    page(.review, .review)
                     row(tr("All Notes"), "doc.text", .all, count: model.allNotes.count)
                         .contextMenu { TemplateMenu(model: model, folder: "") }
                     page(.graph, .graph)
@@ -449,7 +486,12 @@ private struct NoteView: View {
                             return typed.isEmpty ? Array(names.prefix(12)) : Array(names.filter { $0.localizedStandardContains(typed) }.prefix(12))
                         },
                         header: { NoteHeader(model: model, document: document) },
-                        footer: { Backlinks(model: model, document: document) }
+                        footer: {
+                            VStack(alignment: .leading, spacing: 24) {
+                                Backlinks(model: model, document: document)
+                                SimilarNotes(model: model, path: document.path)
+                            }
+                        }
                     )
                     // Only the edge of the window is soft: text has to stay visible under the glass buttons.
                     .mask(VStack(spacing: 0) {
@@ -576,6 +618,45 @@ private struct Backlinks: View {
                     .buttonStyle(.plain)
                 }
             }
+        }
+    }
+}
+
+/// Notes about the same things. They stay as they were while the user writes, so nothing moves under the text.
+private struct SimilarNotes: View {
+    let model: AppModel
+    let path: String
+    @AppStorage(Preference.similarNotes) private var isOn = true
+    @State private var notes: [NoteSummary] = []
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            if isOn, !notes.isEmpty {
+                Color(\.line).frame(height: 1).padding(.bottom, 12)
+                Text(tr("Similar notes")).font(.system(size: 14, weight: .semibold)).padding(.bottom, 4)
+                ForEach(notes, id: \.path) { note in
+                    HStack(spacing: 8) {
+                        Button { Task { await model.show(note.path) } } label: {
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(note.title).font(.system(size: 14.5, weight: .medium))
+                                Text(note.preview).font(.system(size: 13.5)).foregroundStyle(Color(\.secondary)).lineLimit(1)
+                            }
+                            .padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        IconButton(symbol: "link.badge.plus", label: tr("Insert a link at the cursor")) {
+                            model.editor.insert("[[\(note.title)]]")
+                            notes.removeAll { $0.path == note.path }
+                        }
+                        .foregroundStyle(Color(\.secondary))
+                    }
+                }
+            }
+        }
+        .task(id: isOn ? path : nil) {
+            let (path, isOn) = (path, isOn)
+            let found = isOn ? (try? await model.run { try $0.similarNotes(path: path, limit: 4) }) ?? [] : []
+            if !Task.isCancelled { notes = found }
         }
     }
 }

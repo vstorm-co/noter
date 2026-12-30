@@ -63,7 +63,6 @@ fn a_review_tells_what_was_done_and_what_is_left() {
 
     let review = s.noter.review(day(-6), today.clone()).unwrap();
     assert_eq!(review.finished.iter().map(|t| (t.text.as_str(), &t.on)).collect::<Vec<_>>(), [("Nowe", &today)]);
-    assert_eq!(review.late.iter().map(|t| t.task.text.as_str()).collect::<Vec<_>>(), ["Spóźnione"]);
     assert_eq!(
         review.loose.iter().map(|n| (n.title.as_str(), n.tasks.clone())).collect::<Vec<_>>(),
         [("a", vec!["Luźne".to_owned()])]
@@ -114,7 +113,7 @@ fn passages_come_from_the_part_that_answers() {
 fn search_finds_the_note_with_the_text_of_its_picture() {
     let s = Setup::new(&[("Paragon.md", "Zakupy ![[rachunek.png]]"), ("Inna.md", "Zakupy"), ("plik.pdf", "x")]);
     let path = s.noter.add_attachment("rachunek.png".into(), vec![1, 2, 3]).unwrap();
-    assert_eq!(s.noter.unread_pictures(10).unwrap(), [path.clone()]);
+    assert_eq!(s.noter.unread_pictures(10).unwrap(), std::slice::from_ref(&path));
     s.noter.set_picture_text(path.clone(), "Żabka Kraków\nSUMA 42,10".into()).unwrap();
     assert!(s.noter.unread_pictures(10).unwrap().is_empty());
     assert_eq!(s.found("zabka krak"), ["Paragon.md"]);
@@ -122,7 +121,7 @@ fn search_finds_the_note_with_the_text_of_its_picture() {
     // The text goes away with the picture, and a new picture is read again.
     fs::write(s.vault.path().join(&path), [9; 40]).unwrap();
     s.noter.refresh().unwrap();
-    assert_eq!(s.noter.unread_pictures(10).unwrap(), [path.clone()]);
+    assert_eq!(s.noter.unread_pictures(10).unwrap(), std::slice::from_ref(&path));
     fs::remove_file(s.vault.path().join(&path)).unwrap();
     s.noter.refresh().unwrap();
     assert_eq!(s.found("zabka"), Vec::<String>::new());

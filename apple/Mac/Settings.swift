@@ -7,7 +7,7 @@ struct SettingsView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     enum Part: String, CaseIterable, Identifiable {
-        case general, appearance, sidebar, editor, recording, sync
+        case general, appearance, sidebar, editor, recording, intelligence, sync
         var id: String { rawValue }
         var name: String {
             switch self {
@@ -16,6 +16,7 @@ struct SettingsView: View {
             case .sidebar: tr("Sidebar")
             case .editor: tr("Editor")
             case .recording: tr("Recording")
+            case .intelligence: tr("AI")
             case .sync: tr("Synchronization")
             }
         }
@@ -48,6 +49,7 @@ struct SettingsView: View {
         case .sidebar: SidebarSettings()
         case .editor: EditorSettings()
         case .recording: RecordingSettings(model: model)
+        case .intelligence: IntelligenceSettings(model: model)
         case .sync: SyncSettings(model: model)
         }
     }
@@ -173,7 +175,7 @@ private struct GeneralSettings: View {
         CaptureCard(capture: capture)
         CalendarCard(events: model.events)
         NewNotesCard(model: model)
-        AgentsCard(model: model)
+        ImportCard(model: model)
     }
 }
 
@@ -228,7 +230,7 @@ private struct NewNotesCard: View {
 }
 
 /// Commands that connect agents to the notes. Noter does not change the settings of other tools itself.
-private struct AgentsCard: View {
+struct AgentsCard: View {
     let model: AppModel
     @State private var readOnly = false
     @State private var copied: Tool?
@@ -447,6 +449,7 @@ private struct EditorSettings: View {
     @AppStorage(Preference.caretWidth) private var width = CaretWidth.regular.rawValue
     @AppStorage(Preference.caretColor) private var color = CaretColor.blue.rawValue
     @AppStorage(Preference.caretBlinks) private var blinks = true
+    @AppStorage(Preference.similarNotes) private var similar = true
 
     var body: some View {
         Card {
@@ -471,6 +474,9 @@ private struct EditorSettings: View {
             SettingRow(title: tr("Thickness")) { Choice(label: tr("Thickness"), value: $width, options: CaretWidth.allCases.map { ($0.rawValue, $0.name) }) }
             SettingRow(title: tr("Color")) { Choice(label: tr("Color"), value: $color, options: CaretColor.allCases.map { ($0.rawValue, $0.name) }) }
             SwitchRow(title: tr("Blinking"), isOn: $blinks).disabled(CaretLook.systemStopsBlinking)
+        }
+        Card(title: tr("Below a note")) {
+            SwitchRow(title: tr("Similar notes"), detail: tr("Notes about the same things that are not linked yet"), isOn: $similar)
         }
     }
 }

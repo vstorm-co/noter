@@ -24,6 +24,26 @@ struct CalendarView: View {
         var fromButton = false
     }
 
+    /// Where a task was dropped. A day keeps its hour.
+    enum Drop: Equatable {
+        case day(Date), allDay(Date), hour(Date, String)
+
+        /// Due day and hour of the task there.
+        func schedule(_ task: Checkbox) -> (due: String, time: String?) {
+            switch self {
+            case .day(let day): (Day.iso(day), task.time)
+            case .allDay(let day): (Day.iso(day), nil)
+            case .hour(let day, let time): (Day.iso(day), time)
+            }
+        }
+    }
+
+    /// The hour at a height of the page, in quarters.
+    static func time(at y: Double) -> String {
+        let quarters = min(max(Int((y / hour * 4).rounded()), 0), 95)
+        return String(format: "%02d:%02d", quarters / 4, quarters % 4 * 15)
+    }
+
     private struct Key: Equatable {
         let range: DateInterval
         let events: Int
@@ -96,9 +116,11 @@ struct CalendarView: View {
         }
     }
 
-    private func move(_ id: String, to day: Date) -> Bool {
-        guard let task = tasks.first(where: { CalendarItem.task($0).id == id }), task.task.due != Day.iso(day) else { return false }
-        Task { if let change = await model.move(task, to: Day.iso(day)) { done = (change, "\(task.task.text) · \(Day.label(Day.iso(day)))", UUID()) } }
+    private func move(_ id: String, to place: Drop) -> Bool {
+        guard let task = tasks.first(where: { CalendarItem.task($0).id == id }) else { return false }
+        let (due, time) = place.schedule(task.task)
+        guard due != task.task.due || time != task.task.time else { return false }
+        Task { if let change = await model.schedule(task, to: due, at: time) { done = (change, "\(task.task.text) · \(Day.label(due, time: time))", UUID()) } }
         return true
     }
 
@@ -213,7 +235,7 @@ struct CalendarRow: View {
 }
 
 /// A day or a week with hours down the page.
-private struct TimeGrid: View {
+struct TimeGrid: View {
     let span: CalendarSpan
     let today: String
     let items: (Date) -> [CalendarItem]
@@ -221,7 +243,7 @@ private struct TimeGrid: View {
     @Binding var adding: CalendarView.NewEntry?
     let model: AppModel
     let row: (CalendarItem, CalendarRow.Style) -> CalendarRow
-    let move: (String, Date) -> Bool
+    let move: (String, CalendarView.Drop) -> Bool
 
     var body: some View {
         let days = span.days.map { (day: $0, items: items($0)) }
@@ -234,7 +256,7 @@ private struct TimeGrid: View {
                         VStack(spacing: 3) { ForEach(items.filter(\.isAllDay)) { row($0, .line) } }
                     }
                     .padding(.horizontal, 3).padding(.bottom, 8).frame(maxWidth: .infinity, alignment: .top)
-                    .contentShape(Rectangle()).dropDestination(for: String.self) { ids, _ in ids.first.map { move($0, day) } ?? false }
+                    .contentShape(Rectangle()).dropDestination(for: String.self) { ids, _ in ids.first.map { move($0, .allDay(day)) } ?? false }
                 }
             }
             .padding(.trailing, 14)
@@ -245,7 +267,8 @@ private struct TimeGrid: View {
                         hours
                         ForEach(days, id: \.day) { day, items in
                             DayColumn(day: span.interval(day), isToday: Day.iso(day) == today, items: items.filter { !$0.isAllDay }, adding: $adding, model: model, row: row)
-                                .dropDestination(for: String.self) { ids, _ in ids.first.map { move($0, day) } ?? false }
+                                // The pointer holds the block near its middle, which is a quarter of an hour below its start.
+                                .dropDestination(for: String.self) { ids, place in ids.first.map { move($0, .hour(day, CalendarView.time(at: place.y - CalendarView.hour / 4))) } ?? false }
                         }
                     }
                     .padding(.trailing, 14).padding(.vertical, 10)
@@ -346,7 +369,7 @@ private struct MonthGrid: View {
     @Binding var adding: CalendarView.NewEntry?
     let model: AppModel
     let row: (CalendarItem, CalendarRow.Style) -> CalendarRow
-    let move: (String, Date) -> Bool
+    let move: (String, CalendarView.Drop) -> Bool
 
     var body: some View {
         let (days, style) = (span.days, Date.FormatStyle.dateTime.locale(Language.current.locale))
@@ -388,7 +411,7 @@ private struct MonthGrid: View {
         .overlay(alignment: .leading) { Color(\.line).frame(width: 1) }
         .onTapGesture(count: 2) { adding = CalendarView.NewEntry(day: day) }
         .newTask($adding, model: model, edge: .trailing) { !$0.fromButton && $0.day == day }
-        .dropDestination(for: String.self) { ids, _ in ids.first.map { move($0, day) } ?? false }
+        .dropDestination(for: String.self) { ids, _ in ids.first.map { move($0, .day(day)) } ?? false }
     }
 }
 

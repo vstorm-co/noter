@@ -5,7 +5,7 @@ import Testing
 @testable import Noter
 
 /// Opens a temporary folder and puts the user's own setting back.
-@MainActor private func withVault(_ files: [String: String], _ work: (AppModel, URL) async throws -> Void) async throws {
+@MainActor func withVault(_ files: [String: String], _ work: (AppModel, URL) async throws -> Void) async throws {
     let folder = FileManager.default.temporaryDirectory.appending(path: "noter-today-\(UUID().uuidString)")
     try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
     for (name, text) in files { try text.write(to: folder.appending(path: name), atomically: true, encoding: .utf8) }

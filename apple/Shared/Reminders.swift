@@ -28,6 +28,8 @@ final class Reminders {
     private static let key = "taskReminders"
 
     private(set) var isOn: Bool
+    /// For the editor, which has no model.
+    static var areOn: Bool { UserDefaults.standard.bool(forKey: key) }
     private(set) var problem: Problem?
     @ObservationIgnored private let center: any ReminderCenter
     @ObservationIgnored private let defaults: UserDefaults

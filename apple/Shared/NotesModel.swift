@@ -36,6 +36,7 @@ class NotesModel {
     @ObservationIgnored private(set) var core: Noter?
     @ObservationIgnored private(set) var access: FileAccess?
     @ObservationIgnored private var preparing: Task<Void, Never>?
+    @ObservationIgnored private var pictureTask: Task<Void, Never>?
     @ObservationIgnored private var saveTask: Task<Void, Never>?
     @ObservationIgnored private var waitTask: Task<Void, Never>?
     /// Seconds until the folder is read again. Offline nothing arrives, so it grows while the same notes are missing.
@@ -61,6 +62,8 @@ class NotesModel {
         let opened = try await Task.detached { try Noter.open(vaultFolder: path, dataFolder: data) }.value
         self.access?.stop()
         waitTask?.cancel()
+        pictureTask?.cancel()
+        pictureTask = nil
         (core, vault, document, board, self.access) = (opened, url, nil, nil, access)
         (waiting, conflicted) = ([], [])
         pictures.removeAll()
@@ -128,6 +131,12 @@ class NotesModel {
         let missing: [String]
         (notes, folders, tags, templates, trash, tasks, folderTemplates, knownProperties, missing) = all
         waiting = Set(missing)
+        if pictureTask == nil {
+            pictureTask = Task(priority: .background) { [weak self] in
+                await self?.readPictures()
+                if !Task.isCancelled { self?.pictureTask = nil }
+            }
+        }
         await updateInfo()
         await updateReminders()
     }
@@ -380,6 +389,12 @@ class NotesModel {
     func move(_ item: DatedTask, to due: String) async -> TaskChange? {
         let (path, task) = (item.path, item.task)
         return await changeTask(in: path) { try $0.moveTask(path: path, line: task.line, source: task.source, due: due) }
+    }
+
+    /// Without `time` the task is for the whole day.
+    func schedule(_ item: DatedTask, to due: String, at time: String?) async -> TaskChange? {
+        let (path, task) = (item.path, item.task)
+        return await changeTask(in: path) { try $0.scheduleTask(path: path, line: task.line, source: task.source, due: due, time: time) }
     }
 
     func undo(_ change: TaskChange) async -> Bool { await changeTask(in: change.path) { try $0.undoTaskChange(change: change) } != nil }

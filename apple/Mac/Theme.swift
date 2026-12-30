@@ -22,6 +22,7 @@ extension Preference {
     static let columnWidth = "columnWidth"
     static let hiddenParts = "sidebarHidden"
     static let foldedParts = "sidebarFolded"
+    static let similarNotes = "similarNotes"
     static let sidebarShown = "sidebarShown"
     static let sidebarCounts = "sidebarCounts"
 }

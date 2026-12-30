@@ -4,7 +4,7 @@ import SwiftUI
 extension AppModel.Place {
     var hasList: Bool {
         switch self {
-        case .today, .calendar, .graph, .trash, .board, .settings: false
+        case .today, .calendar, .review, .graph, .trash, .board, .settings: false
         case .all, .folder, .tag: true
         }
     }
@@ -12,7 +12,7 @@ extension AppModel.Place {
     /// A note opens next to it instead of taking its place.
     var showsNotesBeside: Bool {
         switch self {
-        case .board, .graph, .calendar: true
+        case .board, .graph, .calendar, .review: true
         default: false
         }
     }
@@ -131,6 +131,7 @@ struct BoardView: View {
             }
         }
         .place(.board, in: state, space: Self.space)
+        .onGeometryChange(for: CGPoint.self) { $0.frame(in: .global).origin } action: { state.origin = $0 }
         .coordinateSpace(.named(Self.space))
         .overlay(alignment: .topLeading) { if let drag = state.drag { LiftedView(state: state, drag: drag) } }
         .gesture(dragging)

@@ -2,7 +2,7 @@ import SwiftUI
 
 /// What can be hidden in the sidebar. Its groups can also be folded.
 nonisolated enum SidebarPart: Int, CaseIterable, Identifiable {
-    case boards, folders, tags, graph, calendar
+    case boards, folders, tags, graph, calendar, review
     var id: Int { rawValue }
     var name: String {
         switch self {
@@ -11,6 +11,7 @@ nonisolated enum SidebarPart: Int, CaseIterable, Identifiable {
         case .tags: tr("Tags")
         case .graph: tr("Graph")
         case .calendar: tr("Calendar")
+        case .review: tr("Review")
         }
     }
     var symbol: String {
@@ -20,6 +21,7 @@ nonisolated enum SidebarPart: Int, CaseIterable, Identifiable {
         case .tags: "number"
         case .graph: "point.3.connected.trianglepath.dotted"
         case .calendar: "calendar"
+        case .review: "checkmark.seal"
         }
     }
 }

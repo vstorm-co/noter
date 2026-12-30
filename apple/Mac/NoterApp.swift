@@ -110,6 +110,7 @@ private struct NoterCommands: Commands {
         }
         CommandGroup(after: .textEditing) {
             Button(tr("Search notes and commands")) { model.paletteOpen.toggle() }.keyboardShortcut("k")
+            Button(tr("Ask your notes")) { model.panel = model.panel == .ask ? nil : .ask }.keyboardShortcut("k", modifiers: [.command, .shift]).disabled(model.vault == nil)
         }
         CommandGroup(replacing: .textFormatting) {
             Button(tr("Bold")) { model.editor.wrap("**") }.keyboardShortcut("b")
@@ -124,6 +125,7 @@ private struct NoterCommands: Commands {
             }
             .keyboardShortcut("s", modifiers: [.command, .control]).disabled(model.vault == nil)
             Button(SidebarPart.calendar.name) { model.place = .calendar }.keyboardShortcut("k", modifiers: [.command, .control]).disabled(model.vault == nil)
+            Button(SidebarPart.review.name) { model.place = .review }.disabled(model.vault == nil)
             Button(SidebarPart.graph.name) { model.place = .graph }.keyboardShortcut("g", modifiers: [.command, .control]).disabled(model.vault == nil)
             Button(tr("Version history")) { model.panel = model.panel == .history ? nil : .history }
                 .keyboardShortcut("h", modifiers: [.command, .shift])

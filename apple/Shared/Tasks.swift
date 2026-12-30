@@ -95,7 +95,7 @@ final class TodayTasks {
         if let finished = row.finished { undo(finished) } else { complete(row.item) }
     }
 
-    private func complete(_ item: DatedTask) {
+    func complete(_ item: DatedTask) {
         let id = UUID()
         leaving.append(Leaving(id: id, item: item))
         enqueue { [self] in
@@ -112,6 +112,14 @@ final class TodayTasks {
         enqueue { [self] in
             guard let change = await model.move(current(item), to: due) else { return }
             record(change, as: UUID(), text: "\(item.task.text) · \(Day.label(due))")
+        }
+    }
+
+    func schedule(_ item: DatedTask, to due: String, at time: String?) {
+        guard item.task.due != due || item.task.time != time else { return }
+        enqueue { [self] in
+            guard let change = await model.schedule(current(item), to: due, at: time) else { return }
+            record(change, as: UUID(), text: "\(item.task.text) · \(Day.label(due, time: time))")
         }
     }
 

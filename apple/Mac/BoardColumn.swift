@@ -158,7 +158,7 @@ struct ColumnView: View {
                 .opacity(state.drag?.cardID == item.id ? 0 : state.matches(item) ? 1 : 0.2)
                 .background(Color(\.text).opacity(state.drag?.cardID == item.id ? 0.05 : 0), in: RoundedRectangle(cornerRadius: 12))
                 .environment(\.openURL, OpenURLAction { url in
-                    Task { await model.open(CardText.target(of: url), from: state.document.path) }
+                    open(CardText.target(of: url), of: item)
                     return .handled
                 })
                 .onTapGesture(count: 2) { state.write(.card(item.id)) }
@@ -177,12 +177,21 @@ struct ColumnView: View {
         }
     }
 
+    private func open(_ target: LinkTarget, of item: CardItem) {
+        if !model.noteBeside, target.wiki { model.growsFrom = state.windowFrame(of: item) }
+        Task {
+            await model.open(target, from: state.document.path)
+            // It may have been a file for another app.
+            if !model.noteBeside { model.growsFrom = nil }
+        }
+    }
+
     @ViewBuilder private func menu(_ item: CardItem) -> some View {
         Button(item.card.done ? tr("Mark as not done") : tr("Mark as done")) { state.complete(item) }
         Button(tr("Edit")) { state.write(.card(item.id)) }
         Divider()
         ForEach(item.card.links, id: \.self) { name in
-            Button(tr("Open \(name)")) { Task { await model.open(LinkTarget(name: name, wiki: true), from: state.document.path) } }
+            Button(tr("Open \(name)")) { open(LinkTarget(name: name, wiki: true), of: item) }
         }
         Button(tr("Create a note from the card")) { Task { if let path = await state.createNote(from: item) { await model.show(path) } } }
         Button(tr("Link a note…")) { linking = item.id }

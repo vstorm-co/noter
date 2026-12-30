@@ -19,9 +19,13 @@ struct RecordingSettings: View {
             SwitchRow(title: tr("Transcribe when a recording ends"), detail: tr("Otherwise choose it in the menu of the note"),
                       isOn: Binding(get: { speech.isAutomatic }, set: { speech.transcribeAutomatically($0) }))
         }
-        Card(title: tr("Summary"), note: tr("The text of the transcript is sent to OpenAI, whichever service wrote it. Check the result: it can be wrong.")) {
+        Card(title: tr("Summary")) {
             SwitchRow(title: tr("Summary and next steps"), detail: tr("Next steps become tasks in the note"), isOn: Binding(get: { speech.summarises }, set: { speech.summarise($0) }))
-            if speech.summarises, speech.service != .openAI { KeyRow(speech: speech, service: .openAI) }
+            if speech.summarises {
+                SettingRow(title: tr("Language model"), detail: model.language.service == .openAI ? tr("OpenAI, which gets the text of the transcript") : model.language.model ?? LocalModelProblem.noModel.errorDescription) {
+                    Button(tr("Change…")) { model.settingsPart = .intelligence }.buttonStyle(MainButton(quiet: true)).fixedSize()
+                }
+            }
         }
         .task { speech.findKeys() }
     }
@@ -63,7 +67,7 @@ private struct ModelRow: View {
     }
 }
 
-private struct KeyRow: View {
+struct KeyRow: View {
     let speech: SpeechSettings
     let service: SpeechService
     @State private var key = ""

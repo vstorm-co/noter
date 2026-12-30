@@ -345,8 +345,7 @@ impl Noter {
         };
         let next = |day: jiff::civil::Date| day.tomorrow().map_err(|_| NoterError::InvalidDate { text: to.clone() });
         let changed = (start(first)?, start(next(last)?)?);
-        let yesterday = today().yesterday().map_err(|_| NoterError::InvalidDate { text: from.clone() })?;
-        self.lock().index.review(&from, &to, changed, &yesterday.to_string())
+        self.lock().index.review(&from, &to, changed)
     }
 
     /// Notes about the same things that are not linked with this one.

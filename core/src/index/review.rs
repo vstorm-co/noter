@@ -1,6 +1,6 @@
 //! What happened in some days and what is left from them.
 
-use super::{DatedTask, Index, NoteSummary};
+use super::{Index, NoteSummary};
 use crate::{error::Result, task, vault::stem};
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
@@ -24,8 +24,6 @@ pub struct LooseTasks {
 pub struct Review {
     /// Newest first.
     pub finished: Vec<FinishedTask>,
-    /// Still open although their day has passed.
-    pub late: Vec<DatedTask>,
     /// Open checkboxes without a date in notes that changed in these days: nothing else would remind of them.
     pub loose: Vec<LooseTasks>,
     /// Notes that changed in these days, newest first.
@@ -34,7 +32,7 @@ pub struct Review {
 
 impl Index {
     /// `from` and `to` are ISO dates, both included. `changed` holds the same days as milliseconds, the end excluded.
-    pub fn review(&self, from: &str, to: &str, changed: (i64, i64), yesterday: &str) -> Result<Review> {
+    pub fn review(&self, from: &str, to: &str, changed: (i64, i64)) -> Result<Review> {
         let mut query = self.db.prepare(
             "SELECT path, tasks.text, source FROM tasks JOIN files ON files.id = tasks.file
              WHERE done AND source LIKE '%✅%' ORDER BY path, line",
@@ -65,6 +63,6 @@ impl Index {
                 loose.push(LooseTasks { path: note.path.clone(), title: note.title.clone(), tasks });
             }
         }
-        Ok(Review { finished, late: self.dated_tasks(yesterday)?, loose, notes })
+        Ok(Review { finished, loose, notes })
     }
 }

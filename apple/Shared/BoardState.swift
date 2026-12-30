@@ -72,6 +72,9 @@ final class BoardState {
     private(set) var offset = CGSize.zero
     @ObservationIgnored private var pointer = CGPoint.zero
     @ObservationIgnored var frames: [BoardSpot: CGRect] = [:]
+    /// The corner of the board on the window.
+    @ObservationIgnored var origin = CGPoint.zero
+    func windowFrame(of item: CardItem) -> CGRect? { frames[.card(item.id)]?.offsetBy(dx: origin.x, dy: origin.y) }
     @ObservationIgnored weak var undoManager: UndoManager?
     @ObservationIgnored private let model: NotesModel
     @ObservationIgnored private var shown: String?

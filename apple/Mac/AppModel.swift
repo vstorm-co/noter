@@ -6,8 +6,8 @@ import UniformTypeIdentifiers
 
 @Observable
 final class AppModel: NotesModel {
-    enum Place: Hashable { case all, today, calendar, graph, folder(String), tag(String), board(String), trash, settings }
-    enum Panel: Equatable { case history, terminal, changes, sync }
+    enum Place: Hashable { case all, today, calendar, review, graph, folder(String), tag(String), board(String), trash, settings }
+    enum Panel: Equatable { case history, terminal, changes, sync, ask }
 
     private(set) var git: GitStatus?
     private(set) var syncing = false
@@ -18,11 +18,14 @@ final class AppModel: NotesModel {
     var place = Place.all {
         didSet {
             if case .board(let path) = place { Task { await openBoard(path) } } else { noteBeside = false }
+            growsFrom = nil
             if place == .graph { graphAround = nil }
         }
     }
     /// The open note is shown next to the board.
     var noteBeside = false
+    /// Where on the window the note beside grew from, and where it goes back to.
+    var growsFrom: CGRect?
     /// The graph shows only what is linked to this note.
     var graphAround: String?
     var panel: Panel?
@@ -31,7 +34,10 @@ final class AppModel: NotesModel {
     @ObservationIgnored let editor = EditorProxy()
     @ObservationIgnored let recorder: Recorder
     @ObservationIgnored let speech: SpeechSettings
+    @ObservationIgnored let language: LanguageSettings
     @ObservationIgnored let transcription: Transcription
+    @ObservationIgnored let question = NotesQuestion()
+    @ObservationIgnored let appleNotes = NotesImport()
     /// A recording that waits until the user has read the reminder.
     var recordingWish: RecordingWish?
     @ObservationIgnored var finishingRecording: Task<Void, Never>?
@@ -40,12 +46,18 @@ final class AppModel: NotesModel {
     @ObservationIgnored private(set) var session: Int64?
 
     init(events: Events = Events(source: SystemEventSource()), recorder: Recorder = Recorder(capture: SystemAudioCapture()),
-         speech: SpeechSettings = SpeechSettings(), services: Transcription.Services? = nil) {
-        (self.recorder, self.speech) = (recorder, speech)
-        transcription = Transcription(services: services ?? Transcription.Services(transcriber: speech.transcriber, summariser: speech.summariser))
+         speech: SpeechSettings = SpeechSettings(), language: LanguageSettings = LanguageSettings(), services: Transcription.Services? = nil) {
+        (self.recorder, self.speech, self.language) = (recorder, speech, language)
+        transcription = Transcription(services: services ?? Transcription.Services(transcriber: speech.transcriber, summariser: {
+            guard speech.summarises else { return nil }
+            let writer = SummaryWriter(model: try language.languageModel { try speech.key(for: .openAI) })
+            return { try await writer($0) }
+        }))
         super.init(events: events)
         transcription.change = { [weak self] note, edit in await self?.change(note, edit) ?? false }
     }
+
+    func languageModel() throws -> any LanguageModel { try language.languageModel { try speech.key(for: .openAI) } }
 
     // MARK: Opening a folder
 
@@ -109,7 +121,7 @@ final class AppModel: NotesModel {
 
     var visibleNotes: [NoteSummary] {
         switch place {
-        case .all, .today, .calendar, .graph, .board, .trash, .settings: allNotes
+        case .all, .today, .calendar, .review, .graph, .board, .trash, .settings: allNotes
         case .folder(let folder): notes.filter { !$0.board && $0.path.hasPrefix(folder + "/") }
         case .tag(let tag): notes.filter { !$0.board && $0.has(tag: tag) }
         }
@@ -124,7 +136,11 @@ final class AppModel: NotesModel {
 
     override func show(_ path: String) async {
         if notes.contains(where: { $0.path == path && $0.board }) { return place = .board(path) }
-        if place.showsNotesBeside { (noteBeside, panel) = (true, nil) }
+        if place.showsNotesBeside {
+            // Another note in the same panel did not come from that card.
+            if noteBeside { growsFrom = nil }
+            (noteBeside, panel) = (true, nil)
+        }
         await super.show(path)
         if document?.path != path, waiting.contains(path) { message = tr("“\(Self.title(of: path))” is being downloaded. Open it again in a moment.") }
     }
