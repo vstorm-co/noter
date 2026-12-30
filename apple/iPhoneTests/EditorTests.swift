@@ -66,6 +66,22 @@ import UIKit
         #expect(target.name == "Plan" && target.wiki)
     }
 
+    @Test func aPictureTakesNoMoreRoomThanItIsDrawnIn() throws {
+        let (view, coordinator, window) = try editor("")
+        defer { window.isHidden = true }
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 580, height: 400)).image { $0.fill(CGRect(x: 0, y: 0, width: 580, height: 400)) }
+        coordinator.engine.picture = { _, _ in image }
+        coordinator.show("![[a.png]]\ndalej\n", of: Document(path: "b.md", text: ""))
+        for width in [390.0, 600] {
+            view.frame.size.width = width
+            view.layoutIfNeeded()
+            let layout = coordinator.engine.layout
+            let next = layout.lineFragmentRect(forGlyphAt: layout.glyphIndexForCharacter(at: 12), effectiveRange: nil).minY
+            let shown = MarkdownStyle.pictureSize(image, width: width - 40).height
+            #expect(next > shown && next < shown + 60)
+        }
+    }
+
     @Test func picturesGetLinesOfTheirOwn() throws {
         for (start, caret, expected) in [("", 0, "![[a.png]]\n"), ("tekst", 5, "tekst\n![[a.png]]\n"), ("jeden\ndwa", 6, "jeden\n![[a.png]]\ndwa")] {
             let (view, _, window) = try editor(start)

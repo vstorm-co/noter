@@ -202,6 +202,7 @@ final class NoteTextView: UITextView, UIGestureRecognizerDelegate {
         let insets = UIEdgeInsets(top: 8 + top + 12, left: left, bottom: 28 + bottom + 40, right: left)
         if textContainerInset != insets { textContainerInset = insets }
         super.layoutSubviews()
+        engine.fitPictures(in: width)
         header.frame = CGRect(x: left, y: 8, width: width, height: top)
         engine.layout.ensureLayout(for: engine.container)
         let end = insets.top + engine.layout.usedRect(for: engine.container).height

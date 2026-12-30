@@ -107,6 +107,8 @@ struct MarkdownStyle {
     var look = MarkdownLook.standard
     /// The note has recordings, so the times in it lead to them. Elsewhere "**10:00**" is only a time.
     var hasSound = false
+    /// Pictures are not drawn wider than the text.
+    var width = CGFloat.infinity
     var picture: (LinkTarget) -> PlatformImage? = { _ in nil }
 
     private static func pattern(_ source: String) -> NSRegularExpression {
@@ -392,7 +394,7 @@ struct MarkdownStyle {
         }
         guard embed, let image = picture(target) else { return }
         // The picture is drawn in the space below the line it is named on.
-        storage.addAttributes([.picture: image, .paragraphStyle: look.paragraph(after: (Self.pictureSize(image).height + 14) / look.scale)], range: line)
+        storage.addAttributes([.picture: image, .paragraphStyle: look.paragraph(after: (Self.pictureSize(image, width: width).height + 14) / look.scale)], range: line)
         if content.trimmingCharacters(in: .whitespacesAndNewlines) == content.substring(with: found.range) {
             storage.addAttribute(.marker, value: true, range: range)
         }
