@@ -53,6 +53,7 @@ struct MainView: View {
             VStack(spacing: 8) {
                 ZStack(alignment: .bottom) { toast.transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity)) }
                     .animation(.smooth(duration: 0.24), value: model.message)
+                PlaybackBar(model: model)
                 RecordingBar(model: model)
             }
             .padding(.bottom, 24)

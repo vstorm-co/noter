@@ -60,7 +60,7 @@ nonisolated private struct FakeEngine: SpeechEngine {
     private let name = "Recording 2026-12-30 10.00.00.m4a"
 
     @Test func timesAreShort() {
-        #expect([0, 59.9, 65, 3_725, -1].map(RecordingText.clock) == ["0:00", "0:59", "1:05", "1:02:05", "0:00"])
+        #expect([0, 59.9, 65, 3_725, -1].map(\.clock) == ["0:00", "0:59", "1:05", "1:02:05", "0:00"])
     }
 
     @Test func wordsOfAServiceCannotChangeTheNote() {

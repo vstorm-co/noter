@@ -121,5 +121,15 @@ private final class FakeSource: EventSource {
         #expect(model.meetingNote(for: meeting) == path)
         await model.openMeetingNote(for: meeting)
         #expect(model.allNotes.count == 1)
+
+        // The next one starts with what this one left open.
+        #expect(await model.change(path) { $0 + "- [ ] Send the offer 📅 2027-01-02\n- [x] Book a room\n" })
+        let next = try event("Plan: Q1/Q2", "2027-01-06 15:00", "2027-01-06 16:00")
+        #expect(model.lastMeetingNote(before: meeting) == nil && model.lastMeetingNote(before: next) == path)
+        await model.openMeetingNote(for: next)
+        let text = try #require(model.document?.body)
+        #expect(text.contains("[[\(AppModel.title(of: path))]]") && text.contains("\n- Send the offer\n"))
+        #expect(!text.contains("Book a room") && !text.contains("2027-01-02"))
+        #expect(model.lastMeetingNote(before: try event("Plan", "2027-01-06 15:00", "2027-01-06 16:00")) == nil)
     }
 }

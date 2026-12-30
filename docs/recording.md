@@ -66,6 +66,16 @@ what it already received.
 key, also when the transcript was made on this Mac. The summary goes under the recording, and what somebody promised to do
 becomes tasks under **Next steps**. Check both: a model can be wrong.
 
+## Listen
+
+Click a recording in a note to play it. Click a time in the transcript, such as **0:07 · Others**, to hear what was said then.
+The paragraph being heard is marked, and the note scrolls along while you can see it.
+
+The bar at the bottom pauses, goes back 10 seconds and changes the speed up to 2×. ⌥⌘P pauses and continues. Both sides of a
+call are heard in both ears. To edit a line with a time, put the caret in it first; ⌘-click plays it then.
+
+This works on the iPhone too.
+
 ## What is in the note
 
 ```markdown
@@ -89,8 +99,7 @@ The offer goes out on Friday.
 ```
 
 Everything is plain text that you can edit. The sound is an m4a file in `attachments/`, about 29 MB for an hour of a call and
-half of that for the microphone alone. Click its name to play it. In a call, the left side is your microphone and the right side is
-the Mac.
+half of that for the microphone alone. In a call, the left side is your microphone and the right side is the Mac.
 
 A new transcript never replaces what you or another program wrote meanwhile: the note goes through the same
 [comparison](safety.md) as every other save.

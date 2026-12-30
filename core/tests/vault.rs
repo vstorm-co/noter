@@ -4,7 +4,9 @@
 
 use std::{fs, path::Path, sync::Arc};
 
-use noter_core::{ChangeKind, GraphKind, NewNote, Noter, NoterError, PropertyKind, SaveOutcome, VersionReason};
+use noter_core::{
+    ChangeKind, GraphKind, NewNote, Noter, NoterError, PropertyKind, SaveOutcome, VersionReason, open_tasks,
+};
 use tempfile::TempDir;
 
 struct Setup {
@@ -463,4 +465,10 @@ fn a_version_set_aside_by_a_sync_service_is_merged_or_becomes_a_conflict() {
     s.noter.restore_version("a.md".into(), versions[0].id).unwrap();
     assert_eq!(s.disk("a.md"), other);
     assert_eq!(s.noter.merge_version("a.md".into(), other.into()).unwrap(), SaveOutcome::Saved);
+}
+
+#[test]
+fn what_is_left_to_do_is_told_without_dates() {
+    let text = "---\na: b\n---\n- [ ] Send the offer 📅 2027-01-02 🆔 ab1\n- [x] Book a room\n- [ ] \n  - [ ] Ask [[Ola]]\n- [-] Cancelled\n```\n- [ ] code\n```\n";
+    assert_eq!(open_tasks(text.into()), ["Send the offer", "Ask Ola"]);
 }

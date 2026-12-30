@@ -513,7 +513,7 @@ extension String {
 extension AppModel {
     func openMeetingNote(for event: CalendarEvent) async {
         if let path = meetingNote(for: event) { return await show(path) }
-        guard let path = await newNote(in: tr("Meetings"), title: event.noteTitle, text: event.noteText) else { return }
+        guard let path = await newMeetingNote(for: event) else { return }
         await show(path)
         editor.focus()
     }

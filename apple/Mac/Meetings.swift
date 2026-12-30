@@ -26,6 +26,8 @@ extension AppModel {
 
     private func startRecording(in note: String?) async {
         guard let folder = recordingsFolder else { return }
+        // Otherwise the sound of the Mac would have it too.
+        playback.pause()
         // The note comes after the microphone: without permission an empty one would stay behind.
         guard await recorder.start(for: note, in: folder), note == nil else { return }
         guard let path = await newNote(in: tr("Meetings"), title: RecordingText.noteTitle(at: .now), text: CalendarEvent.emptyMeeting) else { return }

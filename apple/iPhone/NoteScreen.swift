@@ -27,7 +27,11 @@ struct NoteScreen: View {
         .background { Color(\.content).ignoresSafeArea() }
         .navigationTitle("").navigationBarTitleDisplayMode(.inline).toolbar(.hidden, for: .tabBar)
         .task(id: "\(place.path)|\(model.waiting.contains(place.path))") { await model.show(place.path) }
-        .onDisappear { Task { await model.saveNow() } }
+        .onDisappear {
+            // Its buttons are here.
+            model.playback.close()
+            Task { await model.saveNow() }
+        }
         .sheet(isPresented: $linking) {
             NotePicker(model: model) { note in
                 Task {
@@ -52,6 +56,10 @@ struct NoteScreen: View {
             footer: { Backlinks(model: model, document: document) }
         )
         .ignoresSafeArea(.container, edges: .bottom)
+        .overlay(alignment: .bottom) {
+            if let name = model.playback.recording { PlaybackBar(model: model, name: name, editor: editor).transition(.move(edge: .bottom).combined(with: .opacity)) }
+        }
+        .animation(.smooth(duration: 0.24), value: model.playback.recording)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu(tr("More"), systemImage: "ellipsis") {

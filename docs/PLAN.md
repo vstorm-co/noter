@@ -46,7 +46,7 @@ Everything in this table belongs to 0.1. The milestone says when it is built.
 | Recording | Local or own-key transcription; speakers from the two sides of a call, or from ElevenLabs; optional summary and next steps with an own key | M6 |
 | First run | New folder, existing folder, empty states | M2, M5 |
 
-**0.2:** end-to-end encrypted sync, prepared meeting notes, click a sentence to hear it, interactive widgets and Live Activities, Siri and Shortcuts, review view, Apple Notes import. The MCP server for agents is built.
+**0.2:** end-to-end encrypted sync, interactive widgets and Live Activities, review view, Apple Notes import. Built: MCP server for agents, Siri and Shortcuts, meeting notes prepared from the last meeting, click a time to hear it.
 **Later:** Windows, Linux, Android; questions about notes with a local model; similar notes; text search in images; handwriting on iPad; shared folders.
 **Not planned:** plugin marketplace, database tables, chat as the home screen.
 
@@ -154,7 +154,7 @@ One method per vault: none, iCloud, Git, or encrypted sync (0.2).
 | Dragging a card | Lifts, neighbours make room, settles |
 | Date recognised | Text turns blue, bell appears |
 | Recording | Button opens into the bar; waveform follows the real level |
-| Agent edit | Tint on changed lines fades after acceptance |
+| Change from outside | Tint on the lines an agent or another device wrote, fading after about two seconds |
 
 No motion for typing, the caret, switching notes or search results.
 

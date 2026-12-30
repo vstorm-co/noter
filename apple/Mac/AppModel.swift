@@ -49,7 +49,7 @@ final class AppModel: NotesModel {
 
     // MARK: Opening a folder
 
-    func openLastVault() async {
+    override func openLast() async {
         if let path = UserDefaults.standard.string(forKey: Preference.vault) { await open(URL(filePath: path)) }
     }
 
@@ -113,6 +113,11 @@ final class AppModel: NotesModel {
         case .folder(let folder): notes.filter { !$0.board && $0.path.hasPrefix(folder + "/") }
         case .tag(let tag): notes.filter { !$0.board && $0.has(tag: tag) }
         }
+    }
+
+    override func present(_ path: String) async {
+        if !place.hasList, !place.showsNotesBeside { place = .all }
+        await show(path)
     }
 
     // MARK: The open note
@@ -223,30 +228,16 @@ final class AppModel: NotesModel {
         guard let found = await attempt({ try $0.resolveLink(from: from, target: target.name, wiki: target.wiki) }) else { return }
         if let found, found.lowercased().hasSuffix(".md") {
             await show(found)
+        } else if let found, target.isSound {
+            listen(to: found, from: target.moment)
         } else if let found {
             let file = vault.appending(path: found)
-            let isDocument = UTType(filenameExtension: file.pathExtension).map { $0.conforms(to: .image) || $0.conforms(to: .pdf) || $0.conforms(to: .audio) } == true
+            let isDocument = UTType(filenameExtension: file.pathExtension).map { $0.conforms(to: .image) || $0.conforms(to: .pdf) } == true
             isDocument ? _ = NSWorkspace.shared.open(file) : NSWorkspace.shared.activateFileViewerSelecting([file])
         } else if target.wiki {
             await create(title: target.name)
         } else {
             message = tr("There is no such file: \(target.name)")
-        }
-    }
-
-    /// Adds text that was not typed, such as a transcript. The note may be open or changed by another program at the same time,
-    /// so it goes through the same comparison as every save.
-    func change(_ path: String, _ edit: @escaping @Sendable (String) -> String) async -> Bool {
-        await saveNow()
-        let outcome = await attempt(.writing([path])) { core in
-            let base = try core.read(path: path)
-            return try core.save(path: path, base: base, text: edit(base))
-        }
-        for document in openDocuments where document.path == path { await reloadDocument(document) }
-        await reload()
-        switch outcome {
-        case .saved, .merged: return true
-        case .conflict, nil: return false
         }
     }
 

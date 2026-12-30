@@ -46,7 +46,7 @@ final class PhoneModel: NotesModel {
 
     // MARK: The folder
 
-    func start() async {
+    override func openLast() async {
         guard phase == .starting else { return }
         await open { try store.reopen() }
     }
@@ -116,6 +116,12 @@ final class PhoneModel: NotesModel {
 
     // MARK: Screens
 
+    override func present(_ path: String) async {
+        tab = .notes
+        library = []
+        push(path)
+    }
+
     var screens: [Screen] {
         get { switch tab { case .today: today; case .notes: library; case .boards: boardScreens } }
         set { switch tab { case .today: today = newValue; case .notes: library = newValue; case .boards: boardScreens = newValue } }
@@ -160,6 +166,8 @@ final class PhoneModel: NotesModel {
         guard let vault, let found = await attempt({ try $0.resolveLink(from: source, target: target.name, wiki: target.wiki) }) else { return }
         if let found, found.lowercased().hasSuffix(".md") {
             push(found)
+        } else if let found, target.isSound {
+            listen(to: found, from: target.moment)
         } else if let found {
             preview = vault.appending(path: found)
         } else if target.wiki {
@@ -171,7 +179,7 @@ final class PhoneModel: NotesModel {
 
     func openMeetingNote(for event: CalendarEvent) async {
         if let path = meetingNote(for: event) { return push(path) }
-        if let path = await newNote(in: tr("Meetings"), title: event.noteTitle, text: event.noteText) { push(path) }
+        if let path = await newMeetingNote(for: event) { push(path) }
     }
 
     /// Notes with a tag or one below it.

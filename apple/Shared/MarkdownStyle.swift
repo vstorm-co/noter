@@ -1,5 +1,6 @@
 import Foundation
 import SwiftUI
+import UniformTypeIdentifiers
 
 nonisolated struct FieldLabel: Hashable {
     let symbol: String
@@ -32,7 +33,12 @@ nonisolated enum Block: Int { case code, quote }
 nonisolated final class LinkTarget: NSObject, Sendable {
     let name: String
     let wiki: Bool
-    init(name: String, wiki: Bool) { self.name = name; self.wiki = wiki }
+    /// Seconds from the start of a recording.
+    let moment: TimeInterval?
+
+    init(name: String, wiki: Bool, moment: TimeInterval? = nil) { (self.name, self.wiki, self.moment) = (name, wiki, moment) }
+
+    var isSound: Bool { UTType(filenameExtension: (name as NSString).pathExtension)?.conforms(to: .audio) == true }
 }
 
 /// Fonts and distances of Markdown. The Mac draws the standard ones larger when the user wants; the iPhone makes its own
@@ -99,6 +105,8 @@ struct MarkdownStyle {
     static let gap: CGFloat = 14
 
     var look = MarkdownLook.standard
+    /// The note has recordings, so the times in it lead to them. Elsewhere "**10:00**" is only a time.
+    var hasSound = false
     var picture: (LinkTarget) -> PlatformImage? = { _ in nil }
 
     private static func pattern(_ source: String) -> NSRegularExpression {
@@ -122,6 +130,8 @@ struct MarkdownStyle {
     private static let date = pattern(#"(?:🕒 ?(\d{1,2}:\d{2}) ?)?📅 ?(\d{4})-(\d{2})-(\d{2})(?: 🕒 ?(\d{1,2}:\d{2}))?"#)
     private static let time = pattern(#"🕒 ?(\d{1,2}:\d{2})"#)
     private static let priority = pattern(#"[🔺⏫🔼🔽⏬]"#)
+    /// "**0:07 · Me** ", the beginning of what somebody said.
+    private static let moment = pattern(#"^\*\*(?:(\d{1,2}):)?(\d{1,2}):(\d{2})(?: · [^*\n]+)?\*\* "#)
     /// From the most important, in the order of the core.
     static let priorities = ["🔺", "⏫", "🔼", "🔽", "⏬"]
     static func priorityName(_ level: Int) -> String { [tr("Highest"), tr("High"), tr("Medium"), tr("Low"), tr("Lowest")][level] }
@@ -316,6 +326,11 @@ struct MarkdownStyle {
             hide(found.range(at: 1))
             hide(found.range(at: 3))
         }
+        if hasSound, content.hasPrefix("**"), let found = Self.moment.firstMatch(in: content, range: local) {
+            let parts = (1...3).map { index in found.range(at: index).location == NSNotFound ? 0 : Double((content as NSString).substring(with: found.range(at: index))) ?? 0 }
+            let target = LinkTarget(name: "", wiki: true, moment: parts[0] * 3600 + parts[1] * 60 + parts[2])
+            storage.addAttributes([.target: target, .foregroundColor: Theme.accent], range: global(NSRange(location: 2, length: found.range.length - 5)))
+        }
         for found in all(Self.italic, when: hint(content, "*", "_")) {
             let shift = found.range(at: 1).location == NSNotFound ? 3 : 0
             trait(.italic, found.range(at: 2 + shift))
@@ -370,6 +385,10 @@ struct MarkdownStyle {
         storage.addAttributes([.target: target, .foregroundColor: Theme.accent], range: range)
         if let font = storage.attribute(.font, at: range.location, effectiveRange: nil) as? PlatformFont, font.pointSize <= look.size {
             storage.addAttribute(.font, value: PlatformFont.systemFont(ofSize: font.pointSize, weight: .medium), range: range)
+        }
+        if embed, target.isSound {
+            let name = ((target.name as NSString).lastPathComponent as NSString).deletingPathExtension
+            return storage.addAttribute(.date, value: FieldLabel(symbol: "play.fill", text: name), range: range)
         }
         guard embed, let image = picture(target) else { return }
         // The picture is drawn in the space below the line it is named on.

@@ -69,6 +69,7 @@ nav:
       - Boards: boards.md
       - History, trash and conflicts: safety.md
       - Sync with Git: git-sync.md
+      - Shortcuts and Siri: shortcuts.md
       - Terminal and agents: agents.md
       - Settings: settings.md
       - Files and formats: files.md

@@ -5,6 +5,7 @@ final class MarkdownTextView: CaretTextView {
     var onAttach: (_ name: String, _ data: Data) -> Void = { _, _ in }
     var onRecord: () -> Void = {}
     var completions: (String) -> [String] = { _ in [] }
+    var target: (Int) -> LinkTarget? = { _ in nil }
     var onFocus: () -> Void = {}
 
     override func becomeFirstResponder() -> Bool {
@@ -20,6 +21,11 @@ final class MarkdownTextView: CaretTextView {
     override func resignFirstResponder() -> Bool {
         defer { DispatchQueue.main.async { self.onFocus() } }
         return super.resignFirstResponder()
+    }
+
+    override func draw(_ dirty: NSRect) {
+        layout?.drawMarks(at: textContainerOrigin, margin: 10)
+        super.draw(dirty)
     }
 
     /// The text itself. `string` copies the whole note each time, which is felt in long ones.
@@ -249,7 +255,7 @@ final class MarkdownTextView: CaretTextView {
                widget != .bullet, layout?.revealedWidget?.contains(hit) != true {
                 return toggleCheckbox(inLineAt: hit)
             }
-            if let target = textStorage?.attribute(.target, at: hit, effectiveRange: nil) as? LinkTarget,
+            if let target = target(hit),
                event.modifierFlags.contains(.command) || !paragraphHasCaret(hit) {
                 return onOpen(target)
             }

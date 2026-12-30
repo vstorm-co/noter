@@ -7,13 +7,19 @@ struct LanguageTests {
         let sources = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         let table = try #require(NSDictionary(contentsOf: sources.appending(path: "Shared/Resources/pl.lproj/Localizable.strings")) as? [String: String])
         var known = Set<String>()
-        for key in table.keys { known.insert(key.replacing(#/%(@|lld)/#, with: "%")) }
+        for key in table.keys { known.insert(key.replacing(#/%(@|lld)|\$\{\w+\}/#, with: "%")) }
         var used = Set<String>()
         // Both apps have one table, so a text may be used in only one of them.
         for folder in ["Mac", "Shared", "iPhone"] {
             for file in try FileManager.default.contentsOfDirectory(at: sources.appending(path: folder), includingPropertiesForKeys: nil) where file.pathExtension == "swift" {
                 let code = try String(contentsOf: file, encoding: .utf8)
                 for part in code.components(separatedBy: "tr(\"").dropFirst() { used.insert(Self.key(part)) }
+                // The system reads the texts of shortcuts itself, so they do not go through `tr`.
+                guard file.lastPathComponent == "Shortcuts.swift" else { continue }
+                for found in code.matches(of: #/(?:Resource = |Representation = |itle: |Dialog: |dialog: |\? |Description\(|Summary\(|case \.no\w+: )"/#) {
+                    let key = Self.key(String(code[found.range.upperBound...]))
+                    if key.contains(where: \.isLetter) { used.insert(key) }
+                }
             }
         }
         #expect(used.count > 100)

@@ -35,6 +35,8 @@ later. No web app.
 | `apple/Mac/QuickCapture.swift` | global shortcut, capture window, menu bar icon |
 | `apple/Mac/Properties.swift` | properties above a note, with suggestions |
 | `apple/Mac/GraphView.swift`, `GraphCanvas.swift`, `GraphLayout.swift` | the graph: screen, drawing, places of notes |
+| `apple/Shared/Playback.swift`, `MeetingNotes.swift` | both apps: listening to recordings, notes made from calendar events |
+| `apple/Shared/Shortcuts.swift` | both apps: actions for Siri, Spotlight and the Shortcuts app |
 | `apple/Shared/Language.swift`, `Resources/pl.lproj` | text for the user |
 | `apple/Shared/Palette.swift`, `apple/Mac/Theme.swift`, `Settings.swift` | colours; glass; the settings page |
 | `apple/Mac/Welcome.swift` | the first screen and the first note |
