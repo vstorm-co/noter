@@ -14,8 +14,8 @@ final class MarkdownEngine: NSObject, @preconcurrency NSLayoutManagerDelegate, @
     var picture: (LinkTarget, @escaping @MainActor () -> Void) -> PlatformImage? = { _, _ in nil }
     /// The height of the text may have changed without an edit.
     var onRestyle: () -> Void = {}
-    /// Only the background changed. A text view of iOS does not notice that by itself.
-    var onFade: () -> Void = {}
+    /// Only what is drawn behind the lines changed. It is wider than they are, so the view has to draw itself again.
+    var onMark: () -> Void = {}
 
     init(width: CGFloat) {
         container = NSTextContainer(size: CGSize(width: width, height: CGFloat.greatestFiniteMagnitude))
@@ -76,23 +76,19 @@ final class MarkdownEngine: NSObject, @preconcurrency NSLayoutManagerDelegate, @
         let lines = Self.freshLines(in: storage.string, since: old)
         guard !lines.isEmpty else { return }
         layout.fresh = (lines, 1)
-        redrawFresh()
+        onMark()
         fading = Task { [weak self] in
             try? await Task.sleep(for: .seconds(1.6))
             for step in (0..<20).reversed() {
                 guard !Task.isCancelled, let self else { return }
                 layout.fresh.strength = CGFloat(step) / 20
-                redrawFresh()
+                onMark()
                 try? await Task.sleep(for: .milliseconds(40))
             }
             if !Task.isCancelled { self?.layout.fresh = ([], 0) }
         }
     }
 
-    private func redrawFresh() {
-        for lines in layout.fresh.lines where NSMaxRange(lines) <= storage.length { layout.invalidateDisplay(forCharacterRange: lines) }
-        onFade()
-    }
 
     // MARK: Recordings
 
@@ -128,11 +124,8 @@ final class MarkdownEngine: NSObject, @preconcurrency NSLayoutManagerDelegate, @
         }
         let paragraph = spoken.map { storage.mutableString.lineRange(for: $0) }
         guard paragraph != layout.spoken else { return nil }
-        let old = layout.spoken
         layout.spoken = paragraph
-        for range in [old, paragraph].compactMap(\.self) {
-            layout.invalidateDisplay(forCharacterRange: NSIntersectionRange(range, NSRange(location: 0, length: storage.length)))
-        }
+        onMark()
         return paragraph
     }
 

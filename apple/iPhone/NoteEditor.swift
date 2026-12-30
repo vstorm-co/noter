@@ -72,7 +72,7 @@ final class NoteEditorCoordinator: NSObject, UITextViewDelegate {
         super.init()
         textView.delegate = self
         engine.onRestyle = { [weak self] in self?.textView.setNeedsLayout() }
-        engine.onFade = { [weak self] in self?.textView.setNeedsDisplay() }
+        engine.onMark = { [weak self] in self?.textView.setNeedsDisplay() }
     }
 
     func isShowing(_ document: Document) -> Bool { shown == ObjectIdentifier(document) }
@@ -219,8 +219,7 @@ final class NoteTextView: UITextView, UIGestureRecognizerDelegate {
     /// The text moves along only when the last thing said was on screen: the reader may be looking at something else.
     func follow(_ recording: String?, at time: TimeInterval) {
         let last = engine.layout.spoken.flatMap(area)
-        guard let paragraph = engine.follow(recording, at: time), let next = area(of: paragraph) else { return setNeedsDisplay() }
-        setNeedsDisplay()
+        guard let paragraph = engine.follow(recording, at: time), let next = area(of: paragraph) else { return }
         let seen = bounds.inset(by: adjustedContentInset)
         guard let last, seen.intersects(last), !seen.insetBy(dx: 0, dy: 120).intersects(next) else { return }
         let highest = contentSize.height + adjustedContentInset.bottom - bounds.height

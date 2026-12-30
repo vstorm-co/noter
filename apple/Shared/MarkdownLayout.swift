@@ -24,16 +24,9 @@ nonisolated final class MarkdownLayoutManager: NSLayoutManager {
             Theme.block.setFill()
             PlatformPath.rounded(area, 10).fill()
         }
-        for lines in fresh.lines where NSMaxRange(lines) <= storage.length && NSIntersectionRange(lines, characters).length > 0 {
-            let area = blockRect(of: lines, width: container.size.width).insetBy(dx: -10, dy: 0).offsetBy(dx: origin.x, dy: origin.y)
-            Theme.added.withAlphaComponent(fresh.strength).setFill()
-            PlatformPath.rounded(area, 6).fill()
-        }
-        if let spoken, NSMaxRange(spoken) <= storage.length, NSIntersectionRange(spoken, characters).length > 0 {
-            let area = blockRect(of: spoken, width: container.size.width).insetBy(dx: -10, dy: -3).offsetBy(dx: origin.x, dy: origin.y)
-            Theme.selection.setFill()
-            PlatformPath.rounded(area, 8).fill()
-        }
+        #if os(iOS)
+        drawMarks(at: origin, margin: 0)
+        #endif
         storage.enumerateAttribute(.pill, in: characters) { value, part, _ in
             guard let color = value as? PlatformColor else { return }
             let run = glyphRange(forCharacterRange: part, actualCharacterRange: nil)
@@ -60,6 +53,19 @@ nonisolated final class MarkdownLayoutManager: NSLayoutManager {
             let frame = CGRect(origin: CGPoint(x: origin.x, y: origin.y + used.maxY + 6), size: size)
             image.draw(in: frame, corner: 8)
         }
+    }
+
+    /// The lines that are new and the paragraph that is heard. The system clips a background to the text, so on the Mac the
+    /// view draws them, with a margin.
+    func drawMarks(at origin: CGPoint, margin: CGFloat) {
+        guard let storage = textStorage, let container = textContainers.first else { return }
+        func draw(_ lines: NSRange, _ color: PlatformColor) {
+            guard lines.length > 0, NSMaxRange(lines) <= storage.length else { return }
+            color.setFill()
+            PlatformPath.rounded(blockRect(of: lines, width: container.size.width).insetBy(dx: -margin, dy: -2).offsetBy(dx: origin.x, dy: origin.y), 7).fill()
+        }
+        fresh.lines.forEach { draw($0, Theme.added.withAlphaComponent(fresh.strength)) }
+        if let spoken { draw(spoken, Theme.selection) }
     }
 
     private func blockRect(of run: NSRange, width: CGFloat) -> CGRect {

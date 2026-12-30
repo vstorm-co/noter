@@ -23,6 +23,11 @@ final class MarkdownTextView: CaretTextView {
         return super.resignFirstResponder()
     }
 
+    override func draw(_ dirty: NSRect) {
+        layout?.drawMarks(at: textContainerOrigin, margin: 10)
+        super.draw(dirty)
+    }
+
     /// The text itself. `string` copies the whole note each time, which is felt in long ones.
     private var characters: NSString { textStorage?.mutableString ?? "" }
 

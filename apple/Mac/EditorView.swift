@@ -100,6 +100,7 @@ final class EditorCoordinator: NSObject, NSTextViewDelegate {
         engine.renumbered = { [weak self] in self?.textView.renumbered }
         textView.target = { [weak self] in self?.engine.target(at: $0) }
         engine.onRestyle = { [weak self] in self?.column.needsLayout = true }
+        engine.onMark = { [weak self] in self?.textView.needsDisplay = true }
         textView.delegate = self
         textView.isVerticallyResizable = true
         textView.isHorizontallyResizable = false

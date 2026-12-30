@@ -8,6 +8,8 @@ it finds, along with a plain terminal. They start in the folder of the current n
 Noter saves a version of every note before a tool starts. While it works, the panel lists changed notes. For each one
 you can see the difference and undo it, or keep all changes.
 
+In the open note, new and changed lines are tinted for about two seconds.
+
 The list covers everything that changed in that time, including your own edits in other programs.
 
 !!! warning "The folder is a starting point, not a limit"

@@ -154,7 +154,7 @@ One method per vault: none, iCloud, Git, or encrypted sync (0.2).
 | Dragging a card | Lifts, neighbours make room, settles |
 | Date recognised | Text turns blue, bell appears |
 | Recording | Button opens into the bar; waveform follows the real level |
-| Agent edit | Tint on changed lines fades after acceptance |
+| Change from outside | Tint on the lines an agent or another device wrote, fading after about two seconds |
 
 No motion for typing, the caret, switching notes or search results.
 

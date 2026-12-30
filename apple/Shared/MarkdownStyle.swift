@@ -388,7 +388,7 @@ struct MarkdownStyle {
         }
         if embed, target.isSound {
             let name = ((target.name as NSString).lastPathComponent as NSString).deletingPathExtension
-            return storage.addAttribute(.date, value: FieldLabel(symbol: "play.circle.fill", text: name), range: range)
+            return storage.addAttribute(.date, value: FieldLabel(symbol: "play.fill", text: name), range: range)
         }
         guard embed, let image = picture(target) else { return }
         // The picture is drawn in the space below the line it is named on.
