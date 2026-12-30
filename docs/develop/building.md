@@ -26,8 +26,12 @@ This builds for the simulator `iPhone 17`; choose another with `DEVICE="iPhone 1
 `build-phone.log`.
 
 For your own phone, open `apple/Noter.xcodeproj`, choose the scheme `NoterPhone` and your team under *Signing & Capabilities*, and
-run it. Outside the Vstorm team also change the bundle identifier. The app uses no iCloud container and no App Group, so it needs no
-other setup in the developer portal. XcodeGen writes the project again with every script, so the team has to be chosen again.
+run it. Outside the Vstorm team also change the bundle identifiers. XcodeGen writes the project again with every script, so the team has to be chosen again.
+
+The app and its extensions share the App Group `group.co.vstorm.noter`. The simulator needs no account for it. A phone does: every
+target has to be signed by a team that owns the group, so outside the Vstorm team also change its name in
+`apple/Group/Group.entitlements` and `apple/Group/AppGroup.swift`. Without the group the app works, but nothing can be saved from other apps.
+The app uses no iCloud container.
 
 ## Try it on a copy
 

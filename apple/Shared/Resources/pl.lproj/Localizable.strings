@@ -11,6 +11,7 @@
 "A call or another app uses the microphone. Recording goes on when it is free." = "Mikrofonu używa połączenie lub inna aplikacja. Nagrywanie ruszy dalej, gdy będzie wolny.";
 "A folder in iCloud Drive keeps the same notes on your iPhone and Mac. A folder on this iPhone stays in the Files app under Noter." = "Folder w iCloud Drive daje te same notatki na iPhonie i Macu. Folder na tym iPhonie znajdziesz w aplikacji Pliki, w miejscu Noter.";
 "A note looks like this." = "Tak wygląda notatka.";
+"A part could not be read: %@" = "Nie udało się odczytać części: %@";
 "A photo could not be read. It may still be in iCloud." = "Nie udało się odczytać zdjęcia. Może być jeszcze tylko w iCloud.";
 "A recording is already running." = "Nagrywanie już trwa.";
 "A recording that was interrupted is now in “%@”." = "Przerwane nagranie jest teraz w notatce „%@”.";
@@ -28,6 +29,7 @@
 "Add to a note" = "Dopisz do notatki";
 "Add your %@ key first." = "Najpierw dodaj swój klucz %@.";
 "Added" = "Dodano";
+"Added from other apps: %@" = "Dodano z innych aplikacji: %@";
 "Adds a task to Noter. A day and an hour can be a part of its text, such as “tomorrow 15:00”." = "Dodaje zadanie do Notera. Dzień i godzina mogą być częścią tekstu, na przykład „jutro 15:00”.";
 "Adds created, updated and tags. The updated date then follows your edits." = "Dodaje daty utworzenia i zmiany oraz tagi. Data zmiany podąża potem za edycją.";
 "AI agents" = "Agenci AI";
@@ -75,6 +77,7 @@
 "Choose what stays in each place." = "Wybierz, co zostaje w każdym miejscu.";
 "Choose what stays. Both versions are also saved in the history." = "Wybierz, co zostaje. Obie wersje są też zapisane w historii.";
 "Choose what stays. Your version is also saved in the history." = "Wybierz, co zostaje. Twoja wersja jest też zapisana w historii.";
+"Chosen" = "Wybrane";
 "Click anywhere and write. Noter saves by itself." = "Kliknij w dowolnym miejscu i pisz. Noter zapisuje sam.";
 "Click the name of a section in the sidebar to fold it. Hidden sections stay in your notes and in search." = "Kliknij nazwę sekcji w pasku bocznym, aby ją zwinąć. Ukryte sekcje zostają w notatkach i w wyszukiwaniu.";
 "Close" = "Zamknij";
@@ -191,6 +194,7 @@
 "Insert" = "Wstaw";
 "It also follows the text size of the iPhone." = "Zależy też od wielkości tekstu ustawionej w iPhonie.";
 "It could not be saved." = "Nie udało się zapisać.";
+"It could not be saved: %@" = "Nie udało się zapisać: %@";
 "It may have been moved, renamed or deleted on another device." = "Możliwe, że na innym urządzeniu zmieniono jej nazwę, przeniesiono ją albo usunięto.";
 "Italic" = "Kursywa";
 "Keep All" = "Zostaw wszystkie";
@@ -267,6 +271,7 @@
 "not saved because of a conflict" = "niezapisana przez konflikt";
 "Note" = "Notatka";
 "Note text" = "Treść notatki";
+"Noter adds it to your notes when you open the app." = "Noter doda to do notatek, gdy otworzysz aplikację.";
 "Noter cannot see your calendars. Allow it in System Settings › Privacy & Security › Calendars." = "Noter nie widzi Twoich kalendarzy. Zezwól na to w Ustawieniach systemowych › Prywatność i ochrona › Kalendarze.";
 "Noter cannot use the microphone. Allow it for Noter in the Settings app." = "Noter nie może używać mikrofonu. Pozwól na to w aplikacji Ustawienia, w sekcji Noter.";
 "Noter cannot use the microphone. Allow it in System Settings › Privacy & Security › Microphone." = "Noter nie może użyć mikrofonu. Zezwól na to w Ustawieniach systemowych › Prywatność i ochrona › Mikrofon.";
@@ -320,6 +325,7 @@
 "Pause recording" = "Wstrzymaj nagrywanie";
 "People" = "Uczestnicy";
 "Pick a date…" = "Wybierz datę…";
+"Picture" = "Obraz";
 "Picture or file" = "Zdjęcie lub plik";
 "Place in the recording" = "Miejsce w nagraniu";
 "Plain terminal" = "Zwykły terminal";
@@ -375,6 +381,7 @@
 "Same as text" = "Jak tekst";
 "Save" = "Zapisz";
 "Save as" = "Zapisz jako";
+"Save in" = "Zapisz w";
 "Saved in the keychain" = "Zapisany w pęku kluczy";
 "Search (⌘K)" = "Szukaj (⌘K)";
 "Search notes" = "Szukaj w notatkach";
@@ -383,6 +390,7 @@
 "Settings" = "Ustawienia";
 "Settings…" = "Ustawienia…";
 "Share" = "Udostępnij";
+"Shared note" = "Udostępniona notatka";
 "Shortcut" = "Skrót";
 "Show all notes" = "Pokaż wszystkie notatki";
 "Show connections" = "Pokaż powiązania";
@@ -473,6 +481,7 @@
 "Thin" = "Cienki";
 "This board was changed in two places" = "Tablicę zmieniono w dwóch miejscach";
 "This change does not fit the file. Nothing was edited." = "Ta zmiana nie pasuje do pliku. Nic nie zostało zmienione.";
+"This copy of Noter is not signed for sharing between apps." = "Ta kopia Notera nie jest podpisana do udostępniania między aplikacjami.";
 "This file cannot be merged line by line." = "Tego pliku nie da się scalić wiersz po wierszu.";
 "This file cannot be opened as a picture." = "Tego pliku nie da się otworzyć jako zdjęcia.";
 "This file cannot be opened as text. It was not changed." = "Tego pliku nie da się otworzyć jako tekstu. Nie został zmieniony.";

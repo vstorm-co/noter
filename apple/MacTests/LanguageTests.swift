@@ -9,8 +9,8 @@ struct LanguageTests {
         var known = Set<String>()
         for key in table.keys { known.insert(key.replacing(#/%(@|lld)|\$\{\w+\}/#, with: "%")) }
         var used = Set<String>()
-        // Both apps have one table, so a text may be used in only one of them.
-        for folder in ["Mac", "Shared", "iPhone"] {
+        // The apps and extensions have one table, so a text may be used in only one of them.
+        for folder in ["Mac", "Shared", "iPhone", "Group", "Share"] {
             for file in try FileManager.default.contentsOfDirectory(at: sources.appending(path: folder), includingPropertiesForKeys: nil) where file.pathExtension == "swift" {
                 let code = try String(contentsOf: file, encoding: .utf8)
                 for part in code.components(separatedBy: "tr(\"").dropFirst() { used.insert(Self.key(part)) }

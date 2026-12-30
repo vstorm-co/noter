@@ -16,12 +16,13 @@ import Testing
         for (name, text) in files { try write(name, text) }
     }
 
+    var group: AppGroup { AppGroup(folder: root.appending(path: "group")) }
     func store() -> VaultStore { VaultStore(defaults: defaults, documents: root.appending(path: "documents"), support: root.appending(path: "support")) }
     func write(_ name: String, _ text: String) throws { try text.write(to: elsewhere.appending(path: name), atomically: true, encoding: .utf8) }
     func text(_ name: String) throws -> String { try String(contentsOf: elsewhere.appending(path: name), encoding: .utf8) }
 
     func model(versions: any VersionSource = SystemVersions()) async -> PhoneModel {
-        let model = PhoneModel(store: store(), versions: versions)
+        let model = PhoneModel(store: store(), versions: versions, group: group)
         await model.choose(elsewhere)
         return model
     }

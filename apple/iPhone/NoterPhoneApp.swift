@@ -7,7 +7,7 @@ struct NoterPhoneApp: App {
     @State private var model: PhoneModel
 
     init() {
-        let model = PhoneModel()
+        let model = PhoneModel(group: .shared)
         self.model = model
         // A shortcut may start the app without a screen.
         let notes: NotesModel = model

@@ -47,6 +47,15 @@ Tap the microphone in **Today**, above a note or in a meeting of your calendar. 
 note, as on the Mac. The iPhone records only what its microphone hears, never phone calls or other apps.
 [More about recording](recording.md#on-the-iphone).
 
+## Save from other apps
+
+Choose **Noter** in the share menu of another app to keep a text, a link or pictures. Change the title and text first when you like,
+and choose a new note or the end of one you have. If Noter is not in the menu, tap **More** there and turn it on.
+
+What you save waits on the phone, and Noter puts it into your notes when you open the app: only the app may write in your folder. When
+something cannot be saved, for example because the note is still in iCloud, it waits for the next time. If the note is gone, Noter makes
+a new one.
+
 ## Sync through iCloud Drive
 
 1. On the Mac, put your notes folder in iCloud Drive and open it there in Noter.
@@ -68,4 +77,4 @@ Use one way of syncing for a folder: iCloud Drive or [Git](git-sync.md), not bot
 
 - Git sync, the terminal and agents
 - the sound of calls and other apps in a [recording](recording.md#on-the-iphone)
-- a widget and saving from the share menu of other apps
+- a widget

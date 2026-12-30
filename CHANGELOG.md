@@ -16,6 +16,7 @@
 - Calendar on the iPhone with a day, a week and a month
 - Graph on the iPhone, for all notes or around one
 - Cards can be dragged within a column and to another one on the iPhone
+- Save texts, links and pictures from the share menu of other iPhone apps
 - Listen in Noter: click a time in a transcript to hear it, with the spoken paragraph marked, on the Mac and the iPhone
 - A note for a meeting that comes back links to the last one and lists what is still open
 - Lines that an agent or another device writes into the open note are tinted for a moment

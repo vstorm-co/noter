@@ -42,12 +42,16 @@ final class PhoneModel: NotesModel, MeetingModel {
     @ObservationIgnored let speech: SpeechSettings
     @ObservationIgnored let transcription: Transcription
     var recordingWish: RecordingWish?
+    /// Shared with the extensions. Tests and copies without the App Group have none.
+    @ObservationIgnored let group: AppGroup?
+    @ObservationIgnored var isFiling = false
     @ObservationIgnored var finishingRecording: Task<Void, Never>?
 
     @ObservationIgnored private let versions: any VersionSource
 
     init(store: VaultStore = VaultStore(), versions: any VersionSource = SystemVersions(), events: Events = Events(source: SystemEventSource()),
-         recorder: Recorder = Recorder(capture: SystemAudioCapture()), speech: SpeechSettings = SpeechSettings(), services: Transcription.Services? = nil) {
+         recorder: Recorder = Recorder(capture: SystemAudioCapture()), speech: SpeechSettings = SpeechSettings(), services: Transcription.Services? = nil, group: AppGroup? = nil) {
+        self.group = group
         (self.store, self.versions, self.recorder, self.speech) = (store, versions, recorder, speech)
         transcription = Transcription(services: services ?? Transcription.Services(transcriber: speech.transcriber, summariser: speech.summariser))
         super.init(events: events)
@@ -86,6 +90,8 @@ final class PhoneModel: NotesModel, MeetingModel {
             await reload()
             await followSync()
             await recoverRecordings()
+            await fileInbox()
+            await publish()
         } catch {
             found.map(store.giveBack)
             if vault != nil { return message = Self.explain(error) }
@@ -109,6 +115,7 @@ final class PhoneModel: NotesModel, MeetingModel {
     func pause() async {
         await withMoreTime {
             await saveNow()
+            await publish()
             // Back on screen before the save was done.
             if UIApplication.shared.applicationState == .background { access?.stop() }
         }
@@ -125,6 +132,7 @@ final class PhoneModel: NotesModel, MeetingModel {
         guard phase == .ready else { return }
         access?.start()
         await refresh()
+        await fileInbox()
         if reminders.problem != nil { await updateReminders() }
         if events.isOn { events.refresh() }
     }
@@ -138,6 +146,12 @@ final class PhoneModel: NotesModel, MeetingModel {
             await finishRecording()
             await transcription.finish()
         }
+    }
+
+    override func reload() async {
+        await super.reload()
+        // A shortcut changes notes while no screen is open.
+        if UIApplication.shared.applicationState == .background { await publish() }
     }
 
     override func updateInfo() async {
