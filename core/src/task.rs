@@ -39,11 +39,19 @@ pub struct TaskChange {
     pub added_lines: u32,
 }
 
-/// What a typed phrase such as "Send offer tomorrow 15:00" means.
+/// A task to be written.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct QuickTask {
     pub text: String,
     pub due: String,
+    pub time: Option<String>,
+}
+
+/// What a typed phrase such as "Send offer tomorrow 15:00" says. The caller decides what a missing date means.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct QuickPhrase {
+    pub text: String,
+    pub due: Option<String>,
     pub time: Option<String>,
 }
 
@@ -169,7 +177,7 @@ const PREPOSITIONS: [&str; 9] = ["on", "at", "by", "for", "w", "we", "o", "na", 
 
 /// Finds a date and a time in the phrase; the last ones count, because a task may be about another day.
 /// Without a date the task is for today. None when there is nothing to do in it.
-pub fn quick(input: &str, today: Date) -> Option<QuickTask> {
+pub fn quick(input: &str, today: Date) -> Option<QuickPhrase> {
     let unmarked = input.replace(['📅', '🕒'], " ");
     let mut words: Vec<&str> = unmarked.split_whitespace().collect();
     let time = take_last(&mut words, |_, word| clock(word));
@@ -188,7 +196,7 @@ pub fn quick(input: &str, today: Date) -> Option<QuickTask> {
         (word.len() == 10).then(|| word.parse().ok()).flatten()
     });
     let text = words.join(" ").trim_end_matches([',', ' ']).to_owned();
-    (!text.is_empty()).then(|| QuickTask { text, due: due.unwrap_or(today).to_string(), time })
+    (!text.is_empty()).then(|| QuickPhrase { text, due: due.map(|d| d.to_string()), time })
 }
 
 /// Removes the last word that `read` understands, together with a preposition before it.
@@ -349,10 +357,11 @@ mod tests {
             ("Tax 📅 2027-04-30 🕒 8:00", "Tax", "2027-04-30", Some("08:00")),
             // The last date is the due date.
             ("Prepare monday slides tomorrow", "Prepare monday slides", "2026-12-30", None),
-            ("Buy milk", "Buy milk", "2026-12-29", None),
-            ("Call 15:00", "Call", "2026-12-29", Some("15:00")),
+            ("Buy milk", "Buy milk", "", None),
+            ("Call 15:00", "Call", "", Some("15:00")),
         ] {
-            let want = QuickTask { text: text.into(), due: due.into(), time: time.map(Into::into) };
+            let due = (!due.is_empty()).then(|| due.to_owned());
+            let want = QuickPhrase { text: text.into(), due, time: time.map(Into::into) };
             assert_eq!(quick(input, day(TODAY)), Some(want), "{input}");
         }
     }
@@ -369,7 +378,7 @@ mod tests {
             "Log 20261230",
         ] {
             let task = quick(input, day(TODAY)).unwrap();
-            assert_eq!((task.text.as_str(), task.due.as_str(), task.time), (input, TODAY, None));
+            assert_eq!((task.text.as_str(), task.due, task.time), (input, None, None));
         }
         for input in ["", "  ", "tomorrow", "jutro 15:00", "📅"] {
             assert_eq!(quick(input, day(TODAY)), None, "{input}");

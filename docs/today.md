@@ -56,3 +56,15 @@ notifications. If you refused it, allow Noter in **System Settings › Notificat
 
 Reminders work when Noter is closed, for the 64 nearest tasks. Changes made by other programs count from the next time
 Noter is open.
+
+## Capture from any app
+
+Press ⌃⌥N in any app, write and press Return.
+
+- A date or an hour makes the text a task: "Send offer tomorrow 15:00".
+- Without one it becomes a note. The first line is its name; ⇧Return starts a new line.
+- **Note** and **Task** below the text override that choice.
+- Escape closes the window. The text waits there until you save it.
+
+With capture on, Noter stays in the menu bar after its window is closed. Its icon also lists what is due today. Change the
+keys or turn capture off in Settings › General.

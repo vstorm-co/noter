@@ -44,7 +44,7 @@ struct SaveConflict: Equatable {
 
 @Observable
 final class AppModel {
-    enum Place: Hashable { case all, today, graph, folder(String), tag(String), board(String), trash, settings }
+    enum Place: Hashable { case all, today, calendar, graph, folder(String), tag(String), board(String), trash, settings }
     enum Panel: Equatable { case history, terminal, changes, sync }
 
     private(set) var vault: URL?
@@ -86,6 +86,7 @@ final class AppModel {
 
     @ObservationIgnored let editor = EditorProxy()
     @ObservationIgnored let reminders = Reminders(center: SystemReminderCenter())
+    @ObservationIgnored let events: Events
     @ObservationIgnored private var core: Noter?
     @ObservationIgnored private var watcher: FolderWatcher?
     @ObservationIgnored private var saveTask: Task<Void, Never>?
@@ -94,6 +95,8 @@ final class AppModel {
     @ObservationIgnored private var refreshAgain = false
     @ObservationIgnored private var pictures: [String: NSImage] = [:]
     @ObservationIgnored private(set) var session: Int64?
+
+    init(events: Events = Events(source: SystemEventSource())) { self.events = events }
 
     static func title(of path: String) -> String {
         let name = path.split(separator: "/").last.map(String.init) ?? path
@@ -184,7 +187,7 @@ final class AppModel {
 
     var visibleNotes: [NoteSummary] {
         switch place {
-        case .all, .today, .graph, .board, .trash, .settings: allNotes
+        case .all, .today, .calendar, .graph, .board, .trash, .settings: allNotes
         case .folder(let folder): notes.filter { !$0.board && $0.path.hasPrefix(folder + "/") }
         case .tag(let tag): notes.filter { !$0.board && $0.tags.contains { Self.matches($0, tag) } }
         }

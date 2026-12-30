@@ -48,6 +48,7 @@ struct MainView: View {
             Group {
                 switch model.place {
                 case .today: TodayView(model: model)
+                case .calendar: CalendarView(model: model)
                 case .graph: GraphView(model: model)
                 case .trash: TrashView(model: model)
                 case .settings: SettingsView(model: model)
@@ -182,12 +183,10 @@ private struct Sidebar: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 1) {
                     row(tr("Today"), "sun.max", .today, count: model.tasks.count { ($0.task.due ?? "") <= Day.iso() })
+                    page(.calendar, .calendar)
                     row(tr("All Notes"), "doc.text", .all, count: model.allNotes.count)
                         .contextMenu { TemplateMenu(model: model, folder: "") }
-                    if !hidden[.graph] {
-                        row(SidebarPart.graph.name, SidebarPart.graph.symbol, .graph)
-                            .contextMenu { Button(tr("Hide “\(SidebarPart.graph.name)”")) { hidden[.graph] = true } }
-                    }
+                    page(.graph, .graph)
                     BoardsSection(model: model) { row($0.title, SidebarPart.boards.symbol, .board($0.path)) }
                     SidebarSection(part: .folders, add: (tr("New folder"), { newFolder = ""; naming = true })) { folders }
                     if !model.tags.isEmpty {
@@ -207,6 +206,13 @@ private struct Sidebar: View {
             .padding(10)
         }
         .sidebarPanel()
+    }
+
+    /// A page that can be hidden like the sections below it.
+    @ViewBuilder private func page(_ part: SidebarPart, _ place: AppModel.Place) -> some View {
+        if !hidden[part] {
+            row(part.name, part.symbol, place).contextMenu { Button(tr("Hide “\(part.name)”")) { hidden[part] = true } }
+        }
     }
 
     @ViewBuilder private var folders: some View {

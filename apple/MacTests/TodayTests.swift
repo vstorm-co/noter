@@ -128,7 +128,7 @@ import Testing
             tasks.undo(try #require(tasks.notice).id)
             await tasks.settle()
             #expect(disk(folder, "a.md") == "- [ ] Raz 📅 \(today)\n")
-            let quick = try #require(try readQuickTask(input: "Wyślij ofertę jutro 15:00", today: today))
+            let quick = try #require(QuickTask.read("Wyślij ofertę jutro 15:00", today: today))
             #expect(await model.add(quick))
             #expect(disk(folder, "Tasks.md") == "- [ ] Wyślij ofertę 📅 \(tomorrow) 🕒 15:00\n")
             #expect(model.tasks.count == 2)

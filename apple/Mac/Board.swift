@@ -322,7 +322,7 @@ final class BoardState {
 extension AppModel.Place {
     var hasList: Bool {
         switch self {
-        case .today, .graph, .trash, .board, .settings: false
+        case .today, .calendar, .graph, .trash, .board, .settings: false
         case .all, .folder, .tag: true
         }
     }
@@ -330,7 +330,7 @@ extension AppModel.Place {
     /// A note opens next to it instead of taking its place.
     var showsNotesBeside: Bool {
         switch self {
-        case .board, .graph: true
+        case .board, .graph, .calendar: true
         default: false
         }
     }

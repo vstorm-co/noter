@@ -6,7 +6,7 @@ export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Develope
 xcodegen generate -q
 # SwiftTerm is pinned in project.yml; its plugin only writes version information into the build folder.
 # Ad-hoc signing with the hardened runtime refuses to load a test bundle, so only tests run without it.
-[ "${1:-build}" = test ] && : "${CONFIGURATION:=Release}" && set -- test ENABLE_TESTABILITY=YES ENABLE_HARDENED_RUNTIME=NO
+[ "${1:-build}" = test ] && : "${CONFIGURATION:=Release}" && set -- "$@" ENABLE_TESTABILITY=YES ENABLE_HARDENED_RUNTIME=NO
 xcodebuild -skipPackagePluginValidation -project Noter.xcodeproj -scheme Noter -configuration "${CONFIGURATION:-Debug}" \
   -destination 'platform=macOS,arch=arm64' -derivedDataPath ../build ONLY_ACTIVE_ARCH=YES "${@:-build}" >../build.log 2>&1 && status=0 || status=$?
 grep -E '^/.*(error|warning): |^(xcodebuild: )?error:|✘|✔ Test |noter-timing|\*\* ' ../build.log | grep -v SourcePackages | cut -c1-260 | sort -u

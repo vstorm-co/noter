@@ -43,6 +43,10 @@ targets:
         ENABLE_HARDENED_RUNTIME: YES
         CODE_SIGN_IDENTITY: "-"
         GENERATE_INFOPLIST_FILE: YES
+        # The hardened runtime blocks calendars without this file, so signing for a release has to pass it too.
+        CODE_SIGN_ENTITLEMENTS: Noter.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: Noter shows your events next to your tasks. It never changes them.
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"

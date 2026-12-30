@@ -38,6 +38,7 @@ Everything in this table belongs to 0.1. The milestone says when it is built.
 | Appearance | Light and dark, glass level and transparency | M2 |
 | Boards | Columns, cards, card and note side by side; each board chooses what its cards show | M4 |
 | Today and tasks | Dated cards, dated checkboxes, quick tasks, calendar; list and day timeline; repeating tasks | M4 |
+| Calendar | Day, week and month with tasks and events; meeting notes. Events are only read | M4 |
 | Reminders | "jutro 15:00" becomes a local notification | M4 |
 | Quick capture | Global shortcut on Mac; share sheet and widget on iPhone | M4, M5 |
 | iPhone app | Today, notes, board, writing, recording | M5 |
