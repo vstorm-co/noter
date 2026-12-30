@@ -30,7 +30,8 @@ run it. Outside the Vstorm team also change the bundle identifiers. XcodeGen wri
 
 The app and its extensions share the App Group `group.co.vstorm.noter`. The simulator needs no account for it. A phone does: every
 target has to be signed by a team that owns the group, so outside the Vstorm team also change its name in
-`apple/Group/Group.entitlements` and `apple/Group/AppGroup.swift`. Without the group the app works, but nothing can be saved from other apps.
+`apple/Group/Group.entitlements` and `apple/Group/AppGroup.swift`. Without the group the app works, but nothing can be saved from other apps
+and the widget stays empty.
 The app uses no iCloud container.
 
 ## Try it on a copy

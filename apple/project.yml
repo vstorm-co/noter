@@ -103,6 +103,7 @@ targets:
         embed: false
       - package: FluidAudio
       - target: NoterShare
+      - target: NoterWidgets
     settings:
       groups: [iPhone]
       base:
@@ -113,6 +114,7 @@ targets:
         INFOPLIST_KEY_NSCameraUsageDescription: Photos that you take go into the note you are writing.
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_NSSupportsLiveActivities: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
         # Notes kept on the iPhone are the user's files, so they show in the Files app.
@@ -129,12 +131,30 @@ targets:
       - Group
       - Shared/Language.swift
       - Shared/Palette.swift
-      - path: Shared/Resources/pl.lproj/Localizable.strings
+      - path: Shared/Resources
+        excludes: [AppIcon.icon, "**/AppShortcuts.strings"]
     settings:
       groups: [iPhone]
       base:
         PRODUCT_BUNDLE_IDENTIFIER: co.vstorm.noter.ios.share
         INFOPLIST_FILE: Share/Info.plist
+  NoterWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widgets
+        excludes: [Info.plist]
+      - Group
+      - Shared/Language.swift
+      - Shared/Palette.swift
+      - Shared/Time.swift
+      - path: Shared/Resources
+        excludes: [AppIcon.icon, "**/AppShortcuts.strings"]
+    settings:
+      groups: [iPhone]
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: co.vstorm.noter.ios.widgets
+        INFOPLIST_FILE: Widgets/Info.plist
   NoterPhoneTests:
     type: bundle.unit-test
     platform: iOS

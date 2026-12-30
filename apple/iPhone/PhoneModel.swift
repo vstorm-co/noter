@@ -32,6 +32,7 @@ final class PhoneModel: NotesModel, MeetingModel {
     var library: [Screen] = []
     var boardScreens: [Screen] = []
     var showsSettings = false
+    var addsTask = false
     /// The page of the settings about recording is open.
     var showsRecordingSettings = false
     /// A file next to the notes, shown by the system.
@@ -135,6 +136,27 @@ final class PhoneModel: NotesModel, MeetingModel {
         await fileInbox()
         if reminders.problem != nil { await updateReminders() }
         if events.isOn { events.refresh() }
+    }
+
+    /// From a widget, which may also start the app.
+    func start(_ thing: QuickStart) async {
+        await prepare()
+        guard phase == .ready else { return }
+        showsSettings = false
+        switch thing {
+        case .task: (tab, addsTask) = (.today, true)
+        case .note:
+            (tab, library) = (.notes, [])
+            await create()
+        }
+    }
+
+    func control(_ action: RecordingAction) async {
+        switch action {
+        case .pause: await recorder.pause()
+        case .resume: await recorder.resume()
+        case .stop: await stopRecording()
+        }
     }
 
     // MARK: Recording

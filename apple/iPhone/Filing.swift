@@ -2,6 +2,7 @@ import ImageIO
 import NoterCore
 import UIKit
 import UniformTypeIdentifiers
+import WidgetKit
 
 /// Puts what the extensions left into the notes, through the same calls as writing in the app.
 extension PhoneModel {
@@ -12,15 +13,31 @@ extension PhoneModel {
         defer { isFiling = false }
         group.inbox.removeLeftovers()
         var titles: [String] = []
-        for item in group.inbox.items() {
+        let items = group.inbox.items()
+        for item in items {
             switch item.action {
             case .share(let share):
                 guard let path = await file(share, item, in: group.inbox) else { continue }
                 titles.append(Self.title(of: path))
+            case .complete(let task): guard await complete(task, on: Day.iso(item.made)) else { continue }
             }
             do { try group.inbox.remove(item) } catch { report(error) }
         }
+        if !items.isEmpty { await publish() }
         if !titles.isEmpty { message = tr("Added from other apps: \(titles.formatted(.list(type: .and).locale(Language.current.locale)))") }
+    }
+
+    /// Whether nothing is left to do.
+    private func complete(_ wish: InboxItem.Completion, on day: String) async -> Bool {
+        // The user opened another folder. This one may come back.
+        guard wish.vault == vaultID, !waiting.contains(wish.path) else { return false }
+        let same = tasks.filter { $0.path == wish.path && $0.task.source == wish.source }
+        // Lines above it may have been added since.
+        guard let task = same.first(where: { Int($0.task.line) == wish.line }) ?? same.first else {
+            message = tr("“\(wish.text)” was changed on another device, so the widget did not complete it.")
+            return true
+        }
+        return await complete(task, today: day) != nil
     }
 
     /// Returns the note it is in now.
@@ -58,8 +75,11 @@ extension PhoneModel {
     /// Tells the extensions what the notes look like now.
     func publish() async {
         guard let group, let vaultID else { return }
-        let snapshot = Snapshot(vault: vaultID, language: Language.current.rawValue, notes: allNotes.map { Snapshot.Note(path: $0.path, title: $0.title) })
-        do { _ = try await Task.detached { try group.write(snapshot) }.value } catch { report(error) }
+        let snapshot = Snapshot(vault: vaultID, language: Language.current.rawValue, notes: allNotes.map { Snapshot.Note(path: $0.path, title: $0.title) }, tasks: tasks.compactMap { item in
+            item.task.due.map { Snapshot.Task(path: item.path, note: item.title, line: Int(item.task.line), source: item.task.source, text: item.task.text, due: $0, time: item.task.time) }
+        })
+        // The widget shows the inbox too, so it is drawn again even when the notes are the same.
+        do { if try await Task.detached(operation: { try group.write(snapshot) || !group.inbox.items().isEmpty }).value { WidgetCenter.shared.reloadAllTimelines() } } catch { report(error) }
     }
 
     /// The name of the folder for the index, which is an id of its own for each folder of notes.

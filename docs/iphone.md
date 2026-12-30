@@ -45,7 +45,16 @@ corner chooses what is shown, such as tags.
 
 Tap the microphone in **Today**, above a note or in a meeting of your calendar. The recording and its transcript go into the
 note, as on the Mac. The iPhone records only what its microphone hears, never phone calls or other apps.
+The locked screen and the Dynamic Island show the recording, with buttons to pause and end it.
 [More about recording](recording.md#on-the-iphone).
+
+## Widgets
+
+Hold the home screen, tap **Edit › Add Widget** and choose Noter.
+
+- **Today** has what is due today and what is late, also on the locked screen. Tap a circle to complete a task, and again to take it
+  back. The note gets it when you open Noter. If the task was changed on another device before that, it stays open and Noter tells you.
+- **New** starts a task or a note.
 
 ## Save from other apps
 
@@ -77,4 +86,3 @@ Use one way of syncing for a folder: iCloud Drive or [Git](git-sync.md), not bot
 
 - Git sync, the terminal and agents
 - the sound of calls and other apps in a [recording](recording.md#on-the-iphone)
-- a widget

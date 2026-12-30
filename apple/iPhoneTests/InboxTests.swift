@@ -66,6 +66,54 @@ import UIKit
         #expect(UIImage(contentsOfFile: place.elsewhere.appending(path: "attachments/IMG_1.jpg").path())?.size == CGSize(width: 40 * image.scale, height: 20 * image.scale))
     }
 
+    @Test func aTaskCompletedInTheWidgetReachesItsNote() async throws {
+        let today = Day.iso(), late = Day.iso(adding: -2)
+        let place = try Place(["Plan.md": "- [ ] Oferta 📅 \(today) 🕒 15:00\n- [ ] Podlać 🔁 every day 📅 \(late)\n- [ ] Później 📅 \(Day.iso(adding: 1))\n- [ ] Zmieni się 📅 \(today)\n"])
+        defer { place.remove() }
+        let model = await place.model(), group = place.group
+        #expect(group.rows(on: today).map(\.task.text) == ["Podlać", "Oferta", "Zmieni się"])
+        #expect(group.rows(on: Day.iso(adding: 1)).count == 4)
+        for row in group.rows(on: today) { try group.toggle(row.id) }
+        #expect(group.rows(on: today).map(\.done) == [true, true, true])
+        // Tapped once more: it was not done after all.
+        try group.toggle(group.rows(on: today)[1].id)
+        #expect(group.rows(on: today).map(\.done) == [true, false, true])
+        try group.toggle(group.rows(on: today)[1].id)
+
+        // Meanwhile another device adds a line above and changes one of the tasks.
+        try place.write("Plan.md", "Nowa linia\n" + place.text("Plan.md").replacing("Zmieni się", with: "Zmieniło się"))
+        await model.resume()
+        let text = try place.text("Plan.md")
+        #expect(text.contains("- [x] Oferta") && text.contains("- [x] Podlać") && text.contains("- [ ] Podlać 🔁 every day 📅 \(Day.iso(adding: -1))"))
+        #expect(text.contains("- [ ] Zmieniło się") && model.message?.contains("Zmieni się") == true)
+        #expect(group.inbox.items().isEmpty && group.rows(on: today).map(\.task.text) == ["Podlać", "Zmieniło się"])
+    }
+
+    @Test func aCompletedTaskWaitsForItsFolder() async throws {
+        let place = try Place(["Plan.md": "- [ ] Oferta 📅 \(Day.iso())\n"])
+        defer { place.remove() }
+        let model = await place.model()
+        try place.group.toggle(try #require(place.group.rows(on: Day.iso()).first).id)
+        await model.createFolder()
+        #expect(place.group.inbox.items().count == 1)
+        await model.choose(place.elsewhere)
+        #expect(try place.group.inbox.items().isEmpty && place.text("Plan.md").contains("- [x] Oferta"))
+    }
+
+    @Test func aWidgetStartsATaskOrANote() async throws {
+        let place = try Place(["Plan.md": "a"])
+        defer { place.remove() }
+        let first = await place.model()
+        await first.saveNow()
+        // The tap starts the app, which has not opened the folder yet.
+        let model = PhoneModel(store: place.store())
+        await model.start(.note)
+        #expect(model.tab == .notes && model.library.count == 1 && model.notes.count == 2)
+        model.showsSettings = true
+        await model.start(.task)
+        #expect(model.tab == .today && model.addsTask && !model.showsSettings)
+    }
+
     @Test func halfOfAThingIsNeverFiled() throws {
         let place = try Place()
         defer { place.remove() }

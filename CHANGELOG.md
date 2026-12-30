@@ -17,6 +17,8 @@
 - Graph on the iPhone, for all notes or around one
 - Cards can be dragged within a column and to another one on the iPhone
 - Save texts, links and pictures from the share menu of other iPhone apps
+- Widgets for the iPhone: today's tasks, which can be completed there, and buttons for a new task or note
+- A recording shows on the locked screen and in the Dynamic Island of the iPhone, with pause and stop
 - Listen in Noter: click a time in a transcript to hear it, with the spoken paragraph marked, on the Mac and the iPhone
 - A note for a meeting that comes back links to the last one and lists what is still open
 - Lines that an agent or another device writes into the open note are tinted for a moment

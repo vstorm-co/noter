@@ -424,7 +424,7 @@ extension CalendarItem {
     }
 }
 
-private struct NewTaskSheet: View {
+struct NewTaskSheet: View {
     let model: PhoneModel
     let entry: CalendarScreen.NewEntry
     let today: String

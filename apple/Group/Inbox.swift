@@ -2,7 +2,7 @@ import Foundation
 
 /// Something that an extension wants in the notes.
 nonisolated struct InboxItem: Codable, Equatable, Identifiable, Sendable {
-    enum Action: Codable, Equatable, Sendable { case share(Share) }
+    enum Action: Codable, Equatable, Sendable { case share(Share), complete(Completion) }
 
     struct Share: Codable, Equatable, Sendable {
         var title: String
@@ -14,9 +14,22 @@ nonisolated struct InboxItem: Codable, Equatable, Identifiable, Sendable {
         var vault: String?
     }
 
+    struct Completion: Codable, Equatable, Sendable {
+        let vault: String
+        let path: String
+        let line: Int
+        let source: String
+        let text: String
+    }
+
     var id = UUID()
     var made = Date.now
     var action: Action
+
+    func completes(_ task: Snapshot.Task, in vault: String) -> Bool {
+        guard case .complete(let one) = action else { return false }
+        return one.vault == vault && one.path == task.path && one.line == task.line && one.source == task.source
+    }
 }
 
 /// Things wait here until the app puts them into the notes through the core. Each one is a folder that appears at once when it is

@@ -1,15 +1,6 @@
 import AVFoundation
 import Observation
 
-nonisolated extension TimeInterval {
-    /// "0:07" or "1:02:03", as transcripts write it.
-    var clock: String {
-        let whole = Int(max(self, 0))
-        let (hours, minutes, seconds) = (whole / 3600, whole / 60 % 60, String(format: "%02d", whole % 60))
-        return hours > 0 ? "\(hours):\(String(format: "%02d", minutes)):\(seconds)" : "\(minutes):\(seconds)"
-    }
-}
-
 /// Plays a recording of a note. Only one plays at a time.
 @Observable
 final class Playback {

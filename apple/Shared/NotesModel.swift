@@ -374,8 +374,9 @@ class NotesModel {
 
     // MARK: Tasks
 
-    func complete(_ item: DatedTask) async -> TaskChange? {
-        let (path, task, today) = (item.path, item.task, Day.iso())
+    /// A task that repeats goes on from `today`.
+    func complete(_ item: DatedTask, today: String = Day.iso()) async -> TaskChange? {
+        let (path, task) = (item.path, item.task)
         return await changeTask(in: path) { try $0.completeTask(path: path, line: task.line, source: task.source, today: today) }
     }
 

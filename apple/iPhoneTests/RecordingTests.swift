@@ -80,6 +80,30 @@ nonisolated private struct FakeTranscriber: Transcriber {
         func meter() -> AudioMeter { capture.meter() }
     }
 
+    private final class FakeDisplay: RecordingDisplay {
+        var shown: [RecordingAttributes.ContentState.Phase?] = []
+        func show(_ state: RecordingAttributes.ContentState?) async { shown.append(state?.phase) }
+    }
+
+    @Test func theLockedScreenFollowsTheRecording() async throws {
+        let place = try Place()
+        defer { place.remove() }
+        let model = await model(at: place), display = FakeDisplay()
+        let activity = RecordingActivity(recorder: model.recorder, display: display)
+        model.recorder.remind()
+        await model.record()
+        try await eventually { display.shown == [nil, .recording] }
+        await model.control(.pause)
+        try await eventually { display.shown.last == .paused }
+        await model.control(.resume)
+        try await eventually { display.shown.last == .recording }
+        call(.began)
+        try await eventually { display.shown.last == .interrupted }
+        await model.control(.stop)
+        try await eventually { display.shown == [nil, .recording, .paused, .recording, .interrupted, nil] }
+        withExtendedLifetime(activity) {}
+    }
+
     @Test func aRecordingWaitsForTheReminderAndEndsInItsNote() async throws {
         let place = try Place(["Plan.md": "Przed\n"])
         defer { place.remove() }

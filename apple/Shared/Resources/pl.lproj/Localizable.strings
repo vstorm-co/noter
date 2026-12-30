@@ -241,6 +241,7 @@
 "Narrow" = "Wąska";
 "Needs macOS 14.4 or later" = "Wymaga macOS 14.4 lub nowszego";
 "new" = "nowa";
+"New" = "Nowe";
 "New board" = "Nowa tablica";
 "New card" = "Nowa karta";
 "New column" = "Nowa kolumna";
@@ -250,6 +251,7 @@
 "New note" = "Nowa notatka";
 "New note (⌘N)" = "Nowa notatka (⌘N)";
 "New notes" = "Nowe notatki";
+"New Task" = "Nowe zadanie";
 "New template…" = "Nowy szablon…";
 "New: %@" = "Nowa: %@";
 "Next 7 days" = "Najbliższe 7 dni";
@@ -311,6 +313,8 @@
 "Open Folder…" = "Otwórz folder…";
 "Open note" = "Otwórz notatkę";
 "Open Noter" = "Otwórz Notera";
+"Open Noter once to see your tasks here." = "Otwórz raz Notera, aby zobaczyć tu zadania.";
+"Open Noter to check the recording." = "Otwórz Notera, aby sprawdzić nagranie.";
 "Open Settings" = "Otwórz ustawienia";
 "Open task" = "Do zrobienia";
 "Open terminal" = "Otwórz terminal";
@@ -410,6 +414,7 @@
 "Speech model" = "Model mowy";
 "Speed" = "Szybkość";
 "Standard properties" = "Standardowe właściwości";
+"Start a task or a note." = "Zacznij zadanie albo notatkę.";
 "Start here" = "Zacznij tutaj";
 "Start on this iPhone" = "Zacznij na tym iPhonie";
 "Start Recording" = "Zacznij nagrywać";
@@ -523,10 +528,12 @@
 "Version from this Mac" = "Wersja z tego Maca";
 "Version history" = "Historia wersji";
 "View" = "Widok";
+"Waiting for a call" = "Czeka na koniec rozmowy";
 "Week" = "Tydzień";
 "Welcome to Noter" = "Witaj w Noterze";
 "What cards show" = "Co widać na kartach";
 "What changed since this version" = "Co zmieniło się od tej wersji";
+"What is due today and what is late. Tap a circle to complete a task." = "Zadania na dziś i zaległe. Dotknij kółka, aby ukończyć zadanie.";
 "What should be added?" = "Co dopisać?";
 "What should be done?" = "Co jest do zrobienia?";
 "What should the note be called?" = "Jak ma się nazywać notatka?";
@@ -554,5 +561,6 @@
 "“%@” is not here any more." = "„%@” już tu nie ma.";
 "“%@” is not on this device yet. Try again when it is downloaded." = "„%@” nie ma jeszcze na tym urządzeniu. Spróbuj ponownie, gdy się pobierze.";
 "“%@” opens here as soon as it is on this iPhone." = "„%@” otworzy się tutaj, gdy tylko znajdzie się na tym iPhonie.";
+"“%@” was changed on another device, so the widget did not complete it." = "Zadanie „%@” zmieniło się na innym urządzeniu, więc widżet go nie ukończył.";
 "“%@” will leave the Trash and cannot be restored." = "„%@” zniknie z Kosza i nie da się jej przywrócić.";
 "⇧Return for a new line" = "⇧Return dodaje nowy wiersz";

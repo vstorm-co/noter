@@ -25,16 +25,18 @@ later. No web app.
 | `apple/Shared/BoardState.swift`, `Cards.swift`, `Tasks.swift`, `Events.swift`, `Reminders.swift` | both apps: boards, tasks, events, reminders |
 | `apple/iPhone/PhoneModel.swift`, `VaultStore.swift` | the iPhone app: screens on top of each other; the chosen folder and its bookmark |
 | `apple/iPhone/NoteEditor.swift`, `*Screen.swift` | the iPhone app: the editor and the screens |
+| `apple/Group`, `apple/iPhone/Filing.swift` | what the iPhone app and its extensions share: a snapshot for them, an inbox that the app files through the core. Extensions never open the notes |
+| `apple/Share`, `apple/Widgets` | the share menu; widgets and the Live Activity of a recording |
 | `apple/Mac/AppModel.swift` | the Mac app: places, panels, Git, terminal, file watching |
 | `apple/Mac/EditorView.swift`, `MarkdownTextView.swift`, `Caret.swift`, `SlashMenu.swift` | the editor |
 | `apple/Mac/Board.swift`, `BoardColumn.swift`, `BoardCard.swift`, `CardFields.swift`, `Today.swift` | boards and tasks |
-| `apple/Mac/CalendarView.swift`, `CalendarLayout.swift` | the calendar: screen, days and overlapping times |
-| `apple/Mac/Recorder.swift`, `AudioCapture.swift`, `RecordingBar.swift` | recording: states and silence, sound from the microphone and the Mac, the bar |
-| `apple/Mac/Transcriber.swift`, `SpeechPieces.swift`, `LocalSpeech.swift`, `SpeechServices.swift`, `Keychain.swift` | the contract for transcription, its three services and their keys |
-| `apple/Mac/Meetings.swift`, `Transcription.swift`, `Transcript.swift`, `RecordingSettings.swift` | recordings and transcripts in notes, waiting work, Markdown, settings |
+| `apple/Mac/CalendarView.swift`, `apple/Shared/CalendarLayout.swift` | the calendar: screen, days and overlapping times |
+| `apple/Shared/Recorder.swift`, `AudioCapture.swift`, `RecordingParts.swift`; `RecordingBar.swift` of each app | recording: states and silence, sound from the microphone and the Mac, the bar |
+| `apple/Shared/Transcriber.swift`, `SpeechPieces.swift`, `LocalSpeech.swift`, `SpeechServices.swift`, `Keychain.swift` | the contract for transcription, its three services and their keys |
+| `apple/Shared/Meetings.swift`, `Transcription.swift`, `Transcript.swift`; `RecordingSettings.swift` of each app | recordings and transcripts in notes, waiting work, Markdown, settings |
 | `apple/Mac/QuickCapture.swift` | global shortcut, capture window, menu bar icon |
 | `apple/Mac/Properties.swift` | properties above a note, with suggestions |
-| `apple/Mac/GraphView.swift`, `GraphCanvas.swift`, `GraphLayout.swift` | the graph: screen, drawing, places of notes |
+| `apple/Mac/GraphView.swift`, `GraphCanvas.swift`, `apple/Shared/GraphLayout.swift`, `GraphDrawing.swift` | the graph: screen, drawing, places of notes |
 | `apple/Shared/Playback.swift`, `MeetingNotes.swift` | both apps: listening to recordings, notes made from calendar events |
 | `apple/Shared/Shortcuts.swift` | both apps: actions for Siri, Spotlight and the Shortcuts app |
 | `apple/Shared/Language.swift`, `Resources/pl.lproj` | text for the user |

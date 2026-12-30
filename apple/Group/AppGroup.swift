@@ -25,6 +25,30 @@ nonisolated struct AppGroup: Sendable {
     func useLanguage() { if let language = snapshot()?.language { UserDefaults.standard.set(language, forKey: Language.key) } }
 }
 
+/// Tasks of a day in a widget.
+nonisolated extension AppGroup {
+    struct Row: Equatable, Identifiable {
+        let task: Snapshot.Task
+        /// Completed in the widget. The note has it after the app was opened.
+        let done: Bool
+        var id: String { task.id }
+    }
+
+    /// What is due on `day` or before.
+    func rows(on day: String) -> [Row] {
+        guard let snapshot = snapshot() else { return [] }
+        let waiting = inbox.items()
+        return snapshot.tasks.filter { $0.due <= day }.map { task in Row(task: task, done: waiting.contains { $0.completes(task, in: snapshot.vault) }) }
+    }
+
+    /// Completes a task, or takes that back while it has not reached the note.
+    func toggle(_ id: String) throws {
+        guard let snapshot = snapshot(), let task = snapshot.tasks.first(where: { $0.id == id }) else { return }
+        if let waiting = inbox.items().first(where: { $0.completes(task, in: snapshot.vault) }) { return try inbox.remove(waiting) }
+        try inbox.put(InboxItem(action: .complete(.init(vault: snapshot.vault, path: task.path, line: task.line, source: task.source, text: task.text))))
+    }
+}
+
 /// What the extensions show. The notes themselves stay where they are.
 nonisolated struct Snapshot: Codable, Equatable, Sendable {
     struct Note: Codable, Equatable, Hashable, Sendable {
@@ -32,9 +56,24 @@ nonisolated struct Snapshot: Codable, Equatable, Sendable {
         let title: String
     }
 
+    /// An open task with a date.
+    struct Task: Codable, Equatable, Identifiable, Sendable {
+        let path: String
+        let note: String
+        let line: Int
+        /// The whole line, by which the task is found again.
+        let source: String
+        let text: String
+        let due: String
+        let time: String?
+        var id: String { "\(path)|\(line)|\(source)" }
+    }
+
     /// The folder it was made from. The user may choose another one before the inbox is filed.
     let vault: String
     let language: String
     /// The newest first.
     let notes: [Note]
+    /// Until the end of the next week, in the order of Today.
+    let tasks: [Task]
 }

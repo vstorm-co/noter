@@ -39,6 +39,7 @@ when you open the same folder again. At most the last moment is missing. If the 
 
 A recording starts with the microphone above a note, in **Today**, or in a meeting of your calendar. The bar with the time, pause
 and stop stays on every screen, and recording goes on while the iPhone is locked or you use another app.
+The locked screen and the Dynamic Island show it too, with buttons to pause and end it, unless you turn off Live Activities for Noter.
 
 - **Only the microphone is recorded.** iOS does not let any app record phone calls or the sound of other apps. For a call on
   speaker, record with a second device.
