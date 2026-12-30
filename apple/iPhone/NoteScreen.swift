@@ -86,6 +86,7 @@ struct NoteScreen: View {
                 Menu(tr("More"), systemImage: "ellipsis") {
                     Button(tr("Properties"), systemImage: "list.bullet.rectangle") { showsProperties = true }
                     Button(tr("Version history"), systemImage: "clock.arrow.circlepath") { showsHistory = true }
+                    Button(tr("Show connections"), systemImage: "point.3.connected.trianglepath.dotted") { model.screens.append(.graph(around: place)) }
                     ForEach(model.recordingsToTranscribe, id: \.self) { name in
                         Button(tr("Transcribe “\(name.replacing(".m4a", with: ""))”"), systemImage: "waveform") { Task { await model.transcribe(name, in: document.path) } }
                     }

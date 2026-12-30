@@ -34,6 +34,12 @@ under **Options** when you choose it.
 
 Tap the values under the title to change the properties of a note. The **…** menu has the version history.
 
+## Graph
+
+**Notes › Graph** shows notes as points and links as lines. The **…** menu of a note opens the graph around it. Move it with one
+finger, make it larger with two, and tap twice to see everything. Tap a note to open it, or drag it to another place. The button in the
+corner chooses what is shown, such as tags.
+
 ## Record
 
 Tap the microphone in **Today**, above a note or in a meeting of your calendar. The recording and its transcript go into the
@@ -61,5 +67,4 @@ Use one way of syncing for a folder: iCloud Drive or [Git](git-sync.md), not bot
 
 - Git sync, the terminal and agents
 - the sound of calls and other apps in a [recording](recording.md#on-the-iphone)
-- the graph
 - a widget and saving from the share menu of other apps

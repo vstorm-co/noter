@@ -20,7 +20,7 @@ final class FilePlace: Hashable {
 @Observable
 final class PhoneModel: NotesModel, MeetingModel {
     enum Tab: Hashable { case today, calendar, notes, boards }
-    enum Screen: Hashable { case note(FilePlace), board(FilePlace), all, folder(String), tag(String), trash }
+    enum Screen: Hashable { case note(FilePlace), board(FilePlace), all, folder(String), tag(String), trash, graph(around: FilePlace?) }
     enum Phase: Equatable { case starting, welcome, ready }
 
     private(set) var phase = Phase.starting
@@ -183,8 +183,12 @@ final class PhoneModel: NotesModel, MeetingModel {
     override func moved(_ path: String, to new: String) {
         recorder.noteMoved(from: path, to: new)
         transcription.noteMoved(from: path, to: new)
-        for case .note(let place) in today + calendar + library + boardScreens where place.path == path { place.path = new }
-        for case .board(let place) in today + calendar + library + boardScreens where place.path == path { place.path = new }
+        for screen in today + calendar + library + boardScreens {
+            switch screen {
+            case .note(let place), .board(let place), .graph(let place?): if place.path == path { place.path = new }
+            case .all, .folder, .tag, .trash, .graph(nil): break
+            }
+        }
     }
 
     func openBoard(_ path: String) async {

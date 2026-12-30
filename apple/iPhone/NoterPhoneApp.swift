@@ -76,6 +76,7 @@ struct MainTabs: View {
                 case .folder(let folder): NoteList(model: model, title: PhoneModel.title(of: folder), notes: model.notes.filter { !$0.board && $0.path.hasPrefix(folder + "/") })
                 case .tag(let tag): NoteList(model: model, title: "#" + tag, notes: model.notes(tagged: tag))
                 case .trash: TrashScreen(model: model)
+                case .graph(let place): GraphScreen(model: model, around: place)
                 }
             }
         }

@@ -221,6 +221,42 @@ nonisolated final class FakeVersions: VersionSource, @unchecked Sendable {
         #expect(await model.attach([NewPicture(name: "../../b.png", data: one)])?.contains("/") != true)
     }
 
+    @Test func theGraphFindsNotesUnderAFinger() async throws {
+        let graph = GraphDrawing()
+        graph.bounds = CGRect(x: 0, y: 0, width: 390, height: 700)
+        let nodes = [GraphScene.Node(id: "a.md", title: "a", kind: .note, degree: 1), GraphScene.Node(id: "b.md", title: "b", kind: .note, degree: 1)]
+        var scene = GraphScene()
+        (scene.nodes, scene.links) = (nodes, [(0, 1)])
+        var ready = false
+        graph.show(scene, query: "", current: nil, calmly: true) { ready = true }
+        try await eventually { ready }
+        func place(_ index: Int) -> CGPoint {
+            let point = graph.layout.positions[index] * graph.scale + graph.offset
+            return CGPoint(x: point.x, y: point.y)
+        }
+        #expect(graph.fits && graph.bounds.contains(place(0)) && graph.bounds.contains(place(1)))
+        #expect(graph.node(at: CGPoint(x: place(1).x + 12, y: place(1).y), reach: 24) == 1)
+        #expect(graph.node(at: CGPoint(x: 2, y: 2), reach: 24) == nil)
+        // What is between the fingers stays between them.
+        let still = place(0)
+        graph.zoom(by: 2, at: still)
+        #expect(hypot(place(0).x - still.x, place(0).y - still.y) < 0.01 && !graph.fits)
+        graph.pan(by: CGSize(width: 30, height: -10))
+        #expect(graph.node(at: CGPoint(x: still.x + 30, y: still.y - 10), reach: 8) == 0)
+    }
+
+    @Test func aNewNameReachesEveryScreen() async throws {
+        let place = try Place(["Plan.md": "tekst"])
+        defer { place.remove() }
+        let model = await place.model()
+        for tab in [PhoneModel.Tab.today, .calendar, .notes, .boards] { model.tab = tab; model.push("Plan.md") }
+        let around = FilePlace("Plan.md")
+        model.screens.append(.graph(around: around))
+        model.moved("Plan.md", to: "Praca/Plan.md")
+        let paths = (model.today + model.calendar + model.library + model.boardScreens).compactMap { if case .note(let place) = $0 { place.path } else { nil } }
+        #expect(paths == Array(repeating: "Praca/Plan.md", count: 4) && around.path == "Praca/Plan.md")
+    }
+
     @Test func aDayInTheMonthShowsBothKinds() {
         let event = CalendarItem.event(CalendarEvent(id: "a", title: "a", start: .now, end: .now))
         let task = CalendarItem.task(DatedTask(path: "a.md", title: "a", task: Checkbox(line: 0, text: "a", done: false, due: nil, time: nil, repeats: nil, source: "a")))
