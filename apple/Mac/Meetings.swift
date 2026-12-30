@@ -78,7 +78,7 @@ extension AppModel {
     @discardableResult
     private func keep(_ draft: RecordingDraft, transcribing: Bool) async -> String? {
         guard let vault else { return nil }
-        let stored = await attempt { core in
+        let stored = await attempt(.writing(["attachments"])) { core in
             try RecordingFile.finish(draft.audio, into: draft.finished)
             return try core.addAttachment(fileName: draft.name, data: try Data(contentsOf: draft.finished, options: .mappedIfSafe))
         }

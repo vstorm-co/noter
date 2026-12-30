@@ -1,4 +1,5 @@
-import AppKit
+import Foundation
+import SwiftUI
 
 nonisolated struct FieldLabel: Hashable {
     let symbol: String
@@ -34,6 +35,61 @@ nonisolated final class LinkTarget: NSObject, Sendable {
     init(name: String, wiki: Bool) { self.name = name; self.wiki = wiki }
 }
 
+/// Fonts and distances of Markdown. The Mac draws the standard ones larger when the user wants; the iPhone makes its own
+/// for the text size of the system.
+final class MarkdownLook {
+    static let standard = MarkdownLook(scale: 1)
+    static let blockInset: CGFloat = 16
+
+    let scale: CGFloat
+    var size: CGFloat { MarkdownStyle.size * scale }
+    let body: PlatformFont
+    let mono: PlatformFont
+    let quote: PlatformFont
+    /// The lines that open and close a block of code.
+    let fence: PlatformFont
+    /// Digits of one width, so the text of a numbered list lines up.
+    let digits: PlatformFont
+    private(set) var plain = NSParagraphStyle()
+    private(set) var blank = NSParagraphStyle()
+    private(set) var base: [NSAttributedString.Key: Any] = [:]
+
+    init(scale: CGFloat) {
+        self.scale = scale
+        body = .systemFont(ofSize: MarkdownStyle.size * scale)
+        mono = .monospacedSystemFont(ofSize: 13.5 * scale, weight: .regular)
+        quote = .systemFont(ofSize: 15.5 * scale)
+        fence = .monospacedSystemFont(ofSize: 10 * scale, weight: .regular)
+        digits = .monospacedDigitSystemFont(ofSize: MarkdownStyle.size * scale, weight: .regular)
+        (plain, blank) = (paragraph(), paragraph(height: MarkdownStyle.gap))
+        base = [.font: body, .foregroundColor: Theme.text, .paragraphStyle: plain]
+    }
+
+    func heading(_ size: CGFloat) -> PlatformFont { .systemFont(ofSize: size * scale, weight: .semibold) }
+
+    /// Distances at the standard size.
+    func paragraph(height: CGFloat = MarkdownStyle.lineHeight, first: CGFloat = 0, indent: CGFloat = 0, tail: CGFloat = 0, before: CGFloat = 0, after: CGFloat = 0) -> NSParagraphStyle {
+        let style = NSMutableParagraphStyle()
+        (style.minimumLineHeight, style.maximumLineHeight) = (height * scale, height * scale)
+        (style.firstLineHeadIndent, style.headIndent, style.tailIndent) = (first * scale, indent * scale, -tail * scale)
+        (style.paragraphSpacingBefore, style.paragraphSpacing) = (before * scale, after * scale)
+        return style
+    }
+
+    enum Trait { case bold, italic }
+
+    static func adding(_ trait: Trait, to font: PlatformFont) -> PlatformFont {
+        let old = font.fontDescriptor
+        #if os(macOS)
+        let traits = old.symbolicTraits.union(trait == .bold ? .bold : .italic)
+        return PlatformFont(descriptor: old.withSymbolicTraits(traits), size: font.pointSize) ?? font
+        #else
+        let traits = old.symbolicTraits.union(trait == .bold ? .traitBold : .traitItalic)
+        return old.withSymbolicTraits(traits).map { PlatformFont(descriptor: $0, size: font.pointSize) } ?? font
+        #endif
+    }
+}
+
 /// Gives Markdown its look. It only sets attributes; the text itself never changes.
 struct MarkdownStyle {
     nonisolated static let size: CGFloat = 16
@@ -42,7 +98,8 @@ struct MarkdownStyle {
     /// An empty line separates paragraphs; at full height it would leave a hole.
     static let gap: CGFloat = 14
 
-    var picture: (LinkTarget) -> NSImage? = { _ in nil }
+    var look = MarkdownLook.standard
+    var picture: (LinkTarget) -> PlatformImage? = { _ in nil }
 
     private static func pattern(_ source: String) -> NSRegularExpression {
         do { return try NSRegularExpression(pattern: source) } catch { fatalError("invalid pattern \(source): \(error)") }
@@ -69,22 +126,8 @@ struct MarkdownStyle {
     static let priorities = ["🔺", "⏫", "🔼", "🔽", "⏬"]
     static func priorityName(_ level: Int) -> String { [tr("Highest"), tr("High"), tr("Medium"), tr("Low"), tr("Lowest")][level] }
 
-    private static func paragraph(height: CGFloat = lineHeight, first: CGFloat = 0, indent: CGFloat = 0, tail: CGFloat = 0, before: CGFloat = 0, after: CGFloat = 0) -> NSParagraphStyle {
-        let style = NSMutableParagraphStyle()
-        (style.minimumLineHeight, style.maximumLineHeight) = (height, height)
-        (style.firstLineHeadIndent, style.headIndent, style.tailIndent) = (first, indent, -tail)
-        (style.paragraphSpacingBefore, style.paragraphSpacing) = (before, after)
-        return style
-    }
-    static let plain = paragraph()
-    private static let blank = paragraph(height: gap)
-    private static let mono = NSFont.monospacedSystemFont(ofSize: 13.5, weight: .regular)
-    private static let body = NSFont.systemFont(ofSize: size)
-    /// Digits of one width, so the text of a numbered list lines up.
-    private static let digits = NSFont.monospacedDigitSystemFont(ofSize: size, weight: .regular)
-    private static let blockInset: CGFloat = 16
-    static let base: [NSAttributedString.Key: Any] =
-        [.font: body, .foregroundColor: Theme.text, .paragraphStyle: plain]
+    static let plain = MarkdownLook.standard.plain
+    static let base = MarkdownLook.standard.base
 
     /// `range` must cover whole lines. Returns the end of what was styled.
     func apply(to storage: NSTextStorage, in range: NSRange) {
@@ -99,21 +142,25 @@ struct MarkdownStyle {
         }
         // Emoji and other characters missing from the system font need their own font again.
         // The other things `fixAttributes` corrects do not occur here, and looking for them reads the whole note.
+        #if os(macOS)
         storage.fixFontAttribute(in: range)
+        #else
+        storage.fixAttributes(in: range)
+        #endif
     }
 
     /// Returns whether the next line is inside a code fence.
     private func style(_ line: NSRange, of storage: NSTextStorage, text: NSString, fenced: Bool) -> Bool {
-        storage.setAttributes(Self.base, range: line)
+        storage.setAttributes(look.base, range: line)
         let content = text.substring(with: line)
         let trimmed = content.drop { $0 == " " || $0 == "\t" }
         let isFence = trimmed.hasPrefix("```") || trimmed.hasPrefix("~~~")
         if fenced || isFence {
             // The fence lines are the padding of the block; their characters return with the caret.
-            let style = Self.paragraph(height: isFence ? 13 : 22, first: Self.blockInset, indent: Self.blockInset, tail: Self.blockInset)
-            storage.addAttributes([.font: Self.mono, .paragraphStyle: style, .block: Block.code.rawValue], range: line)
+            let style = look.paragraph(height: isFence ? 13 : 22, first: MarkdownLook.blockInset, indent: MarkdownLook.blockInset, tail: MarkdownLook.blockInset)
+            storage.addAttributes([.font: look.mono, .paragraphStyle: style, .block: Block.code.rawValue], range: line)
             if isFence {
-                storage.addAttributes([.foregroundColor: Theme.secondary, .font: NSFont.monospacedSystemFont(ofSize: 10, weight: .regular)], range: line)
+                storage.addAttributes([.foregroundColor: Theme.secondary, .font: look.fence], range: line)
                 let shown = content.trimmingCharacters(in: .newlines).utf16.count
                 storage.addAttribute(.marker, value: true, range: NSRange(location: line.location, length: shown))
             }
@@ -122,7 +169,7 @@ struct MarkdownStyle {
             return open
         }
         if trimmed.allSatisfy(\.isNewline) {
-            storage.addAttribute(.paragraphStyle, value: Self.blank, range: line)
+            storage.addAttribute(.paragraphStyle, value: look.blank, range: line)
             return false
         }
         func neighbour(_ location: Int) -> String {
@@ -149,7 +196,7 @@ struct MarkdownStyle {
 
         switch trimmed.first {
         case "|":
-            storage.addAttribute(.font, value: Self.mono, range: line)
+            storage.addAttribute(.font, value: look.mono, range: line)
         case "#":
             if let found = first(Self.heading) {
                 let level = found.range(at: 1).length
@@ -158,17 +205,17 @@ struct MarkdownStyle {
                 // At the end of the note the next line is about to be written, and should not move then.
                 let isApart = !next.isEmpty && next.allSatisfy(\.isWhitespace)
                 storage.addAttributes([
-                    .font: NSFont.systemFont(ofSize: size, weight: .semibold), .kern: -0.01 * size,
-                    .paragraphStyle: Self.paragraph(height: level == 1 ? 30 : 24, before: Self.gap, after: isApart ? 0 : 7),
+                    .font: look.heading(size), .kern: -0.01 * size * look.scale,
+                    .paragraphStyle: look.paragraph(height: level == 1 ? 30 : 24, before: Self.gap, after: isApart ? 0 : 7),
                 ], range: line)
                 hide(found.range)
             }
         case ">":
             if let found = first(Self.quote) {
-                let style = Self.paragraph(
-                    height: 24, first: Self.blockInset, indent: Self.blockInset, tail: Self.blockInset,
+                let style = look.paragraph(
+                    height: 24, first: MarkdownLook.blockInset, indent: MarkdownLook.blockInset, tail: MarkdownLook.blockInset,
                     before: neighbour(line.location - 1).hasPrefix(">") ? 0 : 13, after: neighbour(NSMaxRange(line)).hasPrefix(">") ? 0 : 13)
-                storage.addAttributes([.block: Block.quote.rawValue, .paragraphStyle: style, .font: NSFont.systemFont(ofSize: 15.5)], range: line)
+                storage.addAttributes([.block: Block.quote.rawValue, .paragraphStyle: style, .font: look.quote], range: line)
                 hide(found.range)
             }
         case "-", "*", "+":
@@ -186,9 +233,9 @@ struct MarkdownStyle {
             }
         default:
             if let found = first(Self.number) {
-                let width = (content as NSString).substring(with: found.range).size(withAttributes: [.font: Self.digits]).width
-                storage.addAttribute(.paragraphStyle, value: Self.paragraph(indent: width, before: 1, after: 1), range: line)
-                storage.addAttribute(.font, value: Self.digits, range: global(found.range))
+                let width = (content as NSString).substring(with: found.range).size(withAttributes: [.font: look.digits]).width
+                storage.addAttribute(.paragraphStyle, value: look.paragraph(indent: width / look.scale, before: 1, after: 1), range: line)
+                storage.addAttribute(.font, value: look.digits, range: global(found.range))
             }
         }
         inlineStyles(content, line: line, storage: storage, hide: hide)
@@ -201,7 +248,7 @@ struct MarkdownStyle {
         let marker = NSRange(location: start, length: found.range.length - lead.length)
         let indent = CGFloat(lead.length) * 4.5 + Self.widgetWidth
         let air: CGFloat = kind == .bullet ? 1 : 3
-        storage.addAttribute(.paragraphStyle, value: Self.paragraph(indent: indent, before: air, after: air), range: line)
+        storage.addAttribute(.paragraphStyle, value: look.paragraph(indent: indent, before: air, after: air), range: line)
         storage.addAttributes([.widget: kind.rawValue, .foregroundColor: Theme.secondary], range: marker)
     }
 
@@ -209,7 +256,7 @@ struct MarkdownStyle {
     private func taskFields(_ content: String, line: NSRange, storage: NSTextStorage, hide: (NSRange) -> Void) {
         let ns = content as NSString
         let whole = NSRange(location: 0, length: ns.length)
-        func show(_ label: FieldLabel, _ range: NSRange, _ color: NSColor) {
+        func show(_ label: FieldLabel, _ range: NSRange, _ color: PlatformColor) {
             storage.addAttributes([.date: label, .foregroundColor: color], range: NSRange(location: line.location + range.location, length: range.length))
         }
         for found in Self.priority.matches(in: content, range: whole) {
@@ -251,18 +298,16 @@ struct MarkdownStyle {
             return pattern.matches(in: content, range: local)
                 .filter { found in !code.contains { NSIntersectionRange($0, found.range).length > 0 } }
         }
-        func trait(_ trait: NSFontDescriptor.SymbolicTraits, _ range: NSRange) {
+        func trait(_ trait: MarkdownLook.Trait, _ range: NSRange) {
             storage.enumerateAttribute(.font, in: global(range)) { value, part, _ in
-                guard let font = value as? NSFont else { return }
-                let traits = font.fontDescriptor.symbolicTraits.union(trait)
-                let styled = NSFont(descriptor: font.fontDescriptor.withSymbolicTraits(traits), size: font.pointSize)
-                storage.addAttribute(.font, value: styled ?? font, range: part)
+                guard let font = value as? PlatformFont else { return }
+                storage.addAttribute(.font, value: MarkdownLook.adding(trait, to: font), range: part)
             }
         }
 
         for found in all(Self.code, when: "`") {
             code.append(found.range)
-            storage.addAttributes([.font: Self.mono, .pill: Theme.selection], range: global(found.range))
+            storage.addAttributes([.font: look.mono, .pill: Theme.selection], range: global(found.range))
             hide(found.range(at: 1))
             hide(found.range(at: 2))
         }
@@ -323,12 +368,12 @@ struct MarkdownStyle {
     private func link(_ target: LinkTarget, _ found: NSTextCheckingResult, embed: Bool, content: NSString, line: NSRange, storage: NSTextStorage) {
         let range = NSRange(location: found.range.location + line.location, length: found.range.length)
         storage.addAttributes([.target: target, .foregroundColor: Theme.accent], range: range)
-        if let font = storage.attribute(.font, at: range.location, effectiveRange: nil) as? NSFont, font.pointSize <= Self.size {
-            storage.addAttribute(.font, value: NSFont.systemFont(ofSize: font.pointSize, weight: .medium), range: range)
+        if let font = storage.attribute(.font, at: range.location, effectiveRange: nil) as? PlatformFont, font.pointSize <= look.size {
+            storage.addAttribute(.font, value: PlatformFont.systemFont(ofSize: font.pointSize, weight: .medium), range: range)
         }
         guard embed, let image = picture(target) else { return }
         // The picture is drawn in the space below the line it is named on.
-        storage.addAttributes([.picture: image, .paragraphStyle: Self.paragraph(after: Self.pictureSize(image).height + 14)], range: line)
+        storage.addAttributes([.picture: image, .paragraphStyle: look.paragraph(after: (Self.pictureSize(image).height + 14) / look.scale)], range: line)
         if content.trimmingCharacters(in: .whitespacesAndNewlines) == content.substring(with: found.range) {
             storage.addAttribute(.marker, value: true, range: range)
         }
@@ -353,8 +398,8 @@ struct MarkdownStyle {
         return [name, time].compactMap(\.self).joined(separator: " ")
     }
 
-    nonisolated static func pictureSize(_ image: NSImage, width: CGFloat = .infinity) -> NSSize {
+    nonisolated static func pictureSize(_ image: PlatformImage, width: CGFloat = .infinity) -> CGSize {
         let scale = min(1, min(width, 580) / max(image.size.width, 1), 460 / max(image.size.height, 1))
-        return NSSize(width: image.size.width * scale, height: image.size.height * scale)
+        return CGSize(width: image.size.width * scale, height: image.size.height * scale)
     }
 }

@@ -58,6 +58,7 @@ jobs:
       - run: brew install --quiet xcodegen
       - run: rustup target add aarch64-apple-darwin
       - run: scripts/build-core.sh
+        env: {TARGETS: aarch64-apple-darwin}
       - name: Test the app
         env:
           TEST_RUNNER_NOTER_REPORT_TIMING_ONLY: "1"
@@ -74,6 +75,29 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: {name: build-log, path: build.log}
+
+  iphone:
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with: {workspaces: core}
+      - run: brew install --quiet xcodegen
+      - run: rustup target add aarch64-apple-ios aarch64-apple-ios-sim
+      # The device build shows that the core compiles for it; the tests need only the simulator.
+      - run: scripts/build-core.sh
+        env: {TARGETS: aarch64-apple-ios aarch64-apple-ios-sim}
+      - name: Test the app in a simulator
+        run: |
+          DEVICE=$(xcrun simctl create "Noter CI" "iPhone 17")
+          export DEVICE
+          scripts/build-phone.sh test
+      - name: Keep the build log
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: {name: build-phone-log, path: build-phone.log}
 
   docs:
     runs-on: ubuntu-latest

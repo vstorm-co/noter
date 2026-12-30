@@ -60,6 +60,7 @@ nav:
   - Home: index.md
   - Use Noter:
       - Install: install.md
+      - iPhone and iCloud: iphone.md
       - Write: writing.md
       - Today and tasks: today.md
       - Calendar: calendar.md

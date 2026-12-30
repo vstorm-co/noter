@@ -1,0 +1,179 @@
+import NoterCore
+import Observation
+import UIKit
+import UniformTypeIdentifiers
+
+/// The path of an open note or board. The screens keep it, so a new name does not close them.
+@Observable
+final class FilePlace: Hashable {
+    fileprivate(set) var path: String
+    /// The name is written first in a note that was just made.
+    let isNew: Bool
+
+    init(_ path: String, isNew: Bool = false) { (self.path, self.isNew) = (path, isNew) }
+
+    nonisolated static func == (left: FilePlace, right: FilePlace) -> Bool { left === right }
+    nonisolated func hash(into hasher: inout Hasher) { hasher.combine(ObjectIdentifier(self)) }
+}
+
+/// What the iPhone app adds to the notes: tabs, screens on top of them, and the folder it may use.
+@Observable
+final class PhoneModel: NotesModel {
+    enum Tab: Hashable { case today, notes, boards }
+    enum Screen: Hashable { case note(FilePlace), board(FilePlace), all, folder(String), tag(String), trash }
+    enum Phase: Equatable { case starting, welcome, ready }
+
+    private(set) var phase = Phase.starting
+    /// Why the last folder could not be opened.
+    private(set) var folderProblem: String?
+    var tab = Tab.today
+    var today: [Screen] = []
+    var library: [Screen] = []
+    var boardScreens: [Screen] = []
+    var showsSettings = false
+    /// A file next to the notes, shown by the system.
+    var preview: URL?
+
+    @ObservationIgnored let store: VaultStore
+    @ObservationIgnored private var pauseTask = UIBackgroundTaskIdentifier.invalid
+
+    @ObservationIgnored private let versions: any VersionSource
+
+    init(store: VaultStore = VaultStore(), versions: any VersionSource = SystemVersions(), events: Events = Events(source: SystemEventSource())) {
+        (self.store, self.versions) = (store, versions)
+        super.init(events: events)
+    }
+
+    // MARK: The folder
+
+    func start() async {
+        guard phase == .starting else { return }
+        await open { try store.reopen() }
+    }
+
+    func createFolder() async { await open { try store.create(tr("Notes")) } }
+
+    func choose(_ url: URL) async {
+        await saveNow()
+        guard openDocuments.allSatisfy({ $0.conflict == nil }) else { return message = tr("Resolve the conflict in the open note first.") }
+        await open { try store.choose(url) }
+    }
+
+    private func open(_ find: () throws -> VaultStore.Opened?) async {
+        var found: VaultStore.Opened?
+        do {
+            found = try find()
+            guard let found else { return phase = .welcome }
+            let access = FileAccess(folder: found.url, coordinates: true, versions: versions) { [weak self] in Task { await self?.refresh() } }
+            try await connect(to: found.url, data: found.data, access: access)
+            store.keep(found)
+            (today, library, boardScreens, folderProblem, message) = ([], [], [], nil, nil)
+            phase = .ready
+            await reload()
+            await followSync()
+        } catch {
+            found.map(store.giveBack)
+            if vault != nil { return message = Self.explain(error) }
+            (phase, folderProblem) = (.welcome, Self.explain(error))
+        }
+    }
+
+    private static func explain(_ error: any Error) -> String {
+        switch error {
+        case VaultStore.Problem.notAllowed, CocoaError.fileNoSuchFile, CocoaError.fileReadNoSuchFile:
+            tr("The folder cannot be opened. It may have been moved or removed. Choose it again.")
+        case NoterError.Io(let detail): tr("File error: \(detail)")
+        case NoterError.Storage(let detail): tr("Database error on this iPhone: \(detail)")
+        default: error.localizedDescription
+        }
+    }
+
+    // MARK: Leaving and coming back
+
+    /// A presenter of a suspended app would make other apps wait, so it is only there while Noter is on screen.
+    func pause() async {
+        endPause()
+        pauseTask = UIApplication.shared.beginBackgroundTask { [weak self] in MainActor.assumeIsolated { self?.endPause() } }
+        await saveNow()
+        // Back on screen before the save was done.
+        if UIApplication.shared.applicationState == .background { access?.stop() }
+        endPause()
+    }
+
+    private func endPause() {
+        guard pauseTask != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(pauseTask)
+        pauseTask = .invalid
+    }
+
+    func resume() async {
+        guard phase == .ready else { return }
+        access?.start()
+        await refresh()
+        if reminders.problem != nil { await updateReminders() }
+        if events.isOn { events.refresh() }
+    }
+
+    // MARK: Screens
+
+    var screens: [Screen] {
+        get { switch tab { case .today: today; case .notes: library; case .boards: boardScreens } }
+        set { switch tab { case .today: today = newValue; case .notes: library = newValue; case .boards: boardScreens = newValue } }
+    }
+
+    func push(_ path: String, isNew: Bool = false) {
+        let place = FilePlace(path, isNew: isNew)
+        screens.append(notes.contains { $0.path == path && $0.board } ? .board(place) : .note(place))
+    }
+
+    override func moved(_ path: String, to new: String) {
+        for case .note(let place) in today + library + boardScreens where place.path == path { place.path = new }
+        for case .board(let place) in today + library + boardScreens where place.path == path { place.path = new }
+    }
+
+    func openBoard(_ path: String) async {
+        guard board?.path != path else { return }
+        await saveNow()
+        guard board?.conflict == nil else { return message = tr("Resolve the conflict in this board first.") }
+        guard let text = await attempt(.reading(path), { try $0.read(path: path) }) else { return }
+        board = Document(path: path, text: text)
+    }
+
+    /// A new note in the folder on screen, from the template of that folder.
+    func create(title: String = tr("Untitled")) async {
+        let folder = if case .folder(let folder) = screens.last { folder } else { "" }
+        let standard = Self.addsStandardProperties
+        guard let path = await attempt(.writing([folder]), { try $0.createNote(folder: folder, title: title, start: .ofFolder, standard: standard) }) else { return }
+        await reload()
+        push(path, isNew: true)
+    }
+
+    func createBoard(_ name: String) async { if let path = await newBoard(name) { push(path) } }
+
+    /// `source` is the file with the link.
+    func open(_ target: LinkTarget, from source: String) async {
+        if !target.wiki, let url = URL(string: target.name), let scheme = url.scheme {
+            // A note may come from anyone, so it can only open web pages and mail.
+            if ["http", "https", "mailto"].contains(scheme.lowercased()) { await UIApplication.shared.open(url) }
+            return
+        }
+        guard let vault, let found = await attempt({ try $0.resolveLink(from: source, target: target.name, wiki: target.wiki) }) else { return }
+        if let found, found.lowercased().hasSuffix(".md") {
+            push(found)
+        } else if let found {
+            preview = vault.appending(path: found)
+        } else if target.wiki {
+            await create(title: target.name)
+        } else {
+            message = tr("There is no such file: \(target.name)")
+        }
+    }
+
+    func openMeetingNote(for event: CalendarEvent) async {
+        if let path = meetingNote(for: event) { return push(path) }
+        if let path = await newNote(in: tr("Meetings"), title: event.noteTitle, text: event.noteText) { push(path) }
+    }
+
+    /// Notes with a tag or one below it.
+    func notes(tagged tag: String) -> [NoteSummary] { notes.filter { !$0.board && $0.has(tag: tag) } }
+}

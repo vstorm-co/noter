@@ -129,13 +129,6 @@ final class CaretView: NSView {
     override func hitTest(_ point: NSPoint) -> NSView? { nil }
 }
 
-extension NSLayoutManager {
-    /// The baseline that leaves the same room above and below the letters of a line.
-    func middleBaseline(of font: NSFont, height: CGFloat) -> CGFloat {
-        height - defaultLineHeight(for: font) + defaultBaselineOffset(for: font) - (height - (font.ascender - font.descender)) / 2
-    }
-}
-
 /// A text view with `CaretView` in place of the system caret.
 class CaretTextView: NSTextView {
     let caret = CaretView()

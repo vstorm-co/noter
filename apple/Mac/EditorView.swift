@@ -65,7 +65,7 @@ struct EditorView<Header: View, Footer: View>: NSViewRepresentable {
         coordinator.textView.onAttach = onAttach
         coordinator.textView.onRecord = onRecord
         coordinator.textView.completions = completions
-        coordinator.picture = picture
+        coordinator.engine.picture = picture
         // Both follow the document on their own; building them again would cost time on every key.
         if !coordinator.isShowing(document) { coordinator.column.set(header: AnyView(header()), footer: AnyView(footer())) }
         coordinator.show(document.body, of: document)
@@ -77,31 +77,23 @@ struct EditorView<Header: View, Footer: View>: NSViewRepresentable {
     }
 }
 
-final class EditorCoordinator: NSObject, NSTextViewDelegate, @preconcurrency NSLayoutManagerDelegate, @preconcurrency NSTextStorageDelegate {
+final class EditorCoordinator: NSObject, NSTextViewDelegate {
     let textView: MarkdownTextView
     let column: EditorColumn
-    private let layout = MarkdownLayoutManager()
-    private let storage = NSTextStorage()
+    let engine = MarkdownEngine(width: EditorColumn.widest)
+    private var storage: NSTextStorage { engine.storage }
     private var shown: ObjectIdentifier?
     /// What the editor last reported, so its own change is recognised without comparing the whole note.
     private var reported = ""
-    private var replacing = false
     var onChange: (String) -> Void = { _ in }
     var onScroll: (CGFloat) -> Void = { _ in }
-    var picture: (LinkTarget, @escaping @MainActor () -> Void) -> NSImage? = { _, _ in nil }
 
     override init() {
-        let container = NSTextContainer(size: NSSize(width: EditorColumn.widest, height: CGFloat.greatestFiniteMagnitude))
-        container.widthTracksTextView = true
-        container.lineFragmentPadding = 0
-        layout.addTextContainer(container)
-        storage.addLayoutManager(layout)
-        textView = MarkdownTextView(frame: .zero, textContainer: container)
+        textView = MarkdownTextView(frame: .zero, textContainer: engine.container)
         column = EditorColumn(textView: textView)
         super.init()
-        storage.delegate = self
-        layout.delegate = self
-        layout.allowsNonContiguousLayout = true
+        engine.renumbered = { [weak self] in self?.textView.renumbered }
+        engine.onRestyle = { [weak self] in self?.column.needsLayout = true }
         textView.delegate = self
         textView.isVerticallyResizable = true
         textView.isHorizontallyResizable = false
@@ -150,105 +142,27 @@ final class EditorCoordinator: NSObject, NSTextViewDelegate, @preconcurrency NSL
         reported = text
         textView.slash.close()
         let caret = textView.selectedRange()
-        replacing = true
-        layout.active = NSRange(location: NSNotFound, length: 0)
-        layout.revealedWidget = nil
+        engine.replacing = true
+        engine.forgetCaret()
         textView.string = text
         let location = isNew ? 0 : min(caret.location, (text as NSString).length)
         textView.setSelectedRange(NSRange(location: location, length: 0))
         textView.undoManager?.removeAllActions()
-        replacing = false
+        engine.replacing = false
         if isNew { column.scrollToTop() }
         updateActive()
         column.needsLayout = true
     }
 
-    // MARK: Styling
-
-    private var style: MarkdownStyle {
-        MarkdownStyle { [weak self] target in
-            guard let self else { return nil }
-            return picture(target) { [weak self] in self?.restyleLines(naming: target) }
-        }
-    }
-
-    func textStorage(_ storage: NSTextStorage, didProcessEditing edited: NSTextStorageEditActions, range: NSRange, changeInLength delta: Int) {
-        guard edited.contains(.editedCharacters) else { return }
-        let text = storage.mutableString
-        guard text.length > 0 else { return }
-        if let moved = textView.renumbered { return moved.forEach { style.apply(to: storage, in: $0) } }
-        // Blocks and headings also depend on the line before and after them.
-        var lines = text.lineRange(for: range)
-        if lines.location > 0 { lines = NSUnionRange(lines, text.lineRange(for: NSRange(location: lines.location - 1, length: 0))) }
-        if NSMaxRange(lines) < text.length { lines = NSUnionRange(lines, text.lineRange(for: NSRange(location: NSMaxRange(lines), length: 0))) }
-        let whole = NSRange(location: 0, length: text.length)
-        // A changed fence decides how everything below it looks.
-        let after = NSMaxRange(lines)
-        let wasFenced = after < text.length && fenced(before: after, in: text)
-        style.apply(to: storage, in: lines)
-        // The line being written has its full height from the start, so the first letter does not move anything.
-        if NSMaxRange(range) < text.length {
-            let line = text.lineRange(for: NSRange(location: NSMaxRange(range), length: 0))
-            if line.length == 1, storage.attribute(.block, at: line.location, effectiveRange: nil) == nil, !replacing {
-                storage.addAttribute(.paragraphStyle, value: MarkdownStyle.plain, range: line)
-            }
-        }
-        let now = storage.attribute(.fence, at: NSMaxRange(lines) - 1, effectiveRange: nil) as? Bool == true
-        if after < text.length, wasFenced != now {
-            style.apply(to: storage, in: NSRange(location: after, length: whole.length - after))
-        }
-    }
-
-    /// How the first line after the edit was styled, before this edit.
-    private func fenced(before location: Int, in text: NSString) -> Bool {
-        let line = text.lineRange(for: NSRange(location: location, length: 0))
-        let content = text.substring(with: line).drop { $0 == " " || $0 == "\t" }
-        let state = storage.attribute(.fence, at: line.location, effectiveRange: nil) as? Bool == true
-        return content.hasPrefix("```") || content.hasPrefix("~~~") ? !state : state
-    }
-
-    private func restyleLines(naming target: LinkTarget) {
-        var lines: [NSRange] = []
-        let text = storage.mutableString
-        storage.enumerateAttribute(.target, in: NSRange(location: 0, length: storage.length)) { value, range, _ in
-            guard let found = value as? LinkTarget, found.name == target.name else { return }
-            lines.append(text.lineRange(for: range))
-        }
-        storage.beginEditing()
-        lines.forEach { style.apply(to: storage, in: $0) }
-        storage.endEditing()
-        column.needsLayout = true
-    }
-
     // MARK: Hidden markers
 
-    /// Shows the markers of the paragraph with the caret and hides the previous one's.
     private func updateActive() {
-        let text = storage.mutableString
         let focused = textView.window?.firstResponder === textView
-        let next = focused ? text.lineRange(for: textView.selectedRange()) : NSRange(location: NSNotFound, length: 0)
-        var widget: NSRange?
-        let caret = textView.selectedRange()
-        if focused, caret.length == 0, caret.location > 0, caret.location < storage.length {
-            var range = NSRange()
-            let here = storage.attribute(.widget, at: caret.location, longestEffectiveRange: &range, in: next)
-            if here != nil, caret.location > range.location { widget = range }
-        }
-        guard next != layout.active || widget != layout.revealedWidget else { return }
-        let previous = layout.active
-        layout.active = next
-        layout.revealedWidget = widget
-        for range in [previous, next] where range.location != NSNotFound {
-            let valid = NSIntersectionRange(range, NSRange(location: 0, length: storage.length))
-            guard valid.length > 0 else { continue }
-            layout.invalidateGlyphs(forCharacterRange: valid, changeInLength: 0, actualCharacterRange: nil)
-            layout.invalidateLayout(forCharacterRange: valid, actualCharacterRange: nil)
-        }
-        textView.needsDisplay = true
+        if engine.updateActive(caret: textView.selectedRange(), focused: focused) { textView.needsDisplay = true }
     }
 
     func textViewDidChangeSelection(_ notification: Notification) {
-        guard !replacing else { return }
+        guard !engine.replacing else { return }
         updateActive()
         textView.refreshSlash()
     }
@@ -256,93 +170,10 @@ final class EditorCoordinator: NSObject, NSTextViewDelegate, @preconcurrency NSL
     /// Otherwise the line after a heading would start with the caret of a heading.
     func textView(_ view: NSTextView, shouldChangeTypingAttributes old: [String: Any], toAttributes new: [NSAttributedString.Key: Any]) -> [NSAttributedString.Key: Any] { MarkdownStyle.base }
 
-    func layoutManager(_ manager: NSLayoutManager, shouldGenerateGlyphs glyphs: UnsafePointer<CGGlyph>, properties: UnsafePointer<NSLayoutManager.GlyphProperty>, characterIndexes: UnsafePointer<Int>, font: NSFont, forGlyphRange range: NSRange) -> Int {
-        var changed = false
-        var result = Array(UnsafeBufferPointer(start: properties, count: range.length))
-        // Most text has none of these attributes, and asking for each character is felt in long lists.
-        var plainUntil = 0
-        for i in 0..<range.length where characterIndexes[i] >= plainUntil {
-            let at = characterIndexes[i]
-            var (widget, date, marker) = (NSRange(), NSRange(), NSRange())
-            let isWidget = storage.attribute(.widget, at: at, effectiveRange: &widget) != nil
-            let label = storage.attribute(.date, at: at, effectiveRange: &date) as? FieldLabel
-            let isDate = label != nil
-            let isMarker = storage.attribute(.marker, at: at, effectiveRange: &marker) != nil
-            if isWidget {
-                guard layout.revealedWidget?.contains(at) != true else { continue }
-                let isFirst = at == widget.location || storage.attribute(.widget, at: at - 1, effectiveRange: nil) == nil
-                result[i] = isFirst ? .controlCharacter : .null
-                changed = true
-            } else if !isDate, !isMarker {
-                plainUntil = min(NSMaxRange(widget), NSMaxRange(date), NSMaxRange(marker))
-            } else if layout.active.location != NSNotFound, layout.active.contains(at) {
-                continue
-            } else if isDate {
-                // The emoji has a font of its own, so one label can cover several ranges.
-                let isFirst = at == date.location && (at == 0 || storage.attribute(.date, at: at - 1, effectiveRange: nil) as? FieldLabel != label)
-                result[i] = isFirst ? .controlCharacter : .null
-                changed = true
-            } else {
-                // A hidden character that opens a line has to stay in it, or the line loses its spacing.
-                result[i] = startsLine(at) ? .controlCharacter : .null
-                changed = true
-            }
-        }
-        guard changed else { return 0 }
-        manager.setGlyphs(glyphs, properties: result, characterIndexes: characterIndexes, font: font, forGlyphRange: range)
-        return range.length
-    }
-
-    private func startsLine(_ at: Int) -> Bool {
-        at == 0 || storage.mutableString.character(at: at - 1) == 10
-    }
-
-    /// Hidden at the start of a line, with nothing drawn in its place.
-    private func isHidden(_ at: Int) -> Bool {
-        storage.attribute(.marker, at: at, effectiveRange: nil) != nil && startsLine(at) && !layout.active.contains(at)
-    }
-
-    func layoutManager(_ manager: NSLayoutManager, shouldUse action: NSLayoutManager.ControlCharacterAction, forControlCharacterAt index: Int) -> NSLayoutManager.ControlCharacterAction {
-        let drawn = storage.attribute(.widget, at: index, effectiveRange: nil) ?? storage.attribute(.date, at: index, effectiveRange: nil)
-        return drawn == nil && !isHidden(index) ? action : .whitespace
-    }
-
-    func layoutManager(_ manager: NSLayoutManager, boundingBoxForControlGlyphAt glyph: Int, for container: NSTextContainer, proposedLineFragment proposed: NSRect, glyphPosition position: NSPoint, characterIndex index: Int) -> NSRect {
-        let width = if let label = storage.attribute(.date, at: index, effectiveRange: nil) as? FieldLabel {
-            MarkdownLayoutManager.dateWidth(label)
-        } else {
-            storage.attribute(.widget, at: index, effectiveRange: nil) == nil ? 0 : MarkdownStyle.widgetWidth
-        }
-        return NSRect(x: position.x, y: 0, width: width, height: proposed.height)
-    }
-
-    /// AppKit puts the extra height of a line above the text; half of it belongs below.
-    func layoutManager(_ manager: NSLayoutManager, shouldSetLineFragmentRect rect: UnsafeMutablePointer<NSRect>, lineFragmentUsedRect used: UnsafeMutablePointer<NSRect>, baselineOffset: UnsafeMutablePointer<CGFloat>, in container: NSTextContainer, forGlyphRange glyphs: NSRange) -> Bool {
-        let at = manager.characterIndexForGlyph(at: glyphs.location)
-        guard at < storage.length, let font = storage.attribute(.font, at: at, effectiveRange: nil) as? NSFont,
-              let style = storage.attribute(.paragraphStyle, at: at, effectiveRange: nil) as? NSParagraphStyle else { return false }
-        if storage.attribute(.picture, at: at, effectiveRange: nil) != nil, isHidden(at) {
-            // Only the picture shows, so its hidden name takes no room.
-            rect.pointee.size.height -= style.minimumLineHeight - 1
-            used.pointee.size.height = 1
-            baselineOffset.pointee = 1
-            return true
-        }
-        if storage.mutableString.character(at: at) == 10 {
-            // AppKit puts the baseline of an empty line lower than that of a line with letters, and the caret would show it.
-            baselineOffset.pointee = manager.middleBaseline(of: font, height: style.minimumLineHeight)
-            return true
-        }
-        let extra = style.minimumLineHeight - (font.ascender - font.descender)
-        guard extra > 0 else { return false }
-        baselineOffset.pointee -= extra / 2
-        return true
-    }
-
     // MARK: Changes
 
     func textDidChange(_ notification: Notification) {
-        guard !replacing else { return }
+        guard !engine.replacing else { return }
         reported = textView.string
         onChange(reported)
         textView.openSlash()

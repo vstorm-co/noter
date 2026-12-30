@@ -1,0 +1,314 @@
+import NoterCore
+import SwiftUI
+
+struct NoteScreen: View {
+    let model: PhoneModel
+    let place: FilePlace
+    @State private var editor = EditorProxy()
+    @State private var linking = false
+    @State private var showsProperties = false
+    @State private var showsHistory = false
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        Group {
+            if let document = model.document, document.path == place.path {
+                if let conflict = document.conflict {
+                    ConflictScreen(title: tr("This note was changed in two places"), conflict: conflict) { text in Task { await model.resolveConflict(in: document, with: text) } }
+                } else {
+                    note(document)
+                }
+            } else {
+                Unopened(model: model, path: place.path, blocking: model.document)
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        // Also behind the keyboard and the buttons above it.
+        .background { Color(\.content).ignoresSafeArea() }
+        .navigationTitle("").navigationBarTitleDisplayMode(.inline).toolbar(.hidden, for: .tabBar)
+        .task(id: "\(place.path)|\(model.waiting.contains(place.path))") { await model.show(place.path) }
+        .onDisappear { Task { await model.saveNow() } }
+        .sheet(isPresented: $linking) {
+            NotePicker(model: model) { note in
+                Task {
+                    guard let target = await model.attempt({ try $0.linkTarget(path: note.path) }) else { return }
+                    editor.insert("[[\(target)]]")
+                    editor.focus()
+                }
+            }
+        }
+        .sheet(isPresented: $showsProperties) { if let document = model.document { PropertiesSheet(model: model, document: document) } }
+        .sheet(isPresented: $showsHistory) { HistorySheet(model: model) }
+    }
+
+    private func note(_ document: Document) -> some View {
+        NoteEditor(
+            document: document, proxy: editor,
+            onChange: { model.edited($0) },
+            onOpen: { target in Task { await model.open(target, from: document.path) } },
+            onLink: { linking = true },
+            picture: { model.picture($0, ready: $1) },
+            header: { NoteHeader(model: model, document: document, isNew: place.isNew, showsProperties: $showsProperties) { editor.focus() } },
+            footer: { Backlinks(model: model, document: document) }
+        )
+        .ignoresSafeArea(.container, edges: .bottom)
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) {
+                Menu(tr("More"), systemImage: "ellipsis") {
+                    Button(tr("Properties"), systemImage: "list.bullet.rectangle") { showsProperties = true }
+                    Button(tr("Version history"), systemImage: "clock.arrow.circlepath") { showsHistory = true }
+                    MoveMenu(model: model, path: document.path)
+                    if let file = model.vault?.appending(path: document.path) { ShareLink(item: file) { Label(tr("Share"), systemImage: "square.and.arrow.up") } }
+                    Divider()
+                    Button(tr("Move to Trash"), systemImage: "trash", role: .destructive) { dismiss(); Task { await model.delete(document.path) } }
+                }
+            }
+        }
+    }
+}
+
+/// A file that is not on screen yet, or cannot be.
+struct Unopened: View {
+    let model: PhoneModel
+    let path: String
+    /// Another open file. Its conflict has to be settled before this one opens.
+    let blocking: Document?
+    @State private var isLate = false
+
+    var body: some View {
+        ZStack {
+            // Without any view here the tasks that open the file would not start.
+            Color(\.content)
+            if model.waiting.contains(path) {
+                EmptyPlace(symbol: "icloud.and.arrow.down", title: tr("Downloading"), detail: tr("“\(PhoneModel.title(of: path))” opens here as soon as it is on this iPhone."))
+            } else if let blocking, blocking.conflict != nil {
+                EmptyPlace(symbol: "exclamationmark.triangle", title: tr("Resolve the conflict in “\(blocking.title)” first."), action: (tr("Open \(blocking.title)"), { model.push(blocking.path) }))
+            } else if isLate {
+                EmptyPlace(symbol: "doc.questionmark", title: tr("“\(PhoneModel.title(of: path))” is not here any more."), detail: tr("It may have been moved, renamed or deleted on another device."))
+            }
+        }
+        .frame(maxHeight: .infinity)
+        // Opening takes a moment, which is no reason to show an empty place.
+        .task(id: path) { isLate = false; try? await Task.sleep(for: .seconds(1)); isLate = !Task.isCancelled }
+    }
+}
+
+private struct NoteHeader: View {
+    let model: PhoneModel
+    let document: Document
+    let isNew: Bool
+    @Binding var showsProperties: Bool
+    let onReturn: () -> Void
+    @State private var title = ""
+    @FocusState private var naming: Bool
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            TextField(tr("Title"), text: $title, axis: .vertical).font(.title.weight(.bold)).focused($naming).submitLabel(.next)
+                .accessibilityAddTraits(.isHeader)
+                .onChange(of: title) {
+                    // A field of several lines puts Return into the text.
+                    guard title.contains("\n") else { return }
+                    title = title.replacing("\n", with: "")
+                    // The field takes the keyboard away after this update when it is told first.
+                    onReturn()
+                }
+                .onChange(of: naming) {
+                    if naming {
+                        if isNew, title == tr("Untitled") { Task { UIApplication.shared.sendAction(#selector(UIResponder.selectAll), to: nil, from: nil, for: nil) } }
+                    } else {
+                        rename()
+                    }
+                }
+            properties
+        }
+        .foregroundStyle(Color(\.text)).tint(Color(\.accent))
+        .onChange(of: document.path, initial: true) { title = document.title }
+        .task { if isNew, document.body.isEmpty { naming = true } }
+        .onDisappear(perform: rename)
+    }
+
+    private func rename() {
+        let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !name.isEmpty, name != document.title else { return title = document.title }
+        Task {
+            await model.move(document.path, to: document.folder, title: name)
+            title = document.title
+        }
+    }
+
+    @ViewBuilder private var properties: some View {
+        let read = readProperties(text: document.frontmatter)
+        if read.error != nil || !read.properties.isEmpty {
+            Button { showsProperties = true } label: {
+                FlowLayout {
+                    if read.error != nil {
+                        Pill(symbol: "exclamationmark.triangle", text: tr("Properties cannot be read"))
+                    } else {
+                        ForEach(read.properties, id: \.name) { property in
+                            if property.isTags {
+                                ForEach(property.values, id: \.self) { Pill(text: "#" + $0) }
+                            } else if let value = property.values.first, !value.isEmpty, property.kind != .other {
+                                switch property.kind {
+                                case .date: Pill(symbol: "calendar", text: "\(property.title) \(Day.label(value))")
+                                case .checkbox: Pill(symbol: value == "true" ? "checkmark.square" : "square", text: property.title)
+                                default: Pill(text: "\(property.title): \(property.values.joined(separator: ", "))")
+                                }
+                            }
+                        }
+                        if read.properties.allSatisfy(\.values.isEmpty) { Pill(symbol: "list.bullet", text: tr("Properties")) }
+                    }
+                }
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).accessibilityLabel(tr("Properties")).accessibilityHint(tr("Edit properties"))
+        }
+    }
+}
+
+private struct Backlinks: View {
+    let model: PhoneModel
+    let document: Document
+
+    var body: some View {
+        if let links = document.info?.backlinks, !links.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(tr("Linked from")).font(.footnote.weight(.semibold)).foregroundStyle(Color(\.secondary)).padding(.bottom, 4).accessibilityAddTraits(.isHeader)
+                ForEach(links, id: \.path) { note in
+                    Button { model.push(note.path) } label: {
+                        Label(note.title, systemImage: "arrow.turn.up.left").lineLimit(1).frame(maxWidth: .infinity, minHeight: 44, alignment: .leading).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).overlay(alignment: .top) { Color(\.line).frame(height: 1) }
+                }
+            }
+            .foregroundStyle(Color(\.text))
+        }
+    }
+}
+
+// MARK: Conflicts
+
+/// Both versions of the places that differ. Nothing is written until each has an answer.
+struct ConflictScreen: View {
+    let title: String
+    let conflict: SaveConflict
+    let onResolve: (String) -> Void
+    @State private var choices: [Int: SaveConflict.Choice] = [:]
+
+    private var open: Int {
+        conflict.chunks.indices.count { index in if case .conflict = conflict.chunks[index] { choices[index] == nil } else { false } }
+    }
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 16) {
+                Text(title).font(.title2.weight(.bold)).accessibilityAddTraits(.isHeader)
+                Text(conflict.detail).foregroundStyle(Color(\.secondary))
+                ForEach(Array(conflict.chunks.enumerated()), id: \.offset) { index, chunk in
+                    switch chunk {
+                    case .agreed(let text): Text(text).foregroundStyle(Color(\.secondary)).lineLimit(5)
+                    case .conflict(_, let ours, let theirs):
+                        VStack(alignment: .leading, spacing: 10) {
+                            side(conflict.names.ours, ours, index, .ours)
+                            side(conflict.names.theirs, theirs, index, .theirs)
+                            choice(tr("Keep Both"), index, .both).padding(.horizontal, 14).background(Color(\.block), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+                        }
+                    }
+                }
+            }
+            .frame(maxWidth: 640, alignment: .leading).padding(20).frame(maxWidth: .infinity)
+        }
+        .safeAreaInset(edge: .bottom) {
+            Button(open == 0 ? tr("Save") : tr("Left to choose: \(open)")) { onResolve(SaveConflict.text(conflict.chunks, choices)) }
+                .buttonStyle(WideButton()).disabled(open > 0).opacity(open > 0 ? 0.5 : 1).padding(.horizontal, 20).padding(.bottom, 8)
+        }
+        .onChange(of: conflict) { choices = [:] }
+    }
+
+    private func side(_ name: String, _ text: String, _ index: Int, _ choice: SaveConflict.Choice) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            self.choice(name, index, choice)
+            Text(text.isEmpty ? tr("deleted text") : text).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .padding(.horizontal, 14).padding(.bottom, 14)
+        .background(choices[index] == choice ? Color(\.added) : Color(\.block), in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+    }
+
+    private func choice(_ name: String, _ index: Int, _ choice: SaveConflict.Choice) -> some View {
+        let chosen = choices[index] == choice
+        return Button { choices[index] = choice } label: {
+            HStack {
+                Text(name).font(.subheadline.weight(.semibold))
+                Spacer()
+                Image(systemName: chosen ? "checkmark.circle.fill" : "circle").foregroundStyle(Color(chosen ? \.accent : \.ring))
+            }
+            .frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain).accessibilityAddTraits(chosen ? .isSelected : [])
+    }
+}
+
+// MARK: History
+
+private struct HistorySheet: View {
+    let model: PhoneModel
+    @State private var versions: [Version]?
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            List(versions ?? [], id: \.id) { version in
+                NavigationLink {
+                    VersionScreen(model: model, version: version) { dismiss() }
+                } label: {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text(version.when)
+                        Text(version.reason.name).font(.subheadline).foregroundStyle(Color(\.secondary))
+                    }
+                    .frame(minHeight: 44)
+                }
+                .listRow()
+            }
+            .pageList()
+            .overlay { if versions?.isEmpty == true { EmptyPlace(symbol: "clock.arrow.circlepath", title: tr("No earlier versions"), detail: tr("Earlier versions appear after the first change to this note.")) } }
+            .navigationTitle(tr("Version history")).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("Close")) { dismiss() } } }
+        }
+        .foregroundStyle(Color(\.text)).tint(Color(\.accent)).task { versions = await model.versions() }
+    }
+}
+
+private struct VersionScreen: View {
+    let model: PhoneModel
+    let version: Version
+    let onRestored: () -> Void
+    @State private var lines: [DiffLine] = []
+
+    var body: some View {
+        ScrollView {
+            LazyVStack(alignment: .leading, spacing: 0) {
+                Text(tr("What changed since this version")).font(.subheadline).foregroundStyle(Color(\.secondary)).padding(.horizontal, 20).padding(.vertical, 12)
+                ForEach(Array(DiffRow.folded(lines).enumerated()), id: \.offset) { _, row in
+                    switch row {
+                    case .gap(let count): Text(tr("Unchanged lines: \(count)")).font(.footnote).foregroundStyle(Color(\.secondary)).padding(.horizontal, 20).padding(.vertical, 8)
+                    case .line(let line):
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text(line.kind == .added ? "+" : line.kind == .removed ? "−" : " ").monospaced()
+                                .accessibilityLabel(line.kind == .added ? tr("Added") : line.kind == .removed ? tr("Removed") : tr("Unchanged"))
+                            Text(line.text.isEmpty ? " " : line.text).strikethrough(line.kind == .removed).frame(maxWidth: .infinity, alignment: .leading)
+                        }
+                        .foregroundStyle(Color(line.kind == .added ? \.text : \.secondary)).padding(.horizontal, 20).padding(.vertical, 6)
+                        .background(line.kind == .same ? .clear : Color(line.kind == .added ? \.added : \.removed))
+                    }
+                }
+            }
+        }
+        .background(Color(\.content)).navigationTitle(version.when).navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+            ToolbarItem(placement: .confirmationAction) {
+                Button(tr("Restore")) { Task { await model.restore(version: version.id); onRestored() } }.disabled(lines.allSatisfy { $0.kind == .same })
+            }
+        }
+        .task { lines = await model.diff(version: version.id) }
+    }
+}

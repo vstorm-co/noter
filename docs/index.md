@@ -13,6 +13,5 @@ A fast notebook for the Mac. Your notes are plain Markdown files in a folder you
 
 !!! warning "Early version"
 
-    Keep a backup of your notes. "Noter" is a working name. iCloud and the iPhone app
-    are planned and not built yet: see the
+    Keep a backup of your notes. "Noter" is a working name. What comes next is in the
     [plan](https://github.com/vstorm-co/noter/blob/main/docs/PLAN.md).

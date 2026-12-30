@@ -180,7 +180,8 @@ struct BoardTests {
         state.readText()
 
         // A note made from a card is linked in it and opens next to the board.
-        await state.createNote(from: try #require(state.card("card Raz#1")))
+        let card = try #require(state.card("card Raz#1"))
+        await model.show(try #require(await state.createNote(from: card)))
         #expect(model.document?.path == "Raz.md" && model.noteBeside && model.place == .board("Praca.md"))
         #expect(state.columns[0].cards.last?.card.text == "[[Raz]]")
         await model.saveNow()

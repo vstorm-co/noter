@@ -416,3 +416,51 @@ fn cards_know_the_notes_they_link_to() {
     assert_eq!((notes[0].target.as_str(), notes[0].path.as_str()), ("plan", "Plan.md"));
     assert_eq!((notes[0].preview.as_str(), notes[0].properties[0].values[0].as_str()), ("Pierwsza wersja", "szkic"));
 }
+
+/// iCloud Drive may keep `.Plan.md.icloud` in place of a file that is not on this device.
+#[test]
+fn a_note_that_is_not_downloaded_is_never_taken_for_a_deleted_one() {
+    let s = Setup::new(&[("plan.md", "old text\n"), ("sub/.new.md.icloud", "placeholder")]);
+    assert_eq!(s.noter.waiting_notes(), ["sub/new.md"]);
+    assert!(s.noter.notes().unwrap().iter().any(|n| n.path == "sub/new.md" && !n.readable));
+
+    fs::rename(s.vault.path().join("plan.md"), s.data.path().join("cloud")).unwrap();
+    put(s.vault.path(), ".plan.md.icloud", "placeholder");
+    assert_eq!(s.noter.refresh().unwrap(), Vec::<String>::new());
+    assert_eq!(s.noter.waiting_notes(), ["plan.md", "sub/new.md"]);
+    assert_eq!(s.found("old"), ["plan"]);
+    let refused = |result: Result<(), NoterError>| assert!(matches!(result, Err(NoterError::NotDownloaded { .. })));
+    refused(s.noter.read("plan.md".into()).map(drop));
+    // The note exists elsewhere, so neither unsaved writing nor a new note may take its place.
+    refused(s.noter.save("plan.md".into(), "old text\n".into(), "mine\n".into()).map(drop));
+    refused(s.noter.rename_note("plan.md".into(), String::new(), "Other".into()).map(drop));
+    refused(s.noter.delete("plan.md".into()).map(drop));
+    assert_eq!(s.noter.create_note(String::new(), "plan".into(), NewNote::Empty, false).unwrap(), "plan 2.md");
+
+    fs::remove_file(s.vault.path().join(".plan.md.icloud")).unwrap();
+    put(s.vault.path(), "plan.md", "changed on the other device\n");
+    assert_eq!(s.noter.refresh().unwrap(), ["plan.md"]);
+    assert_eq!(s.noter.waiting_notes(), ["sub/new.md"]);
+    assert_eq!(s.noter.versions("plan.md".into()).unwrap()[0].reason, VersionReason::OutsideChange);
+}
+
+#[test]
+fn a_version_set_aside_by_a_sync_service_is_merged_or_becomes_a_conflict() {
+    let s = Setup::new(&[("a.md", "one\ntwo\nthree\n")]);
+    let merged = s.noter.merge_version("a.md".into(), "one\nthree\nfour\n".into()).unwrap();
+    assert_eq!(merged, SaveOutcome::Merged { text: "one\ntwo\nthree\nfour\n".into() });
+    assert_eq!(s.disk("a.md"), "one\ntwo\nthree\nfour\n");
+
+    let other = "one\nTWO\nthree\nfour\n";
+    let SaveOutcome::Conflict { on_disk, chunks } = s.noter.merge_version("a.md".into(), other.into()).unwrap() else {
+        panic!("both sides changed the second line")
+    };
+    assert_eq!((on_disk.as_str(), chunks.len()), ("one\ntwo\nthree\nfour\n", 3));
+    assert_eq!(s.disk("a.md"), on_disk);
+    // Whatever the user decides, the other version can be brought back.
+    let versions = s.noter.versions("a.md".into()).unwrap();
+    assert_eq!(versions[0].reason, VersionReason::Unsaved);
+    s.noter.restore_version("a.md".into(), versions[0].id).unwrap();
+    assert_eq!(s.disk("a.md"), other);
+    assert_eq!(s.noter.merge_version("a.md".into(), other.into()).unwrap(), SaveOutcome::Saved);
+}

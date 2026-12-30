@@ -1,0 +1,88 @@
+import NoterCore
+import SwiftUI
+
+struct SettingsScreen: View {
+    let model: PhoneModel
+    @AppStorage(Language.key) private var language = Language.en.rawValue
+    @AppStorage(Preference.appearance) private var appearance = "system"
+    @AppStorage(Preference.textSize) private var textSize = PhoneText.standard
+    @AppStorage(Preference.standardProperties) private var standard = true
+    @State private var choosing = false
+    @State private var showsNotices = false
+    @Environment(\.dismiss) private var dismiss
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        NavigationStack {
+            Form {
+                Section {
+                    Picker(tr("Language"), selection: $language) { ForEach(Language.allCases) { Text($0.name).tag($0.rawValue) } }
+                        .onChange(of: language) { Language.current.apply() }
+                    Picker(tr("Theme"), selection: $appearance) {
+                        Text(tr("Same as system")).tag("system")
+                        Text(tr("Light")).tag("light")
+                        Text(tr("Dark")).tag("dark")
+                    }
+                } footer: { Text(tr("System menus change after Noter is opened again.")) }
+                Section {
+                    Picker(tr("Text size"), selection: $textSize) { ForEach(PhoneText.sizes, id: \.self) { Text("\(Int($0))").tag($0) } }.pickerStyle(.segmented)
+                    Text(tr("A note looks like this.")).font(.system(size: PhoneText.scale(textSize, typeSize) * MarkdownStyle.size)).padding(.vertical, 6)
+                } header: { Text(tr("Text size")) } footer: { Text(tr("It also follows the text size of the iPhone.")) }
+                Section {
+                    Toggle(tr("Remind me about tasks with a time"), isOn: Binding(get: { model.reminders.isOn }, set: { on in
+                        Task {
+                            await model.reminders.turn(on: on)
+                            await model.updateReminders()
+                        }
+                    }))
+                    if let problem = model.reminders.problem { ReminderProblem(problem: problem) }
+                } header: { Text(tr("Reminders")) }
+                Section {
+                    Toggle(tr("Show events from my calendars"), isOn: Binding(get: { model.events.isOn }, set: { on in Task { await model.events.turn(on: on) } }))
+                    if model.events.isOn {
+                        if model.events.denied { CalendarProblem() }
+                        ForEach(model.events.calendars) { calendar in
+                            Toggle(isOn: Binding(get: { !model.events.hidden.contains(calendar.id) }, set: { model.events.show(calendar, $0) })) {
+                                Text(calendar.title)
+                                Text(calendar.account)
+                            }
+                        }
+                    }
+                } header: { Text(tr("Calendar")) } footer: { Text(tr("Events are shown in Today. Noter only reads them.")) }
+                Section {
+                    Toggle(isOn: $standard) {
+                        Text(tr("Standard properties"))
+                        Text(tr("Adds created, updated and tags. The updated date then follows your edits."))
+                    }
+                } header: { Text(tr("New notes")) }
+                Section {
+                    LabeledContent(tr("Notes folder"), value: model.store.name)
+                    Button(tr("Change…")) { choosing = true }
+                } footer: {
+                    Text(model.store.isOnThisPhone ? tr("The notes are on this iPhone, in the Files app under Noter.") : tr("The app that owns this folder, for example iCloud Drive, keeps it the same on your devices. The history of versions stays on this iPhone."))
+                }
+                Section {
+                    LabeledContent(tr("Version"), value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "")
+                    Button(tr("Licences")) { showsNotices = true }
+                }
+            }
+            .scrollContentBackground(.hidden).background(Color(\.panel))
+            .navigationTitle(tr("Settings")).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr("Close")) { dismiss() } } }
+            .navigationDestination(isPresented: $showsNotices) { Notices() }
+            .folderPicker(isPresented: $choosing, model: model)
+        }
+        .foregroundStyle(Color(\.text)).tint(Color(\.accent)).preferredColorScheme(Preference.colorScheme(appearance))
+        .task { model.events.refresh() }
+    }
+}
+
+private struct Notices: View {
+    var body: some View {
+        ScrollView {
+            Text(Bundle.main.url(forResource: "THIRD_PARTY_NOTICES", withExtension: "md").flatMap { try? String(contentsOf: $0, encoding: .utf8) } ?? "")
+                .font(.footnote.monospaced()).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading).padding(16)
+        }
+        .background(Color(\.content)).navigationTitle(tr("Licences")).navigationBarTitleDisplayMode(.inline)
+    }
+}
