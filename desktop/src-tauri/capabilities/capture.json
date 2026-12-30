@@ -1,0 +1,19 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "capture",
+  "description": "The small window that opens over other apps.",
+  "windows": [
+    "capture"
+  ],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
+    "allow-add-task",
+    "allow-create-note",
+    "allow-hide-capture",
+    "allow-launch",
+    "allow-read-note",
+    "allow-read-phrase",
+    "allow-save-note"
+  ]
+}

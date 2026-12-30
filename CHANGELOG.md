@@ -36,6 +36,8 @@
 - Search finds text in pictures
 - Import from Apple Notes with folders, dates, pictures and files
 - A card grows into its note beside the board; a bell shows which dates have a reminder
+- First version for Windows and Linux, built from source for now: notes, live-preview editor, search, properties, version history,
+  trash, Today, boards and quick capture, in English and Polish
 - Notes in iCloud Drive: notes that are not downloaded yet are shown and fetched, and a note changed on two devices is merged or
   shown as a conflict
 - The core can sync end-to-end encrypted through a server you run yourself. Experimental, not reviewed by anyone outside the project,

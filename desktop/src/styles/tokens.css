@@ -1,0 +1,154 @@
+/* The colours of the Mac app (apple/Mac/Theme.swift). */
+:root {
+  color-scheme: light;
+  --content: #ffffff;
+  --sidebar: #f6f6f7;
+  --panel: #f7f7f8;
+  --block: #f4f4f6;
+  --text: #17181a;
+  --secondary: #55585f;
+  --ring: #b4b7bd;
+  --line: #e8e8eb;
+  --selection: #e9e9ec;
+  --raised: #ffffff;
+  --accent: #2559d6;
+  --added: #e4edff;
+  --removed: #f0f0f1;
+  --card: #ffffff;
+  --shade: rgb(0 0 0 / 0.12);
+  --shadow-small: 0 2px 8px rgb(0 0 0 / 0.1);
+  --shadow: 0 12px 40px rgb(0 0 0 / 0.16), 0 2px 8px rgb(0 0 0 / 0.06);
+
+  --font: system-ui, -apple-system, "Segoe UI Variable Text", "Segoe UI", Cantarell, "Noto Sans", sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, "Noto Sans Mono", monospace;
+
+  /* Set by page.ts from the settings. */
+  --scale: 1;
+  --line-width: 580px;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --content: #17181a;
+  --sidebar: #1d1e21;
+  --panel: #121315;
+  --block: #212225;
+  --text: #ececee;
+  --secondary: #b4b7bd;
+  --ring: #6b6e75;
+  --line: #2b2c30;
+  --selection: #2c2d31;
+  --raised: #3d3f45;
+  --accent: #8fb0ff;
+  --added: #20304d;
+  --removed: #26272a;
+  --card: #2c2d31;
+  --shade: rgb(0 0 0 / 0.34);
+  --shadow-small: 0 2px 8px rgb(0 0 0 / 0.3);
+  --shadow: 0 12px 40px rgb(0 0 0 / 0.5), 0 2px 8px rgb(0 0 0 / 0.3);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  overflow: hidden;
+  background: var(--content);
+  color: var(--text);
+  font: 13.5px/1.4 var(--font);
+  -webkit-font-smoothing: antialiased;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* The material of the window shows through where the page does not cover it. */
+:root[data-material="true"] body {
+  background: transparent;
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+pre,
+blockquote {
+  margin: 0;
+  font: inherit;
+}
+
+button,
+input,
+textarea,
+output {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  border: 0;
+  padding: 0;
+  background: none;
+  text-align: inherit;
+}
+
+input,
+textarea {
+  border: 0;
+  padding: 0;
+  margin: 0;
+  background: none;
+  outline: none;
+  caret-color: var(--accent);
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+textarea {
+  display: block;
+  width: 100%;
+  resize: none;
+  overflow: hidden;
+}
+
+::placeholder {
+  color: var(--secondary);
+  opacity: 0.75;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+input:focus-visible,
+textarea:focus-visible,
+.board:focus,
+[role="dialog"]:focus,
+[role="menu"]:focus {
+  outline: none;
+}
+
+/* WebKit on Linux and WebView2 draw wide bars that take a place in the layout. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--text) 22%, transparent) transparent;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    transition: none !important;
+    animation: none !important;
+  }
+}

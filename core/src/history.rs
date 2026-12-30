@@ -11,7 +11,8 @@ use crate::{
 
 const AUTOSAVE_WINDOW_MS: i64 = 5 * 60 * 1000;
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub enum VersionReason {
     Edit,
     OutsideChange,
@@ -35,7 +36,8 @@ impl VersionReason {
     }
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Version {
     pub id: i64,
     pub saved_at_ms: i64,

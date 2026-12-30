@@ -27,7 +27,7 @@ jobs:
       fail-fast: false
       matrix:
         # Swift needs a traced build on macOS and is not analysed yet.
-        language: [actions, python, rust]
+        language: [actions, javascript-typescript, python, rust]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: {persist-credentials: false}

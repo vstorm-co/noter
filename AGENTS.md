@@ -6,8 +6,8 @@ take precedence.
 ## What this is
 
 A fast, local-first notebook. Notes are plain `.md` files in a folder the user chooses. A Rust core holds the rules; the
-Mac app is SwiftUI with an AppKit text view (TextKit 1), the iPhone app the same with UIKit. Windows, Linux and Android come
-later. No web app.
+Mac app is SwiftUI with an AppKit text view (TextKit 1), the iPhone app the same with UIKit. The Windows and Linux app
+is Tauri 2 with CodeMirror 6. Android comes later. No web app.
 
 `docs/PLAN.md` is the only planning file: scope, data rules, design, milestones. Read the section you are changing.
 
@@ -46,6 +46,10 @@ later. No web app.
 | `apple/Shared/Palette.swift`, `apple/Mac/Theme.swift`, `Settings.swift` | colours; glass; the settings page |
 | `apple/Mac/Welcome.swift` | the first screen and the first note |
 | `apple/Mac/MainView.swift`, `SidebarSection.swift` | the window, the sidebar, lists |
+| `desktop/src-tauri/src/commands.rs`, `desk.rs`, `policy.rs`, `windows.rs`, `quick.rs` | Windows and Linux: thin commands over `Noter`, the open folder, what may open, windows and tray, quick capture |
+| `desktop/src/model/`, `editor/`, `ui/` | Windows and Linux: state and saving, the CodeMirror editor, screens in Preact |
+| `desktop/src/api/contract.gen.ts` | types of the core for TypeScript, written by `cargo test` |
+| `desktop/tests/`, `desktop/e2e/` | logic, and the built pages with the real commands |
 | `apple/project.yml` | source of the Xcode project |
 | `apple/Generated`, `apple/*.xcodeproj`, `build`, `dist` | generated, never edited or committed |
 
@@ -58,7 +62,9 @@ scripts/build-phone.sh test                    # iPhone app in a simulator; DEVI
 CONFIGURATION=Release scripts/build-app.sh     # the app
 (cd core && cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked)
 uvx --with-requirements docs/requirements.txt mkdocs build --strict
-scripts/notices.py                             # after changing a dependency
+scripts/notices.py                             # after changing a dependency; `scripts/notices.py desktop` for desktop/
+(cd desktop && npm run check && npm test && npm run web:build && npm run e2e)
+(cd desktop/src-tauri && cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked)
 ```
 
 Try the app on a copy of notes: `open -n build/Build/Products/Release/Noter.app --args -vaultPath /path/to/copy`.

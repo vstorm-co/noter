@@ -51,7 +51,8 @@ const UNKNOWN_TIME: i64 = -1;
 
 uniffi::setup_scaffolding!();
 
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum, serde::Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum SaveOutcome {
     Saved,
     /// The file holds more than was sent: other lines changed on disk, or the date of the last change was brought up
@@ -66,14 +67,16 @@ pub enum SaveOutcome {
     },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct NoteInfo {
     pub tags: Vec<String>,
     pub backlinks: Vec<Backlink>,
 }
 
 /// What a new note starts with.
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum, serde::Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum NewNote {
     /// The template of its folder or of the nearest folder above, if there is one.
     OfFolder,
@@ -83,7 +86,8 @@ pub enum NewNote {
     },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct FolderTemplate {
     /// Empty for the main folder, whose template serves every folder without its own.
     pub folder: String,
@@ -91,7 +95,8 @@ pub struct FolderTemplate {
 }
 
 /// A note linked from a card.
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct CardNote {
     /// As written in the link.
     pub target: String,
@@ -100,7 +105,8 @@ pub struct CardNote {
     pub properties: Vec<Property>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct RenameReport {
     pub path: String,
     pub updated_notes: Vec<String>,
@@ -124,7 +130,8 @@ pub struct NoteChange {
 }
 
 /// A note split so that properties can be shown apart from the text. Joining both gives the note.
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct NoteParts {
     pub frontmatter: String,
     pub body: String,
@@ -951,6 +958,11 @@ impl Noter {
 }
 
 impl Noter {
+    /// Where a file of the vault is on disk, for apps written in Rust. Refuses anything outside the vault.
+    pub fn file(&self, path: &str) -> Result<PathBuf> {
+        self.vault.resolve(path)
+    }
+
     fn lock(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }

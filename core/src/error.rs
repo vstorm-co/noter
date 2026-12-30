@@ -1,7 +1,8 @@
 use crate::sync::SyncProblem;
 
 /// Failures a client can act on. Expected outcomes such as a merge conflict are return values.
-#[derive(Debug, thiserror::Error, uniffi::Error)]
+#[derive(Debug, thiserror::Error, uniffi::Error, serde::Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum NoterError {
     #[error("path is not allowed: {path}")]
     InvalidPath { path: String },
