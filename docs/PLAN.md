@@ -46,7 +46,7 @@ Everything in this table belongs to 0.1. The milestone says when it is built.
 | Recording | Local or own-key transcription, speakers, summary, action items to a board | M6 |
 | First run | New folder, existing folder, empty states | M2, M5 |
 
-**0.2:** end-to-end encrypted sync, prepared meeting notes, click a sentence to hear it, interactive widgets and Live Activities, Siri and Shortcuts, review view, MCP server for agents, Apple Notes import.
+**0.2:** end-to-end encrypted sync, prepared meeting notes, click a sentence to hear it, interactive widgets and Live Activities, Siri and Shortcuts, review view, Apple Notes import. The MCP server for agents is built.
 **Later:** Windows, Linux, Android; questions about notes with a local model; similar notes; text search in images; handwriting on iPad; shared folders.
 **Not planned:** plugin marketplace, database tables, chat as the home screen.
 
@@ -126,6 +126,7 @@ One method per vault: none, iCloud, Git, or encrypted sync (0.2).
 - Logos identify the tools and belong to their owners; the icon files come from `@lobehub/icons-static-svg` (MIT).
 - The folder is a starting point, not a security boundary. The screen says so.
 - Before a tool starts, Noter saves a version of every note. Later changes appear in the note with undo.
+- The MCP server is a separate program in the app. It keeps its own index, because the app finds outside changes by comparing files with its index. No deleting, renaming or files other than notes.
 - Child processes inherit the App Sandbox and developers report job-control failures there, so 0.1 is a notarized direct download, not a Mac App Store app.
 
 ## 8. Design
