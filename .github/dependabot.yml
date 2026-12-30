@@ -6,6 +6,18 @@ updates:
     groups:
       rust: {patterns: ["*"]}
     labels: [dependencies, rust]
+  - package-ecosystem: cargo
+    directory: /desktop/src-tauri
+    schedule: {interval: monthly}
+    groups:
+      rust: {patterns: ["*"]}
+    labels: [dependencies, rust]
+  - package-ecosystem: npm
+    directory: /desktop
+    schedule: {interval: monthly}
+    groups:
+      npm: {patterns: ["*"]}
+    labels: [dependencies]
   - package-ecosystem: github-actions
     directory: /
     schedule: {interval: monthly}

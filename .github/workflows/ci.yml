@@ -32,7 +32,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # The later Windows and Linux apps use the same core, so it has to keep working there.
+        # The Windows and Linux apps use the same core, so it has to keep working there.
         include:
           - {name: macos, os: macos-26}
           - {name: linux, os: ubuntu-latest}
@@ -99,6 +99,61 @@ jobs:
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: {name: build-phone-log, path: build-phone.log}
 
+  desktop:
+    name: desktop (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        # WebKit is close to the engine on Linux, Chromium to the one on Windows.
+        include:
+          - {name: linux, os: ubuntu-latest, bundles: "deb,appimage", browser: webkit}
+          - {name: windows, os: windows-latest, bundles: "nsis,msi", browser: chromium}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run: {working-directory: desktop, shell: bash}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: {persist-credentials: false}
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with: {workspaces: desktop/src-tauri}
+      - name: Install the libraries of the window
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install --yes libwebkit2gtk-4.1-dev libxdo-dev librsvg2-dev patchelf
+      - run: npm ci
+      - run: npm run check
+      - run: npm test
+      - run: npm run web:build
+      - run: cargo fmt --check
+        working-directory: desktop/src-tauri
+      - run: cargo clippy --all-targets --locked -- -D warnings
+        working-directory: desktop/src-tauri
+      - run: cargo test --locked
+        working-directory: desktop/src-tauri
+      - name: Try the pages with the real commands
+        run: |
+          (cd src-tauri && cargo build --locked --example bridge)
+          npx playwright install --with-deps ${{ matrix.browser }}
+          npx playwright test --project=${{ matrix.browser }}
+      - name: Build unsigned installers
+        run: npx tauri build --bundles ${{ matrix.bundles }} -- --locked
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: noter-${{ matrix.name }}-unsigned
+          path: |
+            desktop/src-tauri/target/release/bundle/*/*.deb
+            desktop/src-tauri/target/release/bundle/*/*.AppImage
+            desktop/src-tauri/target/release/bundle/*/*.exe
+            desktop/src-tauri/target/release/bundle/*/*.msi
+          if-no-files-found: error
+          retention-days: 14
+      - name: Keep the traces of failed tests
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: {name: "desktop-e2e-${{ matrix.name }}", path: desktop/e2e/results}
+
   docs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -119,3 +174,7 @@ jobs:
         with: {tool: cargo-audit}
       - run: cargo audit
         working-directory: core
+      - run: cargo audit
+        working-directory: desktop/src-tauri
+      - run: npm audit --omit=dev
+        working-directory: desktop
