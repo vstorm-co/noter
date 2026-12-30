@@ -221,6 +221,15 @@ nonisolated final class FakeVersions: VersionSource, @unchecked Sendable {
         #expect(await model.attach([NewPicture(name: "../../b.png", data: one)])?.contains("/") != true)
     }
 
+    @Test func aDayInTheMonthShowsBothKinds() {
+        let event = CalendarItem.event(CalendarEvent(id: "a", title: "a", start: .now, end: .now))
+        let task = CalendarItem.task(DatedTask(path: "a.md", title: "a", task: Checkbox(line: 0, text: "a", done: false, due: nil, time: nil, repeats: nil, source: "a")))
+        #expect(CalendarItem.dots(for: []) == [])
+        #expect(CalendarItem.dots(for: [event, event, event, event]) == [false, false, false])
+        #expect(CalendarItem.dots(for: [event, event, event, task]) == [false, false, true])
+        #expect(CalendarItem.dots(for: [event, task, task, task]) == [false, true, true])
+    }
+
     @Test func tasksAreAddedMovedAndCompleted() async throws {
         let place = try Place()
         defer { place.remove() }

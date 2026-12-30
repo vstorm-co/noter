@@ -10,10 +10,13 @@ The iPhone app opens the same folders as the Mac app. It needs iOS 18 and is not
 
 You can choose another folder later in **Settings**.
 
-## Today, Notes and Boards
+## Today, Calendar, Notes and Boards
 
 - **Today** has your tasks and, when you allow it, the events of your calendars. Type a task such as *Send offer tomorrow
   15:00*. Tap a circle to complete a task and **Undo** to take it back. Swipe a task to the left to move it to another day.
+- **Calendar** shows a month with the tasks and events of the day you tap below it, a week, or the hours of one day. Swipe the days to
+  go on. Hold a task among the hours to complete or move it. **+** adds a task on the chosen day, and tapping an hour twice adds one at
+  that time.
 - **Notes** has recent notes, folders and tags. Pull the list down to search. Hold a note to move it or put it in the trash.
 - **Boards** show one column at a time. Swipe to the next one. Hold a card to move, edit or link it.
 
@@ -58,5 +61,5 @@ Use one way of syncing for a folder: iCloud Drive or [Git](git-sync.md), not bot
 
 - Git sync, the terminal and agents
 - the sound of calls and other apps in a [recording](recording.md#on-the-iphone)
-- the graph, the week and month of the calendar
+- the graph
 - a widget and saving from the share menu of other apps

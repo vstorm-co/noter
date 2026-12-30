@@ -283,6 +283,7 @@
 "Nothing is due in the next 7 days" = "Na najbliższe 7 dni nic nie ma";
 "Nothing is due today" = "Na dziś nic nie ma";
 "Nothing is due today." = "Na dziś nie ma zadań.";
+"Nothing on this day" = "Nic w tym dniu";
 "Nothing to connect yet" = "Nie ma jeszcze czego łączyć";
 "Nothing to review." = "Nie ma zmian do przejrzenia.";
 "Numbered list" = "Lista numerowana";
@@ -424,6 +425,7 @@
 "Tags" = "Tagi";
 "Take a Photo" = "Zrób zdjęcie";
 "Task" = "Zadanie";
+"Tasks and events: %lld" = "Zadania i wydarzenia: %lld";
 "Tell everyone that you are recording. In many places the law requires that they agree." = "Powiedz wszystkim, że nagrywasz. W wielu miejscach prawo wymaga ich zgody.";
 "Tell the others that you are recording" = "Powiedz innym, że nagrywasz";
 "template" = "szablon";

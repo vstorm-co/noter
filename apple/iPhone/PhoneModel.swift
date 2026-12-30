@@ -19,7 +19,7 @@ final class FilePlace: Hashable {
 /// What the iPhone app adds to the notes: tabs, screens on top of them, and the folder it may use.
 @Observable
 final class PhoneModel: NotesModel, MeetingModel {
-    enum Tab: Hashable { case today, notes, boards }
+    enum Tab: Hashable { case today, calendar, notes, boards }
     enum Screen: Hashable { case note(FilePlace), board(FilePlace), all, folder(String), tag(String), trash }
     enum Phase: Equatable { case starting, welcome, ready }
 
@@ -28,6 +28,7 @@ final class PhoneModel: NotesModel, MeetingModel {
     private(set) var folderProblem: String?
     var tab = Tab.today
     var today: [Screen] = []
+    var calendar: [Screen] = []
     var library: [Screen] = []
     var boardScreens: [Screen] = []
     var showsSettings = false
@@ -80,7 +81,7 @@ final class PhoneModel: NotesModel, MeetingModel {
             let access = FileAccess(folder: found.url, coordinates: true, versions: versions) { [weak self] in Task { await self?.refresh() } }
             try await connect(to: found.url, data: found.data, access: access)
             store.keep(found)
-            (today, library, boardScreens, folderProblem, message) = ([], [], [], nil, nil)
+            (today, calendar, library, boardScreens, folderProblem, message) = ([], [], [], [], nil, nil)
             phase = .ready
             await reload()
             await followSync()
@@ -170,8 +171,8 @@ final class PhoneModel: NotesModel, MeetingModel {
     }
 
     var screens: [Screen] {
-        get { switch tab { case .today: today; case .notes: library; case .boards: boardScreens } }
-        set { switch tab { case .today: today = newValue; case .notes: library = newValue; case .boards: boardScreens = newValue } }
+        get { switch tab { case .today: today; case .calendar: calendar; case .notes: library; case .boards: boardScreens } }
+        set { switch tab { case .today: today = newValue; case .calendar: calendar = newValue; case .notes: library = newValue; case .boards: boardScreens = newValue } }
     }
 
     func push(_ path: String, isNew: Bool = false) {
@@ -182,8 +183,8 @@ final class PhoneModel: NotesModel, MeetingModel {
     override func moved(_ path: String, to new: String) {
         recorder.noteMoved(from: path, to: new)
         transcription.noteMoved(from: path, to: new)
-        for case .note(let place) in today + library + boardScreens where place.path == path { place.path = new }
-        for case .board(let place) in today + library + boardScreens where place.path == path { place.path = new }
+        for case .note(let place) in today + calendar + library + boardScreens where place.path == path { place.path = new }
+        for case .board(let place) in today + calendar + library + boardScreens where place.path == path { place.path = new }
     }
 
     func openBoard(_ path: String) async {

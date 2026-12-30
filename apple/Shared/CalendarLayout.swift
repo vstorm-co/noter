@@ -1,4 +1,5 @@
 import Foundation
+import NoterCore
 
 /// Which days a calendar shows.
 enum CalendarMode: String, CaseIterable { case day, week, month }
@@ -79,4 +80,41 @@ struct DayLayout {
         close()
         return slots
     }
+}
+
+/// What a calendar shows on a day.
+enum CalendarItem: Identifiable, Equatable {
+    case event(CalendarEvent), task(DatedTask)
+
+    var id: String {
+        switch self {
+        case .event(let event): "event|" + event.id
+        case .task(let item): "task|\(item.path)|\(item.task.line)|\(item.task.source)"
+        }
+    }
+    var isAllDay: Bool {
+        switch self {
+        case .event(let event): event.allDay
+        case .task(let item): item.task.time == nil
+        }
+    }
+    /// Minutes of this day. A task takes half an hour on the page.
+    func minutes(in day: DateInterval) -> (start: Double, end: Double) {
+        switch self {
+        case .event(let event): return (event.start.timeIntervalSince(day.start) / 60, event.end.timeIntervalSince(day.start) / 60)
+        case .task(let item):
+            let start = Self.minutes(item.task.time) ?? 0
+            return (start, start + 30)
+        }
+    }
+
+    static func minutes(_ time: String?) -> Double? {
+        let clock = (time ?? "").split(separator: ":").compactMap { Double($0) }
+        return clock.count == 2 ? clock[0] * 60 + clock[1] : nil
+    }
+}
+
+extension String {
+    /// Month names are lowercase in Polish, also at the start of a title.
+    var capitalizedFirst: String { prefix(1).uppercased() + dropFirst() }
 }

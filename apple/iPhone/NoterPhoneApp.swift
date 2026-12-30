@@ -57,6 +57,7 @@ struct MainTabs: View {
     var body: some View {
         TabView(selection: $model.tab) {
             Tab(tr("Today"), systemImage: "checkmark.circle", value: PhoneModel.Tab.today) { stack($model.today) { TodayScreen(model: model) } }
+            Tab(tr("Calendar"), systemImage: "calendar", value: PhoneModel.Tab.calendar) { stack($model.calendar) { CalendarScreen(model: model) } }
             Tab(tr("Notes"), systemImage: "doc.text", value: PhoneModel.Tab.notes) { stack($model.library) { NotesScreen(model: model) } }
             Tab(tr("Boards"), systemImage: "rectangle.split.3x1", value: PhoneModel.Tab.boards) { stack($model.boardScreens) { BoardsScreen(model: model) } }
         }

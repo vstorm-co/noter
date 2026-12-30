@@ -77,15 +77,20 @@ struct TodayScreen: View {
 }
 
 /// One line of text that becomes a task, with what Noter understood shown before saving.
-private struct QuickAdd: View {
+struct QuickAdd: View {
     let model: PhoneModel
     let today: String
+    /// For a task that says no day or hour itself.
+    var day: String?
+    var time: String?
+    var startsFocused = false
+    var onAdded: () -> Void = {}
     @State private var text = ""
     @State private var saving = false
     @FocusState private var focused: Bool
 
     var body: some View {
-        let task = QuickTask.read(text, today: today)
+        let task = QuickTask.read(text, today: today, day: day, time: time)
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 Image(systemName: "plus").foregroundStyle(Color(\.secondary)).accessibilityHidden(true)
@@ -107,6 +112,7 @@ private struct QuickAdd: View {
                 .font(.footnote).padding(.leading, 14).accessibilityElement(children: .combine)
             }
         }
+        .onAppear { if startsFocused { focused = true } }
     }
 
     private func save(_ task: QuickTask) {
@@ -117,15 +123,19 @@ private struct QuickAdd: View {
         let typed = text
         Task {
             // The text stays when saving failed, and when the user is already writing the next task.
-            if await model.add(task), text == typed { text = "" }
+            let added = await model.add(task)
+            if added, text == typed { text = "" }
             saving = false
+            if added { onAdded() }
         }
     }
 }
 
-private struct TaskRow: View {
+struct TaskRow: View {
     let row: TodayTasks.Row
     let today: String
+    /// The day whose tasks are listed. It is not repeated in every row.
+    var page: String?
     let toggle: () -> Void
     let move: (String) -> Void
     let pick: () -> Void
@@ -174,7 +184,7 @@ private struct TaskRow: View {
     }
 
     private var when: String {
-        guard let due = task.due, due != today else { return task.time ?? "" }
+        guard let due = task.due, due != page ?? today else { return task.time ?? "" }
         return Day.label(due, time: task.time)
     }
 }
@@ -205,7 +215,7 @@ struct DateSheet: View {
 
 // MARK: Events
 
-private struct AgendaRow: View {
+struct AgendaRow: View {
     let event: CalendarEvent
     let open: () -> Void
     @ScaledMetric(relativeTo: .footnote) private var timeWidth = 52.0
@@ -231,7 +241,7 @@ private struct AgendaRow: View {
     }
 }
 
-private struct EventSheet: View {
+struct EventSheet: View {
     let model: PhoneModel
     let event: CalendarEvent
     @Environment(\.dismiss) private var dismiss
