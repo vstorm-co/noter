@@ -9,6 +9,7 @@ mod history;
 mod index;
 mod merge;
 mod parse;
+mod property;
 mod task;
 mod text;
 mod trash;
@@ -24,22 +25,24 @@ pub use board::{Board, BoardCard, BoardColumn, BoardEdit};
 pub use error::{NoterError, Result};
 pub use git::{GitConflict, GitOutcome, GitStatus, Side};
 pub use history::{Version, VersionReason};
-pub use index::{Backlink, DatedTask, NoteSummary, TagCount};
+pub use index::{Backlink, DatedTask, Graph, GraphKind, GraphLink, GraphNode, KnownProperty, NoteSummary, TagCount};
 pub use merge::{DiffLine, LineKind, MergeChunk};
-pub use parse::{Checkbox, Property};
+pub use parse::Checkbox;
+pub use property::{NoteProperties, Property, PropertyEdit, PropertyKind};
 pub use task::{QuickTask, TaskChange};
 pub use trash::TrashItem;
 
 use history::History;
-use index::{Index, relative_link, strip_md};
-use vault::{ATTACHMENTS, TEMPLATES, Vault, is_note, safe_name, stem};
+use index::{Index, is_template, relative_link, strip_md};
+use vault::{ATTACHMENTS, Vault, is_note, safe_name, stem};
 
 uniffi::setup_scaffolding!();
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
 pub enum SaveOutcome {
     Saved,
-    /// Someone else changed other lines; the file and the editor should now hold `text`.
+    /// The file holds more than was sent: other lines changed on disk, or the date of the last change was brought up
+    /// to today. The editor should now hold `text`.
     Merged {
         text: String,
     },
@@ -52,10 +55,36 @@ pub enum SaveOutcome {
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct NoteInfo {
-    pub properties: Vec<Property>,
-    pub frontmatter_error: Option<String>,
     pub tags: Vec<String>,
     pub backlinks: Vec<Backlink>,
+}
+
+/// What a new note starts with.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
+pub enum NewNote {
+    /// The template of its folder or of the nearest folder above, if there is one.
+    OfFolder,
+    Empty,
+    FromTemplate {
+        path: String,
+    },
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct FolderTemplate {
+    /// Empty for the main folder, whose template serves every folder without its own.
+    pub folder: String,
+    pub template: String,
+}
+
+/// A note linked from a card.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct CardNote {
+    /// As written in the link.
+    pub target: String,
+    pub path: String,
+    pub preview: String,
+    pub properties: Vec<Property>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
@@ -92,6 +121,18 @@ pub struct NoteParts {
 pub fn split_note(text: String) -> NoteParts {
     let at = parse::body_start(&text);
     NoteParts { frontmatter: text[..at].to_owned(), body: text[at..].to_owned() }
+}
+
+/// Properties of a note, or of only its frontmatter.
+#[uniffi::export]
+pub fn read_properties(text: String) -> NoteProperties {
+    property::read(&text)
+}
+
+/// The text after one edit of its properties. Lines of other properties stay as they were.
+#[uniffi::export]
+pub fn edit_property(text: String, edit: PropertyEdit) -> Result<String> {
+    property::edit(&text, &edit)
 }
 
 /// What a phrase typed into the quick-add field means. None when it holds no task yet.
@@ -259,12 +300,7 @@ impl Noter {
 
     pub fn info(&self, path: String) -> Result<NoteInfo> {
         let parsed = parse::parse(&self.vault.read(&path)?);
-        Ok(NoteInfo {
-            properties: parsed.properties,
-            frontmatter_error: parsed.frontmatter_error,
-            tags: parsed.tags,
-            backlinks: self.lock().index.backlinks(&path)?,
-        })
+        Ok(NoteInfo { tags: parsed.tags, backlinks: self.lock().index.backlinks(&path)? })
     }
 
     /// `base` is the text the editor loaded; see "Rules that protect data" in the plan.
@@ -286,8 +322,9 @@ impl Noter {
             return Ok(SaveOutcome::Saved);
         }
         if on_disk == base {
-            self.replace(&mut state, &path, &on_disk, &text, VersionReason::Edit)?;
-            return Ok(SaveOutcome::Saved);
+            let stamped = if is_template(&path) { None } else { property::stamped(&base, &text, today()) };
+            self.replace(&mut state, &path, &on_disk, stamped.as_ref().unwrap_or(&text), VersionReason::Edit)?;
+            return Ok(stamped.map_or(SaveOutcome::Saved, |text| SaveOutcome::Merged { text }));
         }
         let chunks = merge::three_way(&base, &text, &on_disk);
         let Some(merged) = merge::clean(&chunks) else {
@@ -300,11 +337,89 @@ impl Noter {
     }
 
     /// Creates a note, with a number in the name when it is taken. Returns its path.
-    pub fn create_note(&self, folder: String, title: String, template: Option<String>) -> Result<String> {
-        self.create_file(&folder, &title, |path| match template {
-            Some(template) => Ok(fill_template(&self.vault.read(&template)?, stem(path))),
-            None => Ok(String::new()),
+    /// `standard` adds the standard properties that its template does not have.
+    pub fn create_note(&self, folder: String, title: String, start: NewNote, standard: bool) -> Result<String> {
+        let template = match start {
+            NewNote::Empty => None,
+            NewNote::FromTemplate { path } => Some(path),
+            NewNote::OfFolder => self.template_of(&folder)?,
+        };
+        self.create_file(&folder, &title, |path| {
+            let text = match &template {
+                Some(template) => fill_template(&self.vault.read(template)?, stem(path)),
+                None => String::new(),
+            };
+            Ok(if standard && !is_template(path) { property::with_standard(text, today()) } else { text })
         })
+    }
+
+    pub fn folder_templates(&self) -> Result<Vec<FolderTemplate>> {
+        let found = self.lock().index.folder_templates()?;
+        Ok(found.into_iter().map(|(folder, template)| FolderTemplate { folder, template }).collect())
+    }
+
+    /// Kept in the properties of the template, so that it goes wherever the notes go. None takes the template away.
+    pub fn set_folder_template(&self, folder: String, template: Option<String>) -> Result<()> {
+        let mut state = self.lock();
+        let all = state.index.folder_templates()?;
+        let mut paths: Vec<&String> = all.iter().filter(|(f, _)| *f == folder).map(|(_, path)| path).collect();
+        paths.extend(template.iter().filter(|path| is_template(path)));
+        paths.sort();
+        paths.dedup();
+        for path in paths {
+            let mut folders: Vec<&str> =
+                all.iter().filter(|(f, p)| p == path && *f != folder).map(|(f, _)| f.as_str()).collect();
+            if template.as_ref() == Some(path) {
+                folders.push(&folder);
+            }
+            let name = property::TEMPLATE_FOR.to_owned();
+            let edit = if folders.is_empty() {
+                PropertyEdit::Remove { name }
+            } else {
+                let values = folders.iter().map(|f| if f.is_empty() { "/" } else { f }.to_owned()).collect();
+                PropertyEdit::Set { name, values, list: true }
+            };
+            let old = self.vault.read(path)?;
+            let new = property::edit(&old, &edit)?;
+            self.replace(&mut state, path, &old, &new, VersionReason::Edit)?;
+        }
+        Ok(())
+    }
+
+    /// Properties to offer while writing them.
+    pub fn known_properties(&self) -> Result<Vec<KnownProperty>> {
+        self.lock().index.known_properties()
+    }
+
+    /// What a property of this note starts with when it is added: the dates of its file.
+    pub fn first_value(&self, path: String, name: String) -> Result<Vec<String>> {
+        let (created, modified) = self.vault.dates(&path)?;
+        let day = |time: std::time::SystemTime| {
+            let time = jiff::Timestamp::try_from(time).map_err(|e| NoterError::Io { detail: e.to_string() })?;
+            Ok(vec![time.to_zoned_datetime(jiff::tz::TimeZone::system()).date().to_string()])
+        };
+        match property::standard_name(&name) {
+            Some(property::CREATED) => day(created),
+            Some(property::UPDATED) => day(modified),
+            _ => Ok(Vec::new()),
+        }
+    }
+
+    pub fn graph(&self) -> Result<Graph> {
+        self.lock().index.graph()
+    }
+
+    /// The notes that links in `from` lead to. Links to anything else are left out.
+    pub fn card_notes(&self, from: String, targets: Vec<String>) -> Result<Vec<CardNote>> {
+        let state = self.lock();
+        let mut found = Vec::new();
+        for target in targets {
+            let Some(path) = state.index.resolve(&from, &target, true)?.filter(|path| is_note(path)) else { continue };
+            let Some(text) = state.index.text(&path)? else { continue };
+            let properties = property::read(&text).properties;
+            found.push(CardNote { target, preview: state.index.preview(&path)?, path, properties });
+        }
+        Ok(found)
     }
 
     /// Creates a board. The last column marks its cards as done. Returns its path.
@@ -320,7 +435,7 @@ impl Noter {
 
     pub fn templates(&self) -> Result<Vec<NoteSummary>> {
         let mut found = self.notes()?;
-        found.retain(|n| n.readable && n.path.starts_with(TEMPLATES) && n.path[TEMPLATES.len()..].starts_with('/'));
+        found.retain(|n| n.readable && is_template(&n.path));
         found.sort_by_key(|n| text::fold(&n.title));
         Ok(found)
     }
@@ -553,6 +668,20 @@ impl Noter {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    fn template_of(&self, folder: &str) -> Result<Option<String>> {
+        let known: HashMap<String, String> = self.lock().index.folder_templates()?.into_iter().collect();
+        let mut folder = folder;
+        loop {
+            if let Some(template) = known.get(folder) {
+                return Ok(Some(template.clone()));
+            }
+            if folder.is_empty() {
+                return Ok(None);
+            }
+            folder = folder.rsplit_once('/').map_or("", |(above, _)| above);
+        }
+    }
+
     fn create_file(&self, folder: &str, title: &str, text: impl FnOnce(&str) -> Result<String>) -> Result<String> {
         let name = safe_name(title);
         let name = if name.is_empty() { "Untitled" } else { &name };
@@ -605,10 +734,16 @@ fn change(path: String, kind: ChangeKind, old: &str, new: &str) -> NoteChange {
     NoteChange { path, kind, added_lines: count(LineKind::Added), removed_lines: count(LineKind::Removed) }
 }
 
+fn today() -> jiff::civil::Date {
+    jiff::ZonedDateTime::now().date()
+}
+
 fn fill_template(template: &str, title: &str) -> String {
     let now = jiff::ZonedDateTime::now();
-    template
-        .replace("{{date}}", &now.strftime("%Y-%m-%d").to_string())
+    let own = PropertyEdit::Remove { name: property::TEMPLATE_FOR.to_owned() };
+    // A template whose properties cannot be read has no folders either.
+    let text = property::edit(template, &own).unwrap_or_else(|_| template.to_owned());
+    text.replace("{{date}}", &now.strftime("%Y-%m-%d").to_string())
         .replace("{{time}}", &now.strftime("%H:%M").to_string())
         .replace("{{title}}", title)
 }

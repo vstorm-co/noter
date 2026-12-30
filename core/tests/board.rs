@@ -4,7 +4,7 @@
 
 use std::fs;
 
-use noter_core::{BoardEdit, Noter, SaveOutcome, edit_board, read_board};
+use noter_core::{BoardEdit, NewNote, Noter, SaveOutcome, edit_board, read_board};
 use tempfile::TempDir;
 
 fn setup() -> (TempDir, TempDir, Noter, String) {
@@ -22,7 +22,7 @@ fn add(text: &str, column: u32, card: &str) -> String {
 #[test]
 fn a_board_is_listed_as_one_and_shows_in_backlinks() {
     let (_vault, _data, noter, path) = setup();
-    let note = noter.create_note(String::new(), "Plan".into(), None).unwrap();
+    let note = noter.create_note(String::new(), "Plan".into(), NewNote::Empty, false).unwrap();
     let base = noter.read(path.clone()).unwrap();
     let target = noter.link_target(note.clone()).unwrap();
     noter.save(path.clone(), base.clone(), add(&base, 0, &format!("Napisać [[{target}]]"))).unwrap();
@@ -34,7 +34,7 @@ fn a_board_is_listed_as_one_and_shows_in_backlinks() {
     noter.rename_note(note, String::new(), "Projekt".into()).unwrap();
     assert_eq!(read_board(noter.read(path).unwrap()).columns[0].cards[0].text, "Napisać [[Projekt]]");
     noter.create_folder("Inne".into()).unwrap();
-    noter.create_note("Inne".into(), "Projekt".into(), None).unwrap();
+    noter.create_note("Inne".into(), "Projekt".into(), NewNote::Empty, false).unwrap();
     assert_eq!(noter.link_target("Inne/Projekt.md".into()).unwrap(), "Inne/Projekt");
 }
 

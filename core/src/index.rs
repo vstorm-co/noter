@@ -1,6 +1,9 @@
 //! A cache of the vault. It can be deleted at any time and is rebuilt from the files.
 
-use std::path::Path;
+use std::{
+    collections::{BTreeMap, HashMap, HashSet},
+    path::Path,
+};
 
 use rusqlite::{Connection, OptionalExtension, params};
 
@@ -8,12 +11,15 @@ use crate::{
     board,
     error::Result,
     parse::{self, Checkbox},
+    property::{self, PropertyKind, STANDARD, TEMPLATE_FOR},
     text::fold,
-    vault::{Entry, is_note, stem},
+    vault::{Entry, TEMPLATES, is_note, stem},
 };
 
-const SCHEMA_VERSION: i64 = 5;
+const SCHEMA_VERSION: i64 = 6;
 const PREVIEW_CHARS: usize = 140;
+/// Values of one property worth offering.
+const SUGGESTED_VALUES: usize = 50;
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct NoteSummary {
@@ -48,6 +54,46 @@ pub struct DatedTask {
     pub task: Checkbox,
 }
 
+/// A property that notes use, or that Noter offers before they do.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct KnownProperty {
+    pub name: String,
+    pub kind: PropertyKind,
+    pub notes: u32,
+    /// The most used first.
+    pub values: Vec<String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum GraphKind {
+    Note,
+    Board,
+    /// Named in a link, but not written yet.
+    Missing,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct GraphNode {
+    /// Empty when the note does not exist.
+    pub path: String,
+    pub title: String,
+    pub kind: GraphKind,
+    pub tags: Vec<String>,
+}
+
+/// Positions in the list of nodes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Record)]
+pub struct GraphLink {
+    pub from: u32,
+    pub to: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct Graph {
+    pub nodes: Vec<GraphNode>,
+    pub links: Vec<GraphLink>,
+}
+
 pub struct Index {
     db: Connection,
 }
@@ -78,6 +124,49 @@ fn join(from: &str, target: &str) -> Option<String> {
     Some(parts.join("/"))
 }
 
+/// The file a link means, out of those with its name: an exact path first, then the shortest one.
+fn choose<'a>(paths: &'a [String], from: &str, target: &str, wiki: bool) -> Option<&'a String> {
+    let same = |path: &str, wanted: &str| fold(strip_md(path)) == fold(strip_md(wanted));
+    if !wiki {
+        let joined = join(from, target)?;
+        return paths.iter().find(|p| same(p, &joined));
+    }
+    if let Some(found) = paths.iter().find(|p| same(p, target)) {
+        return Some(found);
+    }
+    if target.contains('/') {
+        return None;
+    }
+    paths.iter().min_by_key(|p| (p.matches('/').count(), p.len(), (*p).clone()))
+}
+
+/// `photo.png`, but not `Plan 1.2`.
+fn is_attachment(target: &str) -> bool {
+    let extension = target.rsplit_once('.').map_or("", |(_, extension)| extension);
+    !is_note(target)
+        && (2..=5).contains(&extension.len())
+        && extension.starts_with(|c: char| c.is_ascii_alphabetic())
+        && extension.bytes().all(|b| b.is_ascii_alphanumeric())
+}
+
+pub fn is_template(path: &str) -> bool {
+    path.strip_prefix(TEMPLATES).is_some_and(|rest| rest.starts_with('/'))
+}
+
+/// How kinds are kept in the database.
+const KINDS: [PropertyKind; 6] = [
+    PropertyKind::Text,
+    PropertyKind::List,
+    PropertyKind::Date,
+    PropertyKind::Number,
+    PropertyKind::Checkbox,
+    PropertyKind::Other,
+];
+
+fn stem_of_target(target: &str) -> &str {
+    strip_md(target.rsplit('/').next().unwrap_or(target))
+}
+
 impl Index {
     pub fn open(file: &Path) -> Result<Self> {
         let db = Connection::open(file)?;
@@ -88,7 +177,7 @@ impl Index {
         if version != SCHEMA_VERSION {
             db.execute_batch(
                 "DROP TABLE IF EXISTS words; DROP TABLE IF EXISTS search; DROP TABLE IF EXISTS tags;
-                 DROP TABLE IF EXISTS links; DROP TABLE IF EXISTS tasks; DROP TABLE IF EXISTS files;
+                 DROP TABLE IF EXISTS links; DROP TABLE IF EXISTS tasks; DROP TABLE IF EXISTS properties; DROP TABLE IF EXISTS files;
                  CREATE TABLE files(id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE, key TEXT NOT NULL,
                      modified_ms INTEGER NOT NULL, size INTEGER NOT NULL, text TEXT, preview TEXT NOT NULL,
                      board INTEGER NOT NULL);
@@ -105,7 +194,10 @@ impl Index {
                  CREATE TABLE tasks(file INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
                      line INTEGER NOT NULL, text TEXT NOT NULL, done INTEGER NOT NULL, due TEXT, time TEXT,
                      repeats TEXT, source TEXT NOT NULL);
-                 CREATE INDEX tasks_file ON tasks(file);",
+                 CREATE INDEX tasks_file ON tasks(file);
+                 CREATE TABLE properties(file INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
+                     name TEXT NOT NULL, kind INTEGER NOT NULL, value TEXT);
+                 CREATE INDEX properties_file ON properties(file);",
             )?;
             db.pragma_update(None, "user_version", SCHEMA_VERSION)?;
         }
@@ -144,6 +236,24 @@ impl Index {
         for tag in &parsed.tags {
             self.db.execute("INSERT INTO tags VALUES (?1, ?2, ?3)", params![id, tag, fold(tag)])?;
         }
+        // Only what is worth offering for other notes.
+        if !board && !is_template(&entry.path) {
+            for property in &parsed.properties {
+                let values: Vec<Option<&String>> =
+                    if property.values.is_empty() { vec![None] } else { property.values.iter().map(Some).collect() };
+                for value in values {
+                    self.db.execute(
+                        "INSERT INTO properties VALUES (?1, ?2, ?3, ?4)",
+                        params![
+                            id,
+                            property.name,
+                            KINDS.iter().position(|k| *k == property.kind).map(|k| k as i64),
+                            value
+                        ],
+                    )?;
+                }
+            }
+        }
         for link in &parsed.links {
             self.db.execute(
                 "INSERT INTO links VALUES (?1, ?2, ?3, ?4, ?5)",
@@ -177,6 +287,10 @@ impl Index {
     pub fn text(&self, path: &str) -> Result<Option<String>> {
         let found = self.db.query_row("SELECT text FROM files WHERE path = ?1", [path], |r| r.get(0));
         Ok(found.optional()?.flatten())
+    }
+
+    pub fn preview(&self, path: &str) -> Result<String> {
+        Ok(self.db.query_row("SELECT preview FROM files WHERE path = ?1", [path], |r| r.get(0))?)
     }
 
     pub fn texts(&self) -> Result<Vec<(String, String)>> {
@@ -290,24 +404,134 @@ impl Index {
         Ok(format!("({})", options.join(" OR ")))
     }
 
-    /// Finds the file a link means: an exact path first, then the shortest path with that name.
+    /// Finds the file a link means.
     pub fn resolve(&self, from: &str, target: &str, wiki: bool) -> Result<Option<String>> {
         let mut query = self.db.prepare_cached("SELECT path FROM files WHERE key = ?1")?;
-        let mut paths: Vec<String> =
-            query.query_map([link_key(target)], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
-        let same = |path: &str, wanted: &str| fold(strip_md(path)) == fold(strip_md(wanted));
-        if !wiki {
-            let Some(joined) = join(from, target) else { return Ok(None) };
-            return Ok(paths.into_iter().find(|p| same(p, &joined)));
+        let paths: Vec<String> = query.query_map([link_key(target)], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
+        Ok(choose(&paths, from, target, wiki).cloned())
+    }
+
+    /// Notes and the links between them. Templates and attachments are not part of it.
+    pub fn graph(&self) -> Result<Graph> {
+        let mut query = self.db.prepare("SELECT id, path, key, board FROM files ORDER BY path")?;
+        let files: Vec<(i64, String, String, bool)> = query
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
+            .collect::<rusqlite::Result<_>>()?;
+        let mut tags: HashMap<i64, Vec<String>> = HashMap::new();
+        for row in self.db.prepare("SELECT file, tag FROM tags")?.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))? {
+            let (file, tag) = row?;
+            tags.entry(file).or_default().push(tag);
         }
-        if let Some(found) = paths.iter().find(|p| same(p, target)) {
-            return Ok(Some(found.clone()));
+        // Asking the database about each link would take seconds in a large vault.
+        let mut by_key: HashMap<String, Vec<String>> = HashMap::new();
+        let mut graph = Graph { nodes: Vec::new(), links: Vec::new() };
+        let mut places: HashMap<String, u32> = HashMap::new();
+        for (id, path, key, board) in files {
+            by_key.entry(key).or_default().push(path.clone());
+            if !is_note(&path) || is_template(&path) {
+                continue;
+            }
+            places.insert(path.clone(), graph.nodes.len() as u32);
+            graph.nodes.push(GraphNode {
+                title: stem(&path).to_owned(),
+                path,
+                kind: if board { GraphKind::Board } else { GraphKind::Note },
+                tags: tags.remove(&id).unwrap_or_default(),
+            });
         }
-        if target.contains('/') {
-            return Ok(None);
+        let mut query = self.db.prepare(
+            "SELECT files.path, target, links.key, wiki FROM links JOIN files ON files.id = links.file ORDER BY files.path, links.rowid",
+        )?;
+        let links: Vec<(String, String, String, bool)> = query
+            .query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))?
+            .collect::<rusqlite::Result<_>>()?;
+        let (mut missing, mut seen) = (HashMap::new(), HashSet::new());
+        for (source, target, key, wiki) in links {
+            let Some(&from) = places.get(&source) else { continue };
+            let to = match choose(by_key.get(&key).map_or(&[], Vec::as_slice), &source, &target, wiki) {
+                Some(path) => places.get(path).copied(),
+                None if is_attachment(&target) => None,
+                None => Some(*missing.entry(key).or_insert_with(|| {
+                    let title = stem_of_target(&target).to_owned();
+                    graph.nodes.push(GraphNode {
+                        path: String::new(),
+                        title,
+                        kind: GraphKind::Missing,
+                        tags: Vec::new(),
+                    });
+                    graph.nodes.len() as u32 - 1
+                })),
+            };
+            if let Some(to) = to.filter(|to| *to != from)
+                && seen.insert((from, to))
+            {
+                graph.links.push(GraphLink { from, to });
+            }
         }
-        paths.sort_by_key(|p| (p.matches('/').count(), p.len(), p.clone()));
-        Ok(paths.into_iter().next())
+        Ok(graph)
+    }
+
+    /// Properties to offer: the standard ones and those in use, each with its values.
+    pub fn known_properties(&self) -> Result<Vec<KnownProperty>> {
+        #[derive(Default)]
+        struct Use {
+            notes: HashSet<i64>,
+            kinds: BTreeMap<i64, u32>,
+            values: HashMap<String, u32>,
+        }
+        let mut uses: BTreeMap<String, Use> = BTreeMap::new();
+        let mut query = self.db.prepare("SELECT file, name, kind, value FROM properties")?;
+        for row in query.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?)))? {
+            let (file, name, kind, value): (i64, String, i64, Option<String>) = row?;
+            // `createdAt` in one note and `created` in another are the same property.
+            let name = property::standard_name(&name).map_or(name, str::to_owned);
+            let found = uses.entry(name).or_default();
+            found.notes.insert(file);
+            if let Some(value) = value.filter(|v| !v.is_empty()) {
+                *found.kinds.entry(kind).or_default() += 1;
+                *found.values.entry(value).or_default() += 1;
+            }
+        }
+        for (name, _) in STANDARD {
+            uses.entry(name.to_owned()).or_default();
+        }
+        let mut known = Vec::new();
+        for (name, found) in uses {
+            let used =
+                found.kinds.iter().max_by_key(|(_, count)| **count).and_then(|(kind, _)| KINDS.get(*kind as usize));
+            let kind = used.copied().unwrap_or_else(|| property::kind_of(&name));
+            let mut values: Vec<(String, u32)> = match kind {
+                PropertyKind::Text | PropertyKind::List | PropertyKind::Number => found.values.into_iter().collect(),
+                _ => Vec::new(),
+            };
+            values.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| fold(&a.0).cmp(&fold(&b.0))));
+            let values = if name == property::TAGS {
+                // Tags written in the text count as well.
+                self.tags()?.into_iter().map(|t| t.tag).collect()
+            } else {
+                values.into_iter().take(SUGGESTED_VALUES).map(|(value, _)| value).collect()
+            };
+            known.push(KnownProperty { name, kind, notes: found.notes.len() as u32, values });
+        }
+        let order = |name: &str| STANDARD.iter().position(|(n, _)| *n == name).unwrap_or(STANDARD.len());
+        known.sort_by(|a, b| b.notes.cmp(&a.notes).then_with(|| order(&a.name).cmp(&order(&b.name))));
+        Ok(known)
+    }
+
+    /// Folder and template, for every folder that has one. The main folder is empty text.
+    pub fn folder_templates(&self) -> Result<Vec<(String, String)>> {
+        let mut query = self
+            .db
+            .prepare("SELECT path, text FROM files WHERE path LIKE 'templates/%' AND instr(text, ?1) ORDER BY path")?;
+        let rows = query.query_map([TEMPLATE_FOR], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        let mut found = Vec::new();
+        for row in rows {
+            let (path, text): (String, String) = row?;
+            for property in property::read(&text).properties.into_iter().filter(|p| p.name == TEMPLATE_FOR) {
+                found.extend(property.values.iter().map(|f| (f.trim_matches('/').to_owned(), path.clone())));
+            }
+        }
+        Ok(found)
     }
 
     pub fn backlinks(&self, path: &str) -> Result<Vec<Backlink>> {

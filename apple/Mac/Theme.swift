@@ -52,6 +52,8 @@ enum Preference {
     static let vault = "vaultPath"
     static let textSize = "textSize"
     static let lineWidth = "lineWidth"
+    static let standardProperties = "standardProperties"
+    static let columnWidth = "columnWidth"
     static let hiddenParts = "sidebarHidden"
     static let foldedParts = "sidebarFolded"
     static let sidebarCounts = "sidebarCounts"

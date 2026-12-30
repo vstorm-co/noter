@@ -1,15 +1,20 @@
 //! Boards: Markdown in the format of the Obsidian Kanban plugin. A board is read into columns and cards, and each edit
 //! changes only the lines it concerns, so everything this module does not understand stays as it was.
 
-use std::ops::Range;
+use std::{ops::Range, sync::LazyLock};
+
+use regex::Regex;
 
 use crate::{
     error::{NoterError, Result},
-    parse::{self, Property},
+    parse::{self, pattern},
+    property::{self, Property, PropertyEdit},
     vault::safe_name,
 };
 
 const PROPERTY: &str = "kanban-plugin";
+/// What cards show, kept in the file so that it goes wherever the board goes.
+const CARD_FIELDS: &str = "card-fields";
 /// The plugin's sign that cards in a column are done.
 const COMPLETE: &str = "**Complete**";
 const SETTINGS: &str = "%% kanban:settings";
@@ -19,6 +24,8 @@ const INDENT: &str = "\t";
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct Board {
     pub columns: Vec<BoardColumn>,
+    /// Names of what cards show. None means the usual set.
+    pub card_fields: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
@@ -38,6 +45,20 @@ pub struct BoardCard {
     pub done: bool,
     /// Targets of `[[links]]`.
     pub links: Vec<String>,
+    /// Markdown of the first line without the fields below.
+    pub name: String,
+    /// Markdown of the further lines without lines of tags.
+    pub description: String,
+    /// Tags at the end of the first line or on a line of their own. A tag inside a sentence stays there.
+    pub tags: Vec<String>,
+    pub due: Option<String>,
+    pub time: Option<String>,
+    pub repeats: Option<String>,
+    /// From 1, the highest, to 5, as in the Tasks plugin.
+    pub priority: Option<u8>,
+    /// Checkboxes in the further lines.
+    pub steps: u32,
+    pub steps_done: u32,
 }
 
 /// Columns and cards are named by their position in the text the edit is made on.
@@ -90,6 +111,10 @@ pub enum BoardEdit {
         column: u32,
         card: u32,
         target: String,
+    },
+    /// None returns to the usual set.
+    ShowFields {
+        fields: Option<Vec<String>>,
     },
 }
 
@@ -275,6 +300,74 @@ fn head(card_text: &str) -> String {
     task[..end].trim().to_owned()
 }
 
+pattern!(DUE, r"\s*(?:📅\u{FE0F}?\s*|@\{|@\[\[)(\d{4}-\d{2}-\d{2})(?:\}|\]\])?");
+pattern!(TIME, r"\s*(?:🕒\u{FE0F}?\s*|@@\{)(\d{1,2}:\d{2})\}?");
+pattern!(REPEAT, r"\s*🔁\u{FE0F}?\s*([\p{L}0-9, !]*[\p{L}0-9!])");
+pattern!(PRIORITY, r"\s*([🔺⏫🔼🔽⏬])\u{FE0F}?");
+// Dates and names that other plugins keep for themselves.
+pattern!(HIDDEN, r"\s*(?:(?:✅|❌|➕|🛫|⏳)\u{FE0F}?\s*\d{4}-\d{2}-\d{2}|(?:🆔|⛔|⌛)\u{FE0F}?\s*[A-Za-z0-9_,-]+)");
+pattern!(LAST_TAGS, r"(?:(?:^|\s+)#[\p{L}\p{N}_][\p{L}\p{N}_/-]*)+\s*$");
+
+/// Splits the text of a card into what is shown apart.
+fn fields(text: String) -> BoardCard {
+    let mut card = BoardCard {
+        text: String::new(),
+        title: String::new(),
+        done: false,
+        links: Vec::new(),
+        name: text.lines().next().unwrap_or_default().to_owned(),
+        description: String::new(),
+        tags: Vec::new(),
+        due: None,
+        time: None,
+        repeats: None,
+        priority: None,
+        steps: 0,
+        steps_done: 0,
+    };
+    let whole = card.name.clone();
+    let mut take = |pattern: &Regex, valid: &dyn Fn(&str) -> bool| {
+        let found = pattern.captures(&card.name)?;
+        let value = found.get(1).map_or("", |m| m.as_str()).to_owned();
+        let range = found.get(0)?.range();
+        valid(&value).then(|| card.name.replace_range(range, "")).map(|()| value)
+    };
+    let any = |_: &str| true;
+    card.due = take(&DUE, &|date| date.parse::<jiff::civil::Date>().is_ok());
+    card.time = take(&TIME, &|time| crate::task::clock(time).is_some()).and_then(|time| crate::task::clock(&time));
+    card.repeats = take(&REPEAT, &any);
+    let mark = take(&PRIORITY, &any).and_then(|mark| mark.chars().next());
+    while take(&HIDDEN, &any).is_some() {}
+    card.priority =
+        mark.and_then(|m| ['🔺', '⏫', '🔼', '🔽', '⏬'].iter().position(|p| *p == m)).map(|at| at as u8 + 1);
+
+    let tags =
+        |line: &str| line.split_whitespace().map(|tag| tag.trim_start_matches('#').to_owned()).collect::<Vec<_>>();
+    if let Some(last) = LAST_TAGS.find(&card.name).filter(|found| found.start() > 0) {
+        card.tags = tags(last.as_str());
+        card.name.truncate(last.start());
+    }
+    let mut description = Vec::new();
+    for line in text.lines().skip(1) {
+        if LAST_TAGS.find(line).is_some_and(|found| line[..found.start()].trim().is_empty()) {
+            card.tags.extend(tags(line));
+            continue;
+        }
+        if let Some((status, _)) = checkbox(line.trim_start()) {
+            card.steps += 1;
+            card.steps_done += u32::from(matches!(&line.trim_start()[status], "x" | "X" | "-"));
+        }
+        description.push(line);
+    }
+    card.description = description.join("\n").trim_matches('\n').to_owned();
+    card.name = card.name.trim().to_owned();
+    if card.name.is_empty() {
+        // Nothing but fields: the card still needs something to be known by.
+        card.name = whole;
+    }
+    BoardCard { text, ..card }
+}
+
 pub fn read(text: &str) -> Board {
     let card = |card: &Card| {
         let content = card_text(text, card);
@@ -287,8 +380,8 @@ pub fn read(text: &str) -> Board {
         BoardCard {
             title: parse::plain(&head(&content)),
             done: matches!(&text[card.status.clone()], "x" | "X" | "-"),
-            text: content,
             links,
+            ..fields(content)
         }
     };
     let layout = scan(text);
@@ -297,7 +390,8 @@ pub fn read(text: &str) -> Board {
         completes: c.completes,
         cards: c.cards.iter().map(card).collect(),
     });
-    Board { columns: columns.collect() }
+    let shown = property::read(text).properties.into_iter().find(|p| p.name == CARD_FIELDS);
+    Board { columns: columns.collect(), card_fields: shown.map(|p| p.values) }
 }
 
 /// An empty board. The last column marks its cards as done.
@@ -419,6 +513,13 @@ pub fn apply(text: &str, edit: &BoardEdit) -> Result<String> {
         BoardEdit::CompleteCard { column, card, done } => {
             Ok(replaced(text, card_at(*column, *card)?.status.clone(), if *done { "x" } else { " " }))
         }
+        BoardEdit::ShowFields { fields: None } => {
+            property::edit(text, &PropertyEdit::Remove { name: CARD_FIELDS.to_owned() })
+        }
+        BoardEdit::ShowFields { fields: Some(fields) } => property::edit(
+            text,
+            &PropertyEdit::Set { name: CARD_FIELDS.to_owned(), values: fields.clone(), list: true },
+        ),
         BoardEdit::DeleteCard { column, card } => Ok(replaced(text, card_at(*column, *card)?.range.clone(), "")),
         BoardEdit::LinkCard { column, card, target } => {
             let card = card_at(*column, *card)?;
@@ -539,6 +640,34 @@ mod tests {
             assert_eq!(apply(&text.replace('\n', "\r\n"), edit).unwrap(), new.replace('\n', "\r\n"), "{edit:?}");
         }
         new
+    }
+
+    #[test]
+    fn a_card_is_split_into_its_fields() {
+        let text = "## A\n\n- [ ] Napisać **plan** #praca/noter #pilne ⏫ 🔁 every week 📅 2026-12-30 🕒 9:00 ➕ 2026-12-01 🆔 ab1\n\tOpis z #tagiem w środku\n\t- [x] raz\n\t- [ ] dwa\n\t#dom\n- [ ] #sam\n- [ ] Zła 📅 2026-13-40 i @{2026-12-31} rano\n";
+        let cards = &read(text).columns[0].cards;
+        let first = &cards[0];
+        assert_eq!(
+            (first.name.as_str(), first.description.as_str()),
+            ("Napisać **plan**", "Opis z #tagiem w środku\n- [x] raz\n- [ ] dwa")
+        );
+        assert_eq!(first.tags, ["praca/noter", "pilne", "dom"]);
+        assert_eq!((first.due.as_deref(), first.time.as_deref()), (Some("2026-12-30"), Some("09:00")));
+        assert_eq!((first.repeats.as_deref(), first.priority), (Some("every week"), Some(2)));
+        assert_eq!((first.steps, first.steps_done), (2, 1));
+        assert_eq!((cards[1].name.as_str(), cards[1].tags.len()), ("#sam", 0));
+        assert_eq!((cards[2].name.as_str(), cards[2].due.as_deref()), ("Zła 📅 2026-13-40 i @{2026-12-31} rano", None));
+    }
+
+    #[test]
+    fn what_cards_show_is_kept_in_the_board() {
+        let text = create(&["A".to_owned()]).unwrap();
+        assert_eq!(read(&text).card_fields, None);
+        let fields = vec!["tags".to_owned(), "note.status".to_owned()];
+        let chosen = apply(&text, &BoardEdit::ShowFields { fields: Some(fields.clone()) }).unwrap();
+        assert_eq!(read(&chosen).card_fields, Some(fields));
+        assert!(is_board(&parse::parse(&chosen).properties));
+        assert_eq!(apply(&chosen, &BoardEdit::ShowFields { fields: None }).unwrap(), text);
     }
 
     #[test]

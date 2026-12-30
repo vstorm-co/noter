@@ -24,6 +24,7 @@ struct Palette: View {
                 await query.isEmpty ? model.create() : model.create(title: query)
             },
             Item(id: "today", title: tr("Today"), detail: "", symbol: "sun.max") { model.place = .today },
+            Item(id: "graph", title: SidebarPart.graph.name, detail: "⌃⌘G", symbol: SidebarPart.graph.symbol) { model.place = .graph },
             Item(id: "trash", title: tr("Trash"), detail: "", symbol: "trash") { model.place = .trash },
             Item(id: "settings", title: tr("Settings"), detail: "⌘,", symbol: "gearshape") { model.openSettings() },
         ]

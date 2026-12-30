@@ -15,6 +15,12 @@ enum Day {
         iso(calendar.nextDate(after: date, matching: DateComponents(weekday: 2), matchingPolicy: .nextTime) ?? date)
     }
 
+    static func date(_ iso: String?) -> Date {
+        let parts = (iso ?? "").split(separator: "-").compactMap { Int($0) }
+        guard parts.count == 3 else { return .now }
+        return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2])) ?? .now
+    }
+
     /// "today 15:00", "Friday" or "12 Jan".
     static func label(_ iso: String, time: String? = nil) -> String {
         let parts = iso.split(separator: "-").map(String.init)

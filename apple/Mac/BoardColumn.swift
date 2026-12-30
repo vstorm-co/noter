@@ -5,6 +5,9 @@ struct BoardHeader: View {
     let model: AppModel
     let state: BoardState
     @State private var title = ""
+    @State private var searching = false
+    @State private var choosing = false
+    @FocusState private var typing: Bool
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -14,6 +17,17 @@ struct BoardHeader: View {
                 .onSubmit { focused = false }
                 .onChange(of: focused) { if !focused { rename() } }
             HStack(spacing: 0) {
+                if searching {
+                    TextField(tr("Find on the board"), text: Binding(get: { state.query }, set: { state.query = $0 }))
+                        .textFieldStyle(.plain).font(.system(size: 13.5)).focused($typing).frame(width: 170).padding(.leading, 13)
+                        .onExitCommand { endSearch() }
+                        .onAppear { typing = true }
+                    IconButton(symbol: "xmark", label: tr("End the search")) { endSearch() }
+                } else {
+                    IconButton(symbol: "magnifyingglass", label: tr("Find on the board")) { searching = true }
+                }
+                IconButton(symbol: "slider.horizontal.3", label: tr("What cards show"), active: choosing) { choosing.toggle() }
+                    .popover(isPresented: $choosing, arrowEdge: .bottom) { CardFieldsMenu(model: model, state: state) }
                 IconButton(symbol: "plus.rectangle.portrait", label: tr("Add column")) { state.write(.newColumn) }
                 Menu { BoardFileMenu(model: model, path: state.document.path) } label: {
                     Image(systemName: "ellipsis").font(.system(size: 14.5)).frame(width: 34, height: 34)
@@ -24,6 +38,11 @@ struct BoardHeader: View {
         }
         .padding(.leading, 24).padding(.trailing, 16).padding(.top, 12).padding(.bottom, 14)
         .onChange(of: state.document.path, initial: true) { title = state.document.title }
+    }
+
+    private func endSearch() {
+        state.query = ""
+        searching = false
     }
 
     private func rename() {
@@ -67,6 +86,8 @@ struct ColumnView: View {
     let space: String
     let onDelete: () -> Void
     @State private var linking: String?
+    @State private var hovered = false
+    @AppStorage(Preference.columnWidth) private var width = BoardView.columnWidth
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var newCard: BoardField { .newCard(column.id) }
@@ -97,8 +118,9 @@ struct ColumnView: View {
             }
             .buttonStyle(.plain)
         }
-        .frame(width: BoardView.columnWidth)
+        .frame(width: width)
         .background(Color(\.text).opacity(0.04), in: RoundedRectangle(cornerRadius: 16))
+        .onHover { hovered = $0 }
         .accessibilityElement(children: .contain).accessibilityLabel(column.title)
     }
 
@@ -110,6 +132,8 @@ struct ColumnView: View {
                 ColumnTitle(column: column).onTapGesture(count: 2) { state.write(.title(column.id)) }
             }
             Spacer(minLength: 0)
+            Button { state.write(newCard) } label: { Image(systemName: "plus").font(.system(size: 12, weight: .medium)).frame(width: 28, height: 28).contentShape(Rectangle()) }
+                .buttonStyle(.plain).foregroundStyle(Color(\.secondary)).opacity(hovered ? 1 : 0).help(tr("Add card")).accessibilityLabel(tr("Add card"))
             Menu {
                 Button(tr("Add card")) { state.write(newCard) }
                 Button(tr("Rename")) { state.write(.title(column.id)) }
@@ -129,8 +153,8 @@ struct ColumnView: View {
             BoardTextField(state: state, field: .card(item.id), prompt: "", focus: focus)
                 .font(.system(size: 13.5)).lineSpacing(3).cardSurface(outline: \.accent)
         } else {
-            CardView(item: item, focused: focus.wrappedValue == .card(item.id)) { state.complete(item) }
-                .opacity(state.drag?.cardID == item.id ? 0 : 1)
+            CardView(item: item, details: state.details, focused: focus.wrappedValue == .card(item.id)) { state.complete(item) }
+                .opacity(state.drag?.cardID == item.id ? 0 : state.matches(item) ? 1 : 0.2)
                 .background(Color(\.text).opacity(state.drag?.cardID == item.id ? 0.05 : 0), in: RoundedRectangle(cornerRadius: 12))
                 .environment(\.openURL, OpenURLAction { url in
                     Task { await model.open(CardText.target(of: url), from: state.document.path) }
@@ -216,8 +240,10 @@ private struct ColumnTitle: View {
 
     var body: some View {
         HStack(spacing: 8) {
+            if column.completes { Image(systemName: "checkmark.circle.fill").font(.system(size: 12)).foregroundStyle(Color(\.secondary)).help(tr("Cards here are done")) }
             Text(column.title).font(.system(size: 13.5, weight: .semibold)).lineLimit(1)
-            Text("\(column.cards.count)").font(.system(size: 12.5)).foregroundStyle(Color(\.secondary)).monospacedDigit()
+            Text("\(column.cards.count)").font(.system(size: 11.5, weight: .medium)).foregroundStyle(Color(\.secondary)).monospacedDigit()
+                .contentTransition(.numericText()).padding(.horizontal, 7).frame(height: 18).background(Color(\.text).opacity(0.06), in: Capsule())
         }
         .contentShape(Rectangle())
     }
@@ -226,11 +252,12 @@ private struct ColumnTitle: View {
 /// A column while it is dragged: only what fits on screen, without anything to press.
 struct LiftedColumn: View {
     let column: ColumnItem
+    let details: CardDetails
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             ColumnTitle(column: column).padding(.horizontal, 6).frame(height: 36)
-            ForEach(column.cards.prefix(12)) { item in CardView(item: item) {} }
+            ForEach(column.cards.prefix(12)) { item in CardView(item: item, details: details) {} }
             Spacer(minLength: 0)
         }
         .padding(8)

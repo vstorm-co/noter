@@ -13,6 +13,8 @@ marked as done.
 - **Move:** drag it, also to another column. Hold it at an edge to scroll.
 - **Everything else:** right-click the card to mark it as done, move it, delete it or link a note.
 
+The magnifying glass dims the cards that do not have the words you type.
+
 ⌘Z takes back the last change of the board. Changes made to the file elsewhere in the meantime stay.
 
 From the keyboard, on a selected card:
@@ -24,6 +26,15 @@ From the keyboard, on a selected card:
 | Return | edit |
 | Space | mark as done or not done |
 | Delete | delete |
+
+## What cards show
+
+The sliders button at the top of the board chooses what is on the cards: the checkbox, description, date, priority, tags and
+checklist progress. A card with a link to a note can also show the beginning of that note and any of its properties, such as
+`status`. The name of the card is always there.
+
+The choice belongs to the board and is saved in its file as `card-fields`, so it is synced with it. The width of columns
+is a setting of this Mac.
 
 ## Columns
 

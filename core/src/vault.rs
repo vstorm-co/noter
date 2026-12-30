@@ -4,6 +4,7 @@ use std::{
     fs,
     io::Write,
     path::{Component, Path, PathBuf},
+    time::SystemTime,
 };
 
 use crate::error::{NoterError, Result};
@@ -109,6 +110,13 @@ impl Vault {
     pub fn entry(&self, relative: &str) -> Result<Entry> {
         let meta = fs::metadata(self.resolve(relative)?).map_err(|e| missing(e, relative))?;
         Ok(Entry { path: relative.to_owned(), modified_ms: modified_ms(&meta), size: meta.len() })
+    }
+
+    /// When the file was made and last changed. Some file systems do not keep the first.
+    pub fn dates(&self, relative: &str) -> Result<(SystemTime, SystemTime)> {
+        let meta = fs::metadata(self.resolve(relative)?).map_err(|e| missing(e, relative))?;
+        let modified = meta.modified()?;
+        Ok((meta.created().unwrap_or(modified), modified))
     }
 
     pub fn read(&self, relative: &str) -> Result<String> {
