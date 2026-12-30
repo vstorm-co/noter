@@ -24,6 +24,12 @@ it and a link to open it. Tap a [recording](recording.md#listen) or a time in it
 
 Tap the values under the title to change the properties of a note. The **…** menu has the version history.
 
+## Record
+
+Tap the microphone in **Today**, above a note or in a meeting of your calendar. The recording and its transcript go into the
+note, as on the Mac. The iPhone records only what its microphone hears, never phone calls or other apps.
+[More about recording](recording.md#on-the-iphone).
+
 ## Sync through iCloud Drive
 
 1. On the Mac, put your notes folder in iCloud Drive and open it there in Noter.
@@ -44,7 +50,7 @@ Use one way of syncing for a folder: iCloud Drive or [Git](git-sync.md), not bot
 ## Not on the iPhone
 
 - Git sync, the terminal and agents
-- recording and transcripts
+- the sound of calls and other apps in a [recording](recording.md#on-the-iphone)
 - the graph, the week and month of the calendar, and the `/` menu
 - adding pictures (they are shown)
 - a widget and saving from the share menu of other apps

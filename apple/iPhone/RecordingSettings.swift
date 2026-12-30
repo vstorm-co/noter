@@ -12,13 +12,13 @@ struct RecordingSettings: View {
                 if speech.service == .local { ModelRow(download: speech.download) } else { KeyRow(speech: speech, service: speech.service).id(speech.service) }
                 Toggle(isOn: Binding(get: { speech.isAutomatic }, set: { speech.transcribeAutomatically($0) })) {
                     Text(tr("Transcribe when a recording ends"))
-                    Text(tr("Otherwise choose it in the menu of the note"))
+                    Text(tr("Otherwise choose it in the menu of the note")).foregroundStyle(Color(\.secondary))
                 }
             } header: { Text(tr("Transcription")) } footer: { Text(note(speech.service)) }
             Section {
                 Toggle(isOn: Binding(get: { speech.summarises }, set: { speech.summarise($0) })) {
                     Text(tr("Summary and next steps"))
-                    Text(tr("Next steps become tasks in the note"))
+                    Text(tr("Next steps become tasks in the note")).foregroundStyle(Color(\.secondary))
                 }
                 if speech.summarises, speech.service != .openAI { KeyRow(speech: speech, service: .openAI) }
             } header: { Text(tr("Summary")) } footer: {
@@ -26,11 +26,11 @@ struct RecordingSettings: View {
             }
             Section {
                 Label(tr("Tell everyone that you are recording. In many places the law requires that they agree."), systemImage: "person.2.wave.2")
-                Label(tr("Only the microphone is recorded. iOS does not let any app record phone calls or the sound of other apps."), systemImage: "phone.down")
+                Label(tr("Only the microphone is recorded. iOS does not let any app record phone calls or the sound of other apps."), systemImage: "phone")
             } header: { Text(tr("Good to know")) }
-            .font(.subheadline).foregroundStyle(Color(\.secondary))
+            .font(.subheadline)
         }
-        .scrollContentBackground(.hidden).background(Color(\.panel)).foregroundStyle(Color(\.text))
+        .scrollContentBackground(.hidden).background(Color(\.panel))
         .navigationTitle(tr("Recording")).navigationBarTitleDisplayMode(.inline)
         .task { speech.findKeys() }
     }
@@ -62,7 +62,7 @@ private struct ModelRow: View {
 
     @ViewBuilder private var button: some View {
         switch download.state {
-        case .missing: Button(tr("Download")) { download.start() }.buttonStyle(.borderless)
+        case .missing: Button(tr("Download")) { download.start() }.buttonStyle(.borderless).foregroundStyle(Color(\.accent))
         case .failed: Button(tr("Try again")) { download.start() }.buttonStyle(.borderless)
         case .downloading: Button(tr("Cancel")) { download.cancel() }.buttonStyle(.borderless)
         case .installed: Button(tr("Delete")) { download.delete() }.buttonStyle(.borderless)
