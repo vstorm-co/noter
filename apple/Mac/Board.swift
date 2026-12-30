@@ -92,7 +92,8 @@ struct BoardPane: View {
 }
 
 struct BoardView: View {
-    static let columnWidth = 270.0
+    /// Until another width is chosen.
+    static let columnWidth = 340.0
     private static let space = "board"
 
     let model: AppModel

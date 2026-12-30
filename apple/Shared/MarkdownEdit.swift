@@ -1,10 +1,35 @@
 import Foundation
+import NoterCore
+
+extension UndoManager {
+    /// What comes next is undone on its own. The system opens a group only once for each event, so a closed one needs a successor;
+    /// the end of the event closes it.
+    func startNewGroup() {
+        guard groupsByEvent, groupingLevel == 1 else { return }
+        endUndoGrouping()
+        beginUndoGrouping()
+    }
+}
 
 /// Edits of Markdown that both editors make. They only say what to replace; the editor does it and can undo it.
 enum MarkdownEdit {
     struct Replacement {
         let range: NSRange
         let text: String
+    }
+
+    /// What ends a word such as `@tomorrow`, next to a new line.
+    static func endsWord(_ typed: String) -> Bool { typed.count == 1 && " \t,.;:!?)".contains(typed) }
+
+    /// The date for a word such as `@tomorrow` that ends here.
+    static func date(in text: NSString, endingAt end: Int, today: String = Day.iso()) -> Replacement? {
+        guard end <= text.length else { return nil }
+        // Longer than every word that names a day. Most words end here, without a look at the line.
+        let start = max(0, end - 16)
+        guard text.range(of: "@", options: .literal, range: NSRange(location: start, length: end - start)).location != NSNotFound else { return nil }
+        let line = text.lineRange(for: NSRange(location: end, length: 0))
+        let found = try? readTypedDate(line: text.substring(with: line).trimmingCharacters(in: .newlines), column: UInt32(end - line.location), today: today)
+        return found.map { Replacement(range: NSRange(location: end - Int($0.length), length: Int($0.length)), text: $0.text) }
     }
 
     static func toggleCheckbox(in text: NSString, at location: Int) -> Replacement {

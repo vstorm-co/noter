@@ -124,6 +124,32 @@ struct SettingsTests {
         }
     }
 
+    /// The words typed next once went into the title of the note, with all of it selected.
+    @Test func aPanelNeverLeavesTheKeyboardInTheTitle() async throws {
+        try await withVault(["A.md": "a\n"]) { model, _ in
+            await model.show("A.md")
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1320, height: 860), styleMask: [.titled, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = NSHostingView(rootView: MainView(model: model))
+            window.makeKeyAndOrderFront(nil)
+            defer { window.close() }
+            @MainActor func field(_ view: NSView, _ hint: String) -> NSTextField? {
+                if let field = view as? NSTextField, field.placeholderString == hint || field.placeholderAttributedString?.string == hint { return field }
+                return view.subviews.lazy.compactMap { field($0, hint) }.first
+            }
+            @MainActor func typesInto() -> NSTextField? { (window.firstResponder as? NSTextView)?.delegate as? NSTextField }
+            let content = try #require(window.contentView)
+            try await Task.sleep(for: .milliseconds(600))
+            let title = try #require(field(content, tr("Title")))
+            // AppKit does this when the view with the keyboard goes away, as with the button that closes a panel.
+            window.makeFirstResponder(title)
+            #expect(typesInto() === title)
+            model.panel = .terminal
+            try await Task.sleep(for: .milliseconds(700))
+            #expect(typesInto() == nil)
+        }
+    }
+
     /// The system would fade the text under the title bar, which leaves the glass buttons with nothing behind them.
     @Test func scrollBarFollowsTheNoteWithoutTheSystemOne() throws {
         guard #available(macOS 26, *) else { return }

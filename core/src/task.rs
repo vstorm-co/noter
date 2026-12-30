@@ -59,6 +59,15 @@ pub struct QuickPhrase {
     pub time: Option<String>,
 }
 
+/// What takes the place of a word such as `@tomorrow`.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TypedDate {
+    /// The length of the word with its `@`, in UTF-16.
+    pub length: u32,
+    pub text: String,
+}
+
 pub fn iso_date(text: &str) -> Result<Date> {
     text.parse().map_err(|_| NoterError::InvalidDate { text: text.to_owned() })
 }
@@ -189,6 +198,52 @@ fn polish_day(word: &str) -> Option<Weekday> {
     })
 }
 
+fn weekday(word: &str) -> Option<Weekday> {
+    english_day(word).or_else(|| polish_day(word))
+}
+
+/// The day a word names, without capitals and diacritics. A weekday is the coming one, never today.
+fn named_day(word: &str, today: Date) -> Option<Date> {
+    match word {
+        "today" | "dzis" | "dzisiaj" => return Some(today),
+        "tomorrow" | "jutro" => return today.tomorrow().ok(),
+        _ => {}
+    }
+    if let Some(day) = weekday(word) {
+        return today.nth_weekday(1, day).ok();
+    }
+    // Only the full form; `parse` alone would also take other ISO notations.
+    (word.len() == 10).then(|| word.parse().ok()).flatten()
+}
+
+/// The day of a word after `@`. The sign says that a date is meant, so more words count than in a sentence.
+fn marked_day(word: &str, today: Date) -> Option<Date> {
+    match fold(word).as_str() {
+        "yesterday" | "wczoraj" => today.yesterday().ok(),
+        "pojutrze" => today.checked_add(2.days()).ok(),
+        word => named_day(word, today),
+    }
+}
+
+/// Reads the word before the column. A task without a date gets a due date, and any other text the plain date.
+pub fn typed_date(line: &str, column: u32, today: Date) -> Option<TypedDate> {
+    let mut left = column as usize;
+    let end = line.char_indices().find_map(|(at, c)| {
+        let here = left == 0;
+        left = left.saturating_sub(c.len_utf16());
+        here.then_some(at)
+    });
+    let before = &line[..end.unwrap_or(line.len())];
+    let start = before.rfind('@')?;
+    // An address such as ola@today and code in backticks stay as they are.
+    if before[..start].chars().next_back().is_some_and(|c| !c.is_whitespace() && c != '(') {
+        return None;
+    }
+    let day = marked_day(&before[start + 1..], today)?;
+    let sign = if parse::is_task(line) && !line.contains('📅') { "📅 " } else { "" };
+    Some(TypedDate { length: before[start..].encode_utf16().count() as u32, text: format!("{sign}{day}") })
+}
+
 /// Words before a weekday that make it mean something else than the coming one.
 const OTHER_DAY: [&str; 16] = [
     "next", "last", "every", "each", "and", "co", "i", "kazdy", "kazda", "przyszly", "przyszla", "nastepny",
@@ -203,18 +258,12 @@ pub fn quick(input: &str, today: Date) -> Option<QuickPhrase> {
     let mut words: Vec<&str> = unmarked.split_whitespace().collect();
     let time = take_last(&mut words, |_, word| clock(word));
     let due = take_last(&mut words, |before, word| {
+        if let Some(marked) = word.strip_prefix('@') {
+            return marked_day(marked, today);
+        }
         let word = fold(word);
-        match word.as_str() {
-            "today" | "dzis" | "dzisiaj" => return Some(today),
-            "tomorrow" | "jutro" => return today.tomorrow().ok(),
-            _ => {}
-        }
-        if let Some(day) = english_day(&word).or_else(|| polish_day(&word)) {
-            let other = before.is_some_and(|b| OTHER_DAY.contains(&fold(b.trim_end_matches(',')).as_str()));
-            return if other { None } else { today.nth_weekday(1, day).ok() };
-        }
-        // Only the full form; `parse` alone would also take other ISO notations.
-        (word.len() == 10).then(|| word.parse().ok()).flatten()
+        let other = before.is_some_and(|b| OTHER_DAY.contains(&fold(b.trim_end_matches(',')).as_str()));
+        if other && weekday(&word).is_some() { None } else { named_day(&word, today) }
     });
     let text = words.join(" ").trim_end_matches([',', ' ']).to_owned();
     (!text.is_empty()).then(|| QuickPhrase { text, due: due.map(|d| d.to_string()), time })
@@ -394,11 +443,36 @@ mod tests {
             // The last date is the due date.
             ("Prepare monday slides tomorrow", "Prepare monday slides", "2026-12-30", None),
             ("Buy milk", "Buy milk", "", None),
+            ("Send offer @tomorrow 15:00", "Send offer", "2026-12-30", Some("15:00")),
+            ("Oferta @pojutrze", "Oferta", "2026-12-31", None),
             ("Call 15:00", "Call", "", Some("15:00")),
         ] {
             let due = (!due.is_empty()).then(|| due.to_owned());
             let want = QuickPhrase { text: text.into(), due, time: time.map(Into::into) };
             assert_eq!(quick(input, day(TODAY)), Some(want), "{input}");
+        }
+    }
+
+    #[test]
+    fn a_word_after_at_becomes_a_date() {
+        let typed = |line: &str| {
+            let column = line.split('|').next().unwrap().encode_utf16().count() as u32;
+            typed_date(&line.replace('|', ""), column, day(TODAY)).map(|d| (d.length, d.text))
+        };
+        for (line, length, text) in [
+            ("- [ ] Oferta 🎉 @tomorrow|", 9, "📅 2026-12-30"),
+            ("  * [/] @Dziś| dla Oli", 5, "📅 2026-12-29"),
+            // A task has one due date; the second day is a part of the text.
+            ("- [ ] Raport za @wczoraj| 📅 2027-01-02", 8, "2026-12-28"),
+            ("Spotkanie @jutro| z Olą", 6, "2026-12-30"),
+            ("(@pojutrze|)", 9, "2026-12-31"),
+            ("- @piątek|", 7, "2027-01-01"),
+            ("@tuesday|", 8, "2027-01-05"),
+        ] {
+            assert_eq!(typed(line), Some((length, text.to_owned())), "{line}");
+        }
+        for line in ["ola@today|", "`@today|", "@ola|", "@|", "jutro|", "@jutro rano|", "@today|s", "|@today", ""] {
+            assert_eq!(typed(line).is_some(), line == "@today|s", "{line}");
         }
     }
 

@@ -1,4 +1,4 @@
-//! What belongs together without a link: similar notes, passages for a question, and text in pictures.
+//! What belongs together without a link: similar notes, and text in pictures.
 
 use std::collections::{HashMap, HashSet};
 
@@ -12,33 +12,22 @@ use crate::{
     vault::{is_note, stem},
 };
 
-/// A part of a note that may answer a question.
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
-pub struct Passage {
-    pub path: String,
-    pub title: String,
-    pub text: String,
-}
-
 /// Words of a note that are compared. More would only add common ones.
 const COMPARED: usize = 60;
 /// Fewer words in common are a coincidence.
 const SHARED: usize = 3;
 /// Part of what a note says that has to be in the other one too.
 const ENOUGH: f64 = 0.16;
-const PASSAGE_CHARS: usize = 900;
-const PASSAGES_OF_NOTE: usize = 3;
 const PICTURES: [&str; 7] = ["png", "jpg", "jpeg", "heic", "gif", "tiff", "webp"];
 
 /// The part of a word that stays the same in its forms, which matters in Polish. `None` for words too short to compare.
-fn root(word: &str, shortest: usize) -> Option<String> {
+fn root(word: &str) -> Option<String> {
     let length = word.chars().count();
-    if length < shortest || word.chars().all(|c| c.is_ascii_digit()) {
+    if length < 4 || word.chars().all(|c| c.is_ascii_digit()) {
         return None;
     }
     let kept = match length {
-        0..5 => length,
-        5 => 4,
+        ..=5 => 4,
         _ => length - 2,
     };
     Some(word.chars().take(kept).collect())
@@ -70,7 +59,7 @@ impl Index {
         let own: String = parsed.body.lines().map(parse::preview).collect::<Vec<_>>().join("\n");
         let own = fold(&format!("{}\n{}\n{own}", stem(path), parsed.heading.unwrap_or_default()));
         let mut counts: HashMap<String, u32> = HashMap::new();
-        for found in words(&own).filter_map(|word| root(word, 4)) {
+        for found in words(&own).filter_map(root) {
             *counts.entry(found).or_default() += 1;
         }
         let mut roots: Vec<(String, u32)> = counts.into_iter().collect();
@@ -116,55 +105,6 @@ impl Index {
             }
         }
         Ok(notes)
-    }
-
-    /// The parts of notes with the rarest words of the question, the best first.
-    pub fn passages(&self, question: &str, limit: u32) -> Result<Vec<Passage>> {
-        let folded = fold(question);
-        let mut roots: Vec<String> = words(&folded).filter_map(|word| root(word, 3)).collect();
-        roots.sort();
-        roots.dedup();
-        let all = self.count()?;
-        let mut weights: Vec<(String, f64)> = Vec::new();
-        let mut scores: HashMap<i64, f64> = HashMap::new();
-        for root in roots {
-            let notes = self.with_root(&root)?;
-            if notes.is_empty() {
-                continue;
-            }
-            let weight = (1.0 + all as f64 / notes.len() as f64).ln();
-            for note in notes {
-                *scores.entry(note).or_default() += weight;
-            }
-            weights.push((root, weight));
-        }
-        let mut notes: Vec<(i64, f64)> = scores.into_iter().collect();
-        notes.sort_by(|a, b| b.1.total_cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
-
-        let weigh = |text: &str| -> f64 {
-            let text = fold(text);
-            let present: HashSet<&str> = words(&text).collect();
-            weights.iter().filter(|(root, _)| present.iter().any(|w| w.starts_with(root))).map(|(_, w)| w).sum()
-        };
-        let mut found: Vec<(f64, Passage)> = Vec::new();
-        for (id, _) in notes.into_iter().take(limit as usize * 2) {
-            let (path, text): (String, String) =
-                self.db
-                    .query_row("SELECT path, text FROM files WHERE id = ?1", [id], |r| Ok((r.get(0)?, r.get(1)?)))?;
-            let title = stem(&path).to_owned();
-            let named = weigh(&title);
-            let mut parts: Vec<(f64, String)> = split(&text[parse::body_start(&text)..])
-                .into_iter()
-                .map(|part| (weigh(&part), part))
-                .filter(|(score, _)| *score > 0.0 || named > 0.0)
-                .collect();
-            parts.sort_by(|a, b| b.0.total_cmp(&a.0));
-            found.extend(parts.into_iter().take(PASSAGES_OF_NOTE).map(|(score, text)| {
-                (score + named / 2.0, Passage { path: path.clone(), title: title.clone(), text })
-            }));
-        }
-        found.sort_by(|a, b| b.0.total_cmp(&a.0));
-        Ok(found.into_iter().take(limit as usize).map(|(_, passage)| passage).collect())
     }
 
     // MARK: Text in pictures
@@ -229,37 +169,6 @@ impl Index {
     }
 }
 
-/// Paragraphs joined until they are long enough to make sense on their own. A heading starts a new part.
-fn split(body: &str) -> Vec<String> {
-    let mut parts: Vec<String> = Vec::new();
-    let mut part = String::new();
-    let mut close = |part: &mut String| {
-        if !part.trim().is_empty() {
-            parts.push(part.trim().to_owned());
-        }
-        part.clear();
-    };
-    for line in body.lines() {
-        if line.starts_with('#') && line.trim_start_matches('#').starts_with(' ') {
-            close(&mut part);
-        }
-        let mut rest = line;
-        loop {
-            let room = PASSAGE_CHARS.saturating_sub(part.chars().count());
-            let Some((at, _)) = rest.char_indices().nth(room) else { break };
-            // One long line, for example pasted text, is cut between words.
-            let cut = rest[..at].rfind(' ').map_or(at, |space| space + 1);
-            part.push_str(&rest[..cut]);
-            close(&mut part);
-            rest = &rest[cut..];
-        }
-        part.push_str(rest);
-        part.push('\n');
-    }
-    close(&mut part);
-    parts
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -267,20 +176,9 @@ mod tests {
     #[test]
     fn forms_of_a_word_have_one_root() {
         for forms in [["budzet", "budzetu"], ["projekty", "projektow"], ["meeting", "meetings"]] {
-            let (short, long) = (root(forms[0], 4).unwrap(), root(forms[1], 4).unwrap());
+            let (short, long) = (root(forms[0]).unwrap(), root(forms[1]).unwrap());
             assert!(long.starts_with(&short), "{forms:?}");
         }
-        assert_eq!((root("ale", 4), root("2026", 4)), (None, None));
-    }
-
-    #[test]
-    fn parts_begin_at_headings_and_lose_nothing() {
-        assert_eq!(split("wstęp\n\n# A\nraz\n## B\ndwa"), ["wstęp", "# A\nraz", "## B\ndwa"]);
-        let long = "słowo ".repeat(700);
-        let parts = split(&long);
-        assert!(parts.len() > 3 && parts.iter().all(|p| p.chars().count() <= PASSAGE_CHARS));
-        assert_eq!(parts.join(" ").split_whitespace().count(), 700);
-        // A line without a single space is cut too.
-        assert_eq!(split(&"ż".repeat(2000)).concat().chars().count(), 2000);
+        assert_eq!((root("ale"), root("2026")), (None, None));
     }
 }

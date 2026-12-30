@@ -8,6 +8,7 @@ import type { AppModel, EditorHandle, LinkTarget } from "../model/app";
 import type { OpenNote } from "../model/note";
 import { contains } from "../text";
 import { markdownKeys, toggleCheckbox, wrap } from "./commands";
+import { typedDates } from "./dates";
 import { fences } from "./fences";
 import { insertMenu } from "./menu";
 import { preview } from "./preview";
@@ -37,6 +38,7 @@ export function openEditor(parent: HTMLElement, app: AppModel, note: OpenNote, n
           notes: (typed) => app.lists.value.notes.map((other) => other.title).filter((title) => contains(title, typed)).slice(0, 12),
           chooseFile: () => chooseFiles(app),
         }),
+        typedDates((line, column) => app.typedDate(line, column)),
         preview({ pictures: app.pictures, path: () => note.path.value }),
         search({ top: true }),
         EditorState.phrases.of(language.value === "pl" ? phrases() : {}),

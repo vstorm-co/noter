@@ -56,6 +56,7 @@ pub fn with_commands<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R
         commands::read_note,
         commands::read_phrase,
         commands::read_properties,
+        commands::read_typed_date,
         commands::refresh,
         commands::rename_note,
         commands::resolve_link,

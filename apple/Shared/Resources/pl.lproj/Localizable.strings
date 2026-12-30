@@ -54,10 +54,6 @@
 "Another name…" = "Inna nazwa…";
 "Appearance" = "Wygląd";
 "Apple Notes could not be read: %@" = "Nie udało się odczytać Apple Notes: %@";
-"Ask" = "Zapytaj";
-"Ask about your notes" = "Zapytaj o coś z notatek";
-"Ask your notes" = "Zapytaj notatki";
-"Ask your notes: “%@”" = "Zapytaj notatki: „%@”";
 "Attach Files…" = "Załącz pliki…";
 "Back 10 seconds" = "Cofnij o 10 sekund";
 "Back to open ones" = "Wróć do otwartych";
@@ -214,7 +210,6 @@
 "From the linked note" = "Z podlinkowanej notatki";
 "From the repository" = "Z repozytorium";
 "From this Mac" = "Z tego Maca";
-"From your notes" = "Z twoich notatek";
 "General" = "Ogólne";
 "Get it from ollama.com and open it." = "Pobierz ją z ollama.com i uruchom.";
 "Get the text of ${note}" = "Pobierz tekst: ${note}";
@@ -362,7 +357,7 @@
 "Noter may not read your calendars. Allow full access for Noter in the Settings app." = "Noter nie może czytać kalendarzy. Zezwól na pełny dostęp dla Notera w aplikacji Ustawienia.";
 "Noter opens an ordinary folder of Markdown files. It moves nothing and renames nothing." = "Noter otwiera zwykły folder z plikami Markdown. Nic nie przenosi i nie zmienia nazw.";
 "Noter then stays in the menu bar after its window is closed." = "Noter zostaje wtedy w pasku menu po zamknięciu okna.";
-"Noter will remind you" = "Noter ci przypomni";
+"Noter will remind you" = "Noter Ci przypomni";
 "Noter will try again." = "Noter spróbuje ponownie.";
 "Notes" = "Notatki";
 "Notes about the same things that are not linked yet" = "Notatki o tym samym, które nie są jeszcze połączone linkiem";
@@ -445,7 +440,6 @@
 "Quit Noter" = "Zakończ Notera";
 "Quote" = "Cytat";
 "Reading only" = "Tylko czytanie";
-"Reading your notes" = "Czytam notatki";
 "Ready, takes %@" = "Gotowy, zajmuje %@";
 "Recent" = "Ostatnie";
 "Record" = "Nagraj";
@@ -534,7 +528,7 @@
 "Stop Syncing" = "Przerwij synchronizację";
 "Stop syncing?" = "Przerwać synchronizację?";
 "Stop transcribing" = "Przerwij transkrypcję";
-"Summaries of recordings and answers about your notes" = "Podsumowania nagrań i odpowiedzi na pytania o notatki";
+"Summaries of recordings" = "Podsumowania nagrań";
 "Summary" = "Podsumowanie";
 "Summary and next steps" = "Podsumowanie i następne kroki";
 "Sync" = "Synchronizuj";
@@ -561,7 +555,6 @@
 "Text cursor" = "Kursor tekstu";
 "Text size" = "Wielkość tekstu";
 "The address has to start with https://." = "Adres musi zaczynać się od https://.";
-"The answer is written on this Mac. Nothing is sent anywhere." = "Odpowiedź powstaje na tym Macu. Nic nie jest nigdzie wysyłane.";
 "The app that owns this folder, for example iCloud Drive, keeps it the same on your devices. The history of versions stays on this iPhone." = "Aplikacja, do której należy ten folder, na przykład iCloud Drive, dba o to, żeby był taki sam na Twoich urządzeniach. Historia wersji zostaje na tym iPhonie.";
 "The choices made in this merge will be lost. Notes go back to the version from this Mac." = "Wybory zrobione w tym scalaniu przepadną. Notatki wrócą do wersji z tego Maca.";
 "The clock of this device or of the server is wrong." = "Zegar tego urządzenia albo serwera pokazuje zły czas.";
@@ -586,7 +579,6 @@
 "The notes are on this iPhone, in the Files app under Noter." = "Notatki są na tym iPhonie, w aplikacji Pliki, w miejscu Noter.";
 "The number of notes and tasks next to each name" = "Liczba notatek i zadań przy każdej nazwie";
 "The numbers match" = "Numery są takie same";
-"The parts of notes found for a question are sent to OpenAI." = "Znalezione fragmenty notatek są wysyłane do OpenAI.";
 "The PDF could not be written." = "Nie udało się zapisać pliku PDF.";
 "The photo could not be read." = "Nie udało się odczytać zdjęcia.";
 "The recording cannot be played: %@" = "Nie można odtworzyć nagrania: %@";
@@ -654,7 +646,7 @@
 "Transcribing" = "Transkrypcja trwa";
 "Transcript" = "Transkrypcja";
 "Transcription" = "Transkrypcja";
-"Transcripts and the parts of notes found for a question are sent to OpenAI, which charges your account. Check the result: it can be wrong." = "Transkrypcje i fragmenty notatek znalezione dla pytania są wysyłane do OpenAI, które obciąża twoje konto. Sprawdź wynik: może zawierać błędy.";
+"Transcripts are sent to OpenAI, which charges your account. Check the result: it can be wrong." = "Transkrypcje są wysyłane do OpenAI, które obciąża Twoje konto. Sprawdź wynik: może zawierać błędy.";
 "Transparency" = "Przezroczystość";
 "Trash" = "Kosz";
 "Try again" = "Spróbuj ponownie";
@@ -716,7 +708,6 @@
 "Your %@ account has no credit left or has reached its limit." = "Na Twoim koncie %@ skończyły się środki albo osiągnięto limit.";
 "Your name and picture stay on this Mac." = "Imię i zdjęcie zostają na tym Macu.";
 "Your notes are ordinary Markdown files in a folder you choose. They stay yours and open in any editor." = "Twoje notatki to zwykłe pliki Markdown w wybranym folderze. Należą do Ciebie i otworzysz je w każdym edytorze.";
-"Your notes do not answer this." = "W notatkach nie ma na to odpowiedzi.";
 "Yours" = "Twoja";
 "Zoom in" = "Przybliż";
 "Zoom out" = "Oddal";

@@ -47,6 +47,7 @@ export const api = {
   openLink: (url: string) => invoke<void>("open_link", { url }),
 
   readPhrase: (input: string, today: string) => invoke<t.QuickPhrase | null>("read_phrase", { input, today }),
+  readTypedDate: (line: string, column: number, today: string) => invoke<t.TypedDate | null>("read_typed_date", { line, column, today }),
   addTask: (task: t.QuickTask) => invoke<string>("add_task", { task }),
   completeTask: (path: string, line: number, source: string, today: string) =>
     invoke<t.TaskChange>("complete_task", { path, line, source, today }),

@@ -25,7 +25,7 @@ The same window runs commands, such as opening a terminal.
 Text in pictures counts too: a search for a word on a photo of a receipt finds the note with the photo. Noter reads
 pictures in Polish and English on this device, a few moments after they are added. Handwriting is often read wrong.
 
-To ask a whole question instead of looking for words, see [Ask and AI](ai.md).
+To ask a whole question instead of looking for words, start an agent in the [terminal](agents.md).
 
 ## Graph
 

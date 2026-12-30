@@ -39,6 +39,7 @@ export type Checkbox = {
 };
 export type DatedTask = { path: string; title: string; task: Checkbox };
 export type QuickPhrase = { text: string; due: string | null; time: string | null };
+export type TypedDate = { length: number; text: string };
 export type QuickTask = { text: string; due: string; time: string | null };
 export type TaskChange = { path: string; line: number; before: string; after: string; addedLines: number };
 

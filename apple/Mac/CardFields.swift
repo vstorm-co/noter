@@ -68,7 +68,7 @@ struct CardFieldsMenu: View {
             group(tr("On the cards"), CardField.own)
             group(tr("From the linked note"), [.preview] + properties)
             Text(tr("Column width")).font(.system(size: 12, weight: .medium)).foregroundStyle(Color(\.secondary)).padding(.horizontal, 10).padding(.top, 12).padding(.bottom, 4)
-            Choice(label: tr("Column width"), value: $columnWidth, options: [(230, tr("Narrow")), (BoardView.columnWidth, tr("Normal")), (340, tr("Wide"))], wide: true)
+            Choice(label: tr("Column width"), value: $columnWidth, options: [(230, tr("Narrow")), (270, tr("Normal")), (BoardView.columnWidth, tr("Wide"))], wide: true)
                 .padding(.horizontal, 8)
             if state.details.fields != CardField.usual {
                 Button(tr("Usual set")) { state.show(CardField.usual) }.buttonStyle(MainButton(quiet: true)).padding(.top, 12).padding(.leading, 8)

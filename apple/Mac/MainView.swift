@@ -41,7 +41,7 @@ struct MainView: View {
     private func fit(_ width: Double) -> PaneWidths {
         // Without the sidebar the window buttons take a part of the header of the list.
         PaneWidths.fit(width, sidebar: sidebarShown ? sidebarWidth : nil, list: model.place.hasList ? sidebarShown ? listWidth : max(listWidth, 300) : nil,
-                       side: model.panel != nil || model.noteBeside ? panelWidth : nil)
+                       side: model.shownPanel != nil || model.noteBeside ? panelWidth : nil)
     }
 
     private func panes(_ widths: PaneWidths) -> some View {
@@ -57,7 +57,7 @@ struct MainView: View {
             }
             content.frame(maxWidth: .infinity, maxHeight: .infinity)
                 .environment(\.windowButtons, widths.list == nil ? buttonsWidth : 0)
-            if let panel = model.panel {
+            if let panel = model.shownPanel {
                 PaneDivider(width: $panelWidth, range: PaneWidths.sideRange, trailing: true)
                 SidePanel(model: model, panel: panel).frame(width: widths.side.map { CGFloat($0) })
                     .transition(.move(edge: .trailing).combined(with: .opacity))
@@ -67,10 +67,11 @@ struct MainView: View {
                     .transition(model.growsFrom == nil ? .move(edge: .trailing).combined(with: .opacity) : .opacity)
             }
         }
-        .animation(reduceMotion ? nil : .smooth(duration: 0.24), value: model.panel)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.24), value: model.shownPanel)
         .animation(reduceMotion ? nil : .smooth(duration: 0.24), value: model.noteBeside)
         .animation(reduceMotion ? nil : .smooth(duration: 0.24), value: widths.sidebar == nil)
         .animation(reduceMotion ? nil : .smooth(duration: 0.24), value: widths.list == nil)
+        .onChange(of: model.shownPanel) { model.editor.releaseTitle() }
         .overlay { if let card = model.growsFrom, !reduceMotion { GrowingCard(card: card, isOpen: model.noteBeside, width: widths.side ?? panelWidth) { model.growsFrom = nil } } }
         .overlay(alignment: .topLeading) { sidebarButton(widths) }
     }

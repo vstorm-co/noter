@@ -78,7 +78,7 @@ what it already received.
 
 ## Summary and next steps
 
-**Summary and next steps** is off at first. Who writes it is set in Settings › AI, see [Ask and AI](ai.md):
+**Summary and next steps** is off at first. Who writes it is set in Settings › AI, see [AI](ai.md):
 
 - **OpenAI:** the text of the transcript goes to OpenAI (`gpt-6-luna`) with your key, also when the transcript was made on this
   Mac.

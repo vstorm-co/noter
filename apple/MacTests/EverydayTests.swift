@@ -6,11 +6,6 @@ import os
 import Testing
 @testable import Noter
 
-nonisolated private struct FakeModel: LanguageModel {
-    let result: @Sendable (LanguageQuestion) throws -> String
-    func answer(_ question: LanguageQuestion) async throws -> Data { Data(try result(question).utf8) }
-}
-
 nonisolated private struct FakeNotes: NotesSource {
     var problem: ImportProblem?
     func folders() async throws -> [NotesFolder] {
@@ -197,37 +192,6 @@ nonisolated private final class LocalServer: Sendable {
         try await Task.sleep(for: .milliseconds(50))
         await settings.findModels()
         #expect(settings.found == .problem(LocalModelProblem.notRunning.localizedDescription))
-    }
-
-    // MARK: Questions
-
-    private let passages = [Passage(path: "a.md", title: "A", text: "raz"), Passage(path: "b.md", title: "B", text: "dwa"), Passage(path: "c.md", title: "C", text: "trzy")]
-
-    private func ask(_ text: String, _ found: [Passage], _ answer: @escaping @Sendable (LanguageQuestion) throws -> String) async -> NotesQuestion {
-        let question = NotesQuestion()
-        question.text = text
-        question.ask { _ in found } model: { FakeModel(result: answer) }
-        await question.settle()
-        return question
-    }
-
-    @Test func anAnswerShowsTheNotesItComesFrom() async {
-        let sent = OSAllocatedUnfairLock(initialState: "")
-        let good = await ask(" Co? ", passages) { question in
-            sent.withLock { $0 = question.input }
-            return #"{"found":true,"answer":"Dwa.","sources":[2,2,9,0]}"#
-        }
-        #expect(good.state == .answered("Dwa.") && good.used == [1])
-        #expect(sent.withLock { $0 }.contains("[2] B\ndwa") && sent.withLock { $0 }.hasSuffix("Question: Co?"))
-        let unknown = await ask("Co?", passages) { _ in #"{"found":false,"answer":"","sources":[]}"# }
-        #expect(unknown.state == .nothing)
-        // Nothing found: the model is not asked, so nothing is sent.
-        let empty = await ask("Co?", []) { _ in Issue.record("asked"); return "" }
-        #expect(empty.state == .nothing)
-        let broken = await ask("Co?", passages) { _ in "Dwa." }
-        #expect(broken.state == .failed(LocalModelProblem.badAnswer.localizedDescription, inSettings: false) && broken.used == [0, 1, 2])
-        let keyless = await ask("Co?", passages) { _ in throw SpeechProblem.noKey(.openAI) }
-        #expect(keyless.state == .failed(SpeechProblem.noKey(.openAI).localizedDescription, inSettings: true))
     }
 
     // MARK: Pictures

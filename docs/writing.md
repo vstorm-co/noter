@@ -38,6 +38,17 @@ Click a checkbox to complete a task. Add a due date with `/today`, or write it a
 `🕒 15:00`. The note shows it as "today 15:00" or "Friday". Dated tasks from all notes appear in
 [Today](today.md).
 
+Write `@tomorrow` and a space, and it becomes the date: a due date in a task, and the plain date in other text. Undo brings
+the word back. The words work in both languages:
+
+| Write | Date |
+|---|---|
+| `@today`, `@dziś` | today |
+| `@tomorrow`, `@jutro` | tomorrow |
+| `@pojutrze` | the day after tomorrow |
+| `@yesterday`, `@wczoraj` | yesterday |
+| `@friday`, `@piątek` and the other days | the next such day, never today |
+
 ## Pictures and PDFs
 
 Paste a picture or drag a file into the note. Noter copies it to `attachments/` and shows the picture or the first page.

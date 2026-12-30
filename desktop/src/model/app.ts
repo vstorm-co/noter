@@ -1,6 +1,6 @@
 import { batch, computed, effect, type Signal, signal } from "@preact/signals";
 import type { Api } from "../api";
-import type { DatedTask, NewNote, Overview, PropertyEdit, QuickTask, SaveOutcome, Settings, TaskChange } from "../api/types";
+import type { DatedTask, NewNote, Overview, PropertyEdit, QuickTask, SaveOutcome, Settings, TaskChange, TypedDate } from "../api/types";
 import { iso } from "../days";
 import { language, tr } from "../i18n";
 import { fileName, hasTag, isPicture, titleOf } from "../text";
@@ -413,6 +413,11 @@ export class AppModel {
     } else {
       await this.attempt(() => this.#api.openFile(found));
     }
+  }
+
+  /** The date for a word such as `@tomorrow` that ends at this column. Words of the day follow the clock of the user. */
+  async typedDate(line: string, column: number): Promise<TypedDate | null> {
+    return (await this.attempt(() => this.#api.readTypedDate(line, column, iso()))) ?? null;
   }
 
   async attach(files: File[]): Promise<void> {

@@ -2,8 +2,6 @@
 
 mod related;
 
-pub use related::Passage;
-
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
     path::Path,
