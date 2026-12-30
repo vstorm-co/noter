@@ -36,6 +36,9 @@ targets:
       - Mac
       - path: ../THIRD_PARTY_NOTICES.md
         buildPhase: resources
+      - path: Generated/noter-mcp
+        buildPhase:
+          copyFiles: {destination: wrapper, subpath: Contents/Helpers}
     dependencies:
       - target: NoterCore
       - framework: Generated/NoterCoreFFI.xcframework

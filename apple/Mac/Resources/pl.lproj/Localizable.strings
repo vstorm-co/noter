@@ -21,10 +21,12 @@
 "Add your %@ key first." = "Najpierw dodaj swój klucz %@.";
 "Added" = "Dodano";
 "Adds created, updated and tags. The updated date then follows your edits." = "Dodaje daty utworzenia i zmiany oraz tagi. Data zmiany podąża potem za edycją.";
+"AI agents" = "Agenci AI";
 "All conflicts are resolved." = "Wszystkie konflikty są rozwiązane.";
 "all day" = "cały dzień";
 "All folders" = "Wszystkie foldery";
 "All Notes" = "Wszystkie";
+"Also from Obsidian. Noter moves nothing and renames nothing." = "Także z Obsidiana. Noter niczego nie przenosi i nie zmienia nazw.";
 "Another app already uses these keys. Choose different ones." = "Inna aplikacja używa już tych klawiszy. Wybierz inne.";
 "Appearance" = "Wygląd";
 "Back to open ones" = "Wróć do otwartych";
@@ -54,10 +56,10 @@
 "Choose a folder with notes or create a new one." = "Wybierz folder z notatkami albo utwórz nowy.";
 "Choose a note or create a new one." = "Wybierz notatkę albo utwórz nową.";
 "Choose a notes folder in Noter first." = "Najpierw wybierz w Noterze folder na notatki.";
-"Choose Folder" = "Wybierz folder";
 "Choose Picture…" = "Wybierz zdjęcie…";
 "Choose what stays in each place." = "Wybierz, co zostaje w każdym miejscu.";
 "Choose what stays. Your version is also saved in the history." = "Wybierz, co zostaje. Twoja wersja jest też zapisana w historii.";
+"Click anywhere and write. Noter saves by itself." = "Kliknij w dowolnym miejscu i pisz. Noter zapisuje sam.";
 "Click the name of a section in the sidebar to fold it. Hidden sections stay in your notes and in search." = "Kliknij nazwę sekcji w pasku bocznym, aby ją zwinąć. Ukryte sekcje zostają w notatkach i w wyszukiwaniu.";
 "Close %@" = "Zamknij %@";
 "Close message" = "Zamknij komunikat";
@@ -76,8 +78,11 @@
 "Conflicts: %lld" = "Konflikty: %lld";
 "Connect" = "Połącz";
 "Continue recording" = "Wznów nagrywanie";
+"Copied" = "Skopiowano";
+"Copy command" = "Kopiuj polecenie";
 "Core Audio error %lld" = "Błąd Core Audio %lld";
 "Counts" = "Liczniki";
+"Create" = "Utwórz";
 "Create a meeting note" = "Utwórz notatkę ze spotkania";
 "Create a note from the card" = "Utwórz notatkę z karty";
 "Create “%@”" = "Utwórz „%@”";
@@ -122,6 +127,7 @@
 "Find on the board" = "Znajdź na tablicy";
 "Finish Syncing" = "Dokończ synchronizację";
 "Folder name" = "Nazwa folderu";
+"Folder name:" = "Nazwa folderu:";
 "Folders" = "Foldery";
 "Formatting" = "Formatowanie";
 "Found on this Mac" = "Znalezione na tym Macu";
@@ -138,6 +144,7 @@
 "Heading 1" = "Nagłówek 1";
 "Heading 2" = "Nagłówek 2";
 "Heading 3" = "Nagłówek 3";
+"Hide sidebar" = "Ukryj pasek boczny";
 "Hide “%@”" = "Ukryj „%@”";
 "High" = "Wysoki";
 "Highest" = "Najwyższy";
@@ -159,6 +166,7 @@
 "Light" = "Jasny";
 "Line width" = "Szerokość wiersza";
 "Link a note…" = "Połącz z notatką…";
+"Link notes with two square brackets, like [[Ideas]]. Mark a subject with a #tag." = "Łącz notatki podwójnym nawiasem kwadratowym, na przykład [[Pomysły]]. Temat oznacz jako #tag.";
 "Link to a note" = "Link do notatki";
 "Linked from" = "Linkują tutaj";
 "Links could not be updated in: %@." = "Nie udało się zmienić linków w: %@.";
@@ -183,6 +191,7 @@
 "Move to" = "Przenieś do";
 "Move to Trash" = "Przenieś do Kosza";
 "Move up" = "Przenieś w górę";
+"My notes" = "Moje notatki";
 "Name" = "Imię i nazwisko";
 "Name of the property" = "Nazwa właściwości";
 "Narrow" = "Wąska";
@@ -217,7 +226,6 @@
 "Noter cannot see your calendars. Allow it in System Settings › Privacy & Security › Calendars." = "Noter nie widzi Twoich kalendarzy. Zezwól na to w Ustawieniach systemowych › Prywatność i ochrona › Kalendarze.";
 "Noter cannot use the microphone. Allow it in System Settings › Privacy & Security › Microphone." = "Noter nie może użyć mikrofonu. Zezwól na to w Ustawieniach systemowych › Prywatność i ochrona › Mikrofon.";
 "Noter does not understand the repeat rule “%@”, so the task was left as it is." = "Noter nie rozumie reguły powtarzania „%@”, więc zadanie zostało bez zmian.";
-"Noter opens an ordinary folder of Markdown files. It moves nothing and renames nothing." = "Noter otwiera zwykły folder z plikami Markdown. Nic nie przenosi i nie zmienia nazw.";
 "Noter then stays in the menu bar after its window is closed." = "Noter zostaje wtedy w pasku menu po zamknięciu okna.";
 "Notes" = "Notatki";
 "Notes folder" = "Folder z notatkami";
@@ -238,6 +246,7 @@
 "Only the microphone is recorded. The sound of the Mac could not be used: %@" = "Nagrywany jest tylko mikrofon. Nie udało się użyć dźwięku Maca: %@";
 "Open" = "Otwórz";
 "Open %@" = "Otwórz %@";
+"Open a folder with notes" = "Otwórz folder z notatkami";
 "Open another tool" = "Otwórz kolejne narzędzie";
 "Open Folder…" = "Otwórz folder…";
 "Open note" = "Otwórz notatkę";
@@ -256,6 +265,8 @@
 "Picture or file" = "Zdjęcie lub plik";
 "Plain terminal" = "Zwykły terminal";
 "Press new keys…" = "Naciśnij nowe klawisze…";
+"Press ⌃⌥N in any app to write something down" = "Naciśnij ⌃⌥N w dowolnej aplikacji, żeby coś zapisać";
+"Press ⌘K to find a note or a command" = "Naciśnij ⌘K, żeby znaleźć notatkę lub polecenie";
 "Priority" = "Priorytet";
 "Profile: %@" = "Profil: %@";
 "Properties" = "Właściwości";
@@ -264,9 +275,11 @@
 "Quick capture" = "Szybki zapis";
 "Quit Noter" = "Zakończ Notera";
 "Quote" = "Cytat";
+"Reading only" = "Tylko czytanie";
 "Ready, takes %@" = "Gotowy, zajmuje %@";
 "Record" = "Nagraj";
 "Record a meeting" = "Nagraj spotkanie";
+"Record into this note" = "Nagraj do tej notatki";
 "Record the sound of the Mac" = "Nagrywaj dźwięk Maca";
 "Recording" = "Nagrywanie";
 "Recording %@" = "Nagranie %@";
@@ -292,6 +305,7 @@
 "Restore" = "Przywróć";
 "Return adds it to the note Tasks" = "Return doda je do notatki Tasks";
 "Right-click a folder in the sidebar to choose its template." = "Kliknij folder w panelu bocznym prawym przyciskiem, aby wybrać jego szablon.";
+"Run the command once in a terminal. The agent can then search, read and add to your notes from any folder. It cannot delete them, and Noter keeps earlier versions." = "Uruchom polecenie raz w terminalu. Agent będzie mógł z każdego folderu przeszukiwać i czytać notatki oraz do nich dopisywać. Nie może ich usuwać, a Noter zachowuje poprzednie wersje.";
 "Same as system" = "Jak w systemie";
 "Same as text" = "Jak tekst";
 "Save" = "Zapisz";
@@ -310,6 +324,8 @@
 "Show in one line" = "Pokaż w jednej linii";
 "Show in the sidebar" = "Pokazuj w pasku bocznym";
 "Show on its own" = "Pokaż osobno";
+"Show or hide the sidebar" = "Pokaż lub ukryj pasek boczny";
+"Show sidebar" = "Pokaż pasek boczny";
 "Sidebar" = "Pasek boczny";
 "Sidebar and buttons" = "Pasek i przyciski";
 "Source" = "Źródło";
@@ -317,7 +333,9 @@
 "Speaker %lld" = "Osoba %lld";
 "Speech model" = "Model mowy";
 "Standard properties" = "Standardowe właściwości";
+"Start here" = "Zacznij tutaj";
 "Start Recording" = "Zacznij nagrywać";
+"Start with a new folder" = "Zacznij od nowego folderu";
 "Status" = "Status";
 "Stop" = "Przerwij";
 "Stop recording" = "Zakończ nagrywanie";
@@ -346,6 +364,8 @@
 "Text cursor" = "Kursor tekstu";
 "Text size" = "Wielkość tekstu";
 "The choices made in this merge will be lost. Notes go back to the version from this Mac." = "Wybory zrobione w tym scalaniu przepadną. Notatki wrócą do wersji z tego Maca.";
+"The copied command lets the agent read, but not write" = "Skopiowane polecenie pozwala agentowi czytać, ale nie zapisywać";
+"The folder could not be created: %@" = "Nie udało się utworzyć folderu: %@";
 "The list also includes what was changed outside the terminal in that time." = "Lista obejmuje też to, co w tym czasie zmieniono poza terminalem.";
 "The microphone is silent. Check that it is not muted and that the right one is chosen in System Settings › Sound." = "Mikrofon milczy. Sprawdź, czy nie jest wyciszony i czy w Ustawieniach systemowych › Dźwięk wybrano właściwy.";
 "The microphone was disconnected. Noter keeps trying to start one." = "Mikrofon został odłączony. Noter próbuje uruchomić dostępny.";
@@ -378,7 +398,9 @@
 "This is how you write" = "Tak wygląda pisanie";
 "This name already exists: %@" = "Taka nazwa już istnieje: %@";
 "This name cannot be used." = "Tej nazwy nie można użyć.";
+"This note is an ordinary file. Delete it when you no longer need it." = "Ta notatka to zwykły plik. Usuń ją, gdy nie będzie już potrzebna.";
 "This note was changed in two places" = "Notatkę zmieniono w dwóch miejscach";
+"Tick this box" = "Zaznacz to pole";
 "Title" = "Tytuł";
 "To do" = "Do zrobienia";
 "Today" = "Dziś";
@@ -395,6 +417,7 @@
 "Trash" = "Kosz";
 "Try again" = "Spróbuj ponownie";
 "Type" = "Typ";
+"Type / on an empty line to insert a table, a date or a picture" = "Wpisz / w pustym wierszu, żeby wstawić tabelę, datę lub zdjęcie";
 "Unchanged" = "Bez zmian";
 "Unchanged lines: %lld" = "Bez zmian, wiersze: %lld";
 "Undo" = "Cofnij";
@@ -409,12 +432,13 @@
 "Version history" = "Historia wersji";
 "View" = "Widok";
 "Week" = "Tydzień";
+"Welcome to Noter" = "Witaj w Noterze";
 "What cards show" = "Co widać na kartach";
 "What changed since this version" = "Co zmieniło się od tej wersji";
 "What the graph shows" = "Co widać w grafie";
-"Where do you keep your notes?" = "Gdzie trzymasz notatki?";
 "Whole window" = "Całe okno";
 "Wide" = "Szeroka";
+"With a short note that shows the basics" = "Z krótką notatką, która pokazuje podstawy";
 "Works without the internet; nothing leaves this Mac. The model is Parakeet v3 by NVIDIA (CC BY 4.0) and knows 25 European languages." = "Działa bez internetu, nic nie opuszcza tego Maca. Model to Parakeet v3 firmy NVIDIA (CC BY 4.0), zna 25 języków europejskich.";
 "Write [[ in a note to link it to another one." = "Napisz [[ w notatce, aby połączyć ją z inną.";
 "Write a note, or a task with a date" = "Napisz notatkę albo zadanie z datą";
@@ -422,6 +446,7 @@
 "yesterday" = "wczoraj";
 "Your %@ account has no credit left or has reached its limit." = "Na Twoim koncie %@ skończyły się środki albo osiągnięto limit.";
 "Your name and picture stay on this Mac." = "Imię i zdjęcie zostają na tym Macu.";
+"Your notes are ordinary Markdown files in a folder you choose. They stay yours and open in any editor." = "Twoje notatki to zwykłe pliki Markdown w wybranym folderze. Należą do Ciebie i otworzysz je w każdym edytorze.";
 "Yours" = "Twoja";
 "Zoom in" = "Przybliż";
 "Zoom out" = "Oddal";

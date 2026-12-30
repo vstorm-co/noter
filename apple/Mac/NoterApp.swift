@@ -109,6 +109,11 @@ private struct NoterCommands: Commands {
             Button(tr("Checkbox")) { model.editor.toggleCheckbox() }.keyboardShortcut("l")
         }
         CommandGroup(before: .sidebar) {
+            Button(tr("Show or hide the sidebar")) {
+                let shown = UserDefaults.standard.object(forKey: Preference.sidebarShown) as? Bool ?? true
+                UserDefaults.standard.set(!shown, forKey: Preference.sidebarShown)
+            }
+            .keyboardShortcut("s", modifiers: [.command, .control]).disabled(model.vault == nil)
             Button(SidebarPart.calendar.name) { model.place = .calendar }.keyboardShortcut("k", modifiers: [.command, .control]).disabled(model.vault == nil)
             Button(SidebarPart.graph.name) { model.place = .graph }.keyboardShortcut("g", modifiers: [.command, .control]).disabled(model.vault == nil)
             Button(tr("Version history")) { model.panel = model.panel == .history ? nil : .history }

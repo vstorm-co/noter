@@ -14,7 +14,7 @@ one table.
 |---|---|
 | ⇧⌘R, the File menu or ⌘K › **Record a meeting** | a new note in the folder `Meetings` |
 | An event in the [calendar](calendar.md) › **Record** | the note of this meeting, created when there is none |
-| `/record` in a note | this note |
+| The microphone above a note, or `/record` in it | this note |
 
 A bar with a red dot, the time and the sound level floats at the bottom of the window. Pause and stop are next to it. While
 Noter records, an icon with **Stop recording** is also in the menu bar. You can close the window and go on.

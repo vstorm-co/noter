@@ -158,7 +158,7 @@ pub fn parse(text: &str) -> Parsed {
                     range: from..from + trimmed_name.len(),
                     embed: &found[1] == "!",
                     wiki,
-                    sentence: plain(line),
+                    sentence: preview(line),
                 });
             }
         }
@@ -226,6 +226,12 @@ mod tests {
     fn previews_leave_out_the_dates_of_tasks() {
         assert_eq!(preview("- [ ] Odpisać **Oli** 🔁 every day 📅 2026-12-29"), "Odpisać Oli");
         assert_eq!(preview("Spotkanie 📅 2026-12-29"), "Spotkanie 📅 2026-12-29");
+    }
+
+    #[test]
+    fn sentences_of_backlinks_leave_out_the_fields_of_tasks() {
+        assert_eq!(parse("- [ ] Ustalić [[Plan]] 🔼 📅 2026-12-29").links[0].sentence, "Ustalić Plan");
+        assert_eq!(parse("Zobacz [[Plan]] i dalej.").links[0].sentence, "Zobacz Plan i dalej.");
     }
 
     #[test]

@@ -56,11 +56,17 @@ enum Preference {
     static let columnWidth = "columnWidth"
     static let hiddenParts = "sidebarHidden"
     static let foldedParts = "sidebarFolded"
+    static let sidebarShown = "sidebarShown"
     static let sidebarCounts = "sidebarCounts"
 
     static func colorScheme(_ appearance: String) -> ColorScheme? {
         appearance == "light" ? .light : appearance == "dark" ? .dark : nil
     }
+}
+
+extension EnvironmentValues {
+    /// Room at the start of a header for the window buttons, when no sidebar stands under them.
+    @Entry var windowButtons: CGFloat = 0
 }
 
 /// The glass settings together with the system's Reduce Transparency.
@@ -191,11 +197,13 @@ extension View {
 
 /// Floating groups side by side. Glass cannot show other glass, so the system has to draw them together.
 struct FloatingGroups<Content: View>: View {
+    /// The groups touch and flow into one shape.
+    var joined = false
     @ViewBuilder let content: Content
 
     var body: some View {
         // Less than the space between the groups, or they would melt into one.
-        if #available(macOS 26, *) { GlassEffectContainer(spacing: 4) { content } } else { content }
+        if #available(macOS 26, *) { GlassEffectContainer(spacing: joined ? 12 : 4) { content } } else { content }
     }
 }
 

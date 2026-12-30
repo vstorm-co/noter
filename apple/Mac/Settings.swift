@@ -173,6 +173,7 @@ private struct GeneralSettings: View {
         CaptureCard(capture: capture)
         CalendarCard(events: model.events)
         NewNotesCard(model: model)
+        AgentsCard(model: model)
     }
 }
 
@@ -223,6 +224,40 @@ private struct NewNotesCard: View {
                 }
             }
         }
+    }
+}
+
+/// Commands that connect agents to the notes. Noter does not change the settings of other tools itself.
+private struct AgentsCard: View {
+    let model: AppModel
+    @State private var readOnly = false
+    @State private var copied: Tool?
+
+    var body: some View {
+        let agents = (model.tools ?? []).filter { $0.logo != nil }
+        Group {
+            if let vault = model.vault, !agents.isEmpty {
+                Card(title: tr("AI agents"), note: tr("Run the command once in a terminal. The agent can then search, read and add to your notes from any folder. It cannot delete them, and Noter keeps earlier versions.")) {
+                    SwitchRow(title: tr("Reading only"), detail: tr("The copied command lets the agent read, but not write"), isOn: $readOnly)
+                    ForEach(agents) { tool in
+                        SettingRow(title: tool.name) {
+                            Button(copied == tool ? tr("Copied") : tr("Copy command")) { copy(tool, vault) }.buttonStyle(MainButton(quiet: true)).fixedSize()
+                        }
+                    }
+                }
+                .onChange(of: readOnly) { copied = nil }
+            } else {
+                Color.clear.frame(height: 0)
+            }
+        }
+        .task { await model.findTools() }
+    }
+
+    private func copy(_ tool: Tool, _ vault: URL) {
+        guard let command = tool.notesCommand(vault: vault, readOnly: readOnly) else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(command, forType: .string)
+        copied = tool
     }
 }
 

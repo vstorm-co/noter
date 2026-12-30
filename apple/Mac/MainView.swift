@@ -4,6 +4,7 @@ import SwiftUI
 struct MainView: View {
     @Bindable var model: AppModel
     @AppStorage("sidebar") private var sidebarWidth = 224.0
+    @AppStorage(Preference.sidebarShown) private var sidebarShown = true
     @AppStorage("list") private var listWidth = 260.0
     @AppStorage("panel") private var panelWidth = 432.0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -14,13 +15,17 @@ struct MainView: View {
                 Welcome(model: model)
             } else {
                 HStack(spacing: 0) {
-                    Sidebar(model: model).frame(width: sidebarWidth)
-                    PaneDivider(width: $sidebarWidth, range: 186...336, line: false)
+                    if sidebarShown {
+                        Sidebar(model: model).frame(width: sidebarWidth).transition(.move(edge: .leading))
+                        PaneDivider(width: $sidebarWidth, range: 186...336, line: false)
+                    }
                     if model.place.hasList {
-                        NoteList(model: model).frame(width: listWidth)
+                        // The window buttons take a part of its header.
+                        NoteList(model: model).frame(width: sidebarShown ? listWidth : max(listWidth, 300)).environment(\.windowButtons, buttonsWidth)
                         PaneDivider(width: $listWidth, range: 210...420)
                     }
                     content.frame(minWidth: 380, maxWidth: .infinity, maxHeight: .infinity)
+                        .environment(\.windowButtons, model.place.hasList ? 0 : buttonsWidth)
                     if let panel = model.panel {
                         PaneDivider(width: $panelWidth, range: 320...760, trailing: true)
                         SidePanel(model: model, panel: panel).frame(width: panelWidth)
@@ -33,15 +38,38 @@ struct MainView: View {
                 }
                 .animation(reduceMotion ? nil : .smooth(duration: 0.24), value: model.panel)
                 .animation(reduceMotion ? nil : .smooth(duration: 0.24), value: model.noteBeside)
+                .animation(reduceMotion ? nil : .smooth(duration: 0.24), value: sidebarShown)
+                .overlay(alignment: .topLeading) { sidebarButton }
             }
         }
         .foregroundStyle(Color(\.text))
         .frame(minWidth: 900, minHeight: 560)
-        .overlay { if model.paletteOpen { Palette(model: model) } }
-        .overlay(alignment: .bottom) { VStack(spacing: 8) { toast; RecordingBar(model: model) }.padding(.bottom, 24) }
+        .overlay {
+            // It leaves at once: what was chosen in it should already be visible.
+            ZStack { if model.paletteOpen { Palette(model: model).transition(.asymmetric(insertion: .opacity, removal: .identity)) } }
+                .animation(.easeOut(duration: 0.12), value: model.paletteOpen)
+        }
+        .overlay(alignment: .bottom) {
+            VStack(spacing: 8) {
+                ZStack(alignment: .bottom) { toast.transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity)) }
+                    .animation(.smooth(duration: 0.24), value: model.message)
+                RecordingBar(model: model)
+            }
+            .padding(.bottom, 24)
+        }
         .recordingReminder(model)
         .ignoresSafeArea(edges: .top)
         .background(TallTitleBar())
+    }
+
+    private var buttonsWidth: CGFloat { sidebarShown ? 0 : 116 }
+
+    /// One button that travels between the corner of the sidebar and the window buttons.
+    private var sidebarButton: some View {
+        let label = sidebarShown ? tr("Hide sidebar") : tr("Show sidebar")
+        return IconButton(symbol: "sidebar.left", label: "\(label) (⌃⌘S)") { sidebarShown.toggle() }
+            .padding(.leading, sidebarShown ? sidebarWidth - 50 : 82).padding(.top, 9)
+            .animation(reduceMotion ? nil : .smooth(duration: 0.24), value: sidebarShown)
     }
 
     private var content: some View {
@@ -105,22 +133,6 @@ private struct PaneDivider: View {
                     }.onEnded { _ in start = nil })
             }
             .zIndex(1)
-    }
-}
-
-private struct Welcome: View {
-    let model: AppModel
-    var body: some View {
-        VStack(spacing: 14) {
-            Text(tr("Where do you keep your notes?")).font(.system(size: 26, weight: .semibold))
-            Text(tr("Noter opens an ordinary folder of Markdown files. It moves nothing and renames nothing."))
-                .foregroundStyle(Color(\.secondary)).multilineTextAlignment(.center)
-            Button(tr("Choose Folder")) { Task { await model.chooseVault() } }
-                .buttonStyle(MainButton()).padding(.top, 8)
-        }
-        .frame(maxWidth: 420, maxHeight: .infinity)
-        .frame(maxWidth: .infinity)
-        .background(PaneBackground(color: \.content, from: .window))
     }
 }
 
@@ -333,6 +345,7 @@ private struct SidebarRow: View {
 
 private struct NoteList: View {
     @Bindable var model: AppModel
+    @Environment(\.windowButtons) private var windowButtons
 
     var body: some View {
         let notes = model.visibleNotes
@@ -345,7 +358,7 @@ private struct NoteList: View {
                     IconButton(symbol: "plus", label: tr("New note (⌘N)")) { Task { await model.create() } }
                 }
             }
-            .padding(.leading, 22).padding(.trailing, 9).frame(height: 53)
+            .padding(.leading, max(22, windowButtons + 8)).padding(.trailing, 9).frame(height: 53)
             if notes.isEmpty {
                 EmptyState(symbol: "doc.text", title: tr("No notes here yet."), action: (tr("New Note"), { Task { await model.create() } }))
                     .frame(maxHeight: .infinity)
@@ -413,6 +426,8 @@ private struct NoteList: View {
 
 private struct NoteView: View {
     @Bindable var model: AppModel
+    @Environment(\.windowButtons) private var windowButtons
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         ZStack(alignment: .top) {
@@ -448,7 +463,8 @@ private struct NoteView: View {
                         Color.black
                     })
                 }
-                FloatingGroups { toolbar }
+                FloatingGroups(joined: model.editor.readingDown) { toolbar }
+                    .animation(reduceMotion ? nil : .smooth(duration: 0.3), value: model.editor.readingDown)
             } else {
                 EmptyState(symbol: "square.and.pencil", title: tr("Choose a note or create a new one."), action: (tr("New Note"), { Task { await model.create() } }))
                     .frame(maxHeight: .infinity)
@@ -459,7 +475,7 @@ private struct NoteView: View {
     }
 
     private var toolbar: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: model.editor.readingDown ? 0 : 8) {
             if model.noteBeside {
                 HStack(spacing: 0) {
                     IconButton(symbol: "xmark", label: tr("Close note")) { model.noteBeside = false }
@@ -486,6 +502,10 @@ private struct NoteView: View {
             }
             .padding(3).floating()
             HStack(spacing: 0) {
+                IconButton(symbol: model.recorder.isActive ? "mic.fill" : "mic", label: tr("Record into this note"), active: model.recorder.isActive) {
+                    if let path = model.document?.path { Task { await model.record(in: path) } }
+                }
+                .disabled(model.recorder.isActive)
                 IconButton(symbol: "clock.arrow.circlepath", label: tr("Version history"), active: model.panel == .history) { toggle(.history) }
                 IconButton(symbol: "terminal", label: "Terminal", active: model.panel == .terminal) {
                     if model.panel == .terminal { model.panel = nil } else { Task { await model.openTerminalPanel() } }
@@ -508,7 +528,7 @@ private struct NoteView: View {
             }
             .padding(3).floating()
         }
-        .padding(.horizontal, 10).padding(.top, 6)
+        .padding(.leading, 10 + windowButtons).padding(.trailing, 10).padding(.top, 6)
     }
 
     private func toggle(_ panel: AppModel.Panel) { model.panel = model.panel == panel ? nil : panel }

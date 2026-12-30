@@ -11,6 +11,11 @@
 - Transcripts with times and speakers, on this Mac (Parakeet v3) or with your own OpenAI or ElevenLabs key; optional summary
   and next steps with OpenAI
 - App icon
+- An MCP server lets Claude Code, Codex, Gemini CLI and other agents search, read and add to your notes
+- A first screen that makes a new folder with a short note, or opens one you have
+- The sidebar can be hidden with ⌃⌘S
+- Times and priorities of tasks are quiet labels in the text instead of coloured symbols
+- Buttons above a note join while you scroll down
 
 ## 0.1.0 (2026-12-30)
 
