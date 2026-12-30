@@ -50,9 +50,14 @@ struct MainView: View {
                 .animation(.easeOut(duration: 0.12), value: model.paletteOpen)
         }
         .overlay(alignment: .bottom) {
-            ZStack(alignment: .bottom) { toast.transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity)) }
-                .animation(.smooth(duration: 0.24), value: model.message)
+            VStack(spacing: 8) {
+                ZStack(alignment: .bottom) { toast.transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity)) }
+                    .animation(.smooth(duration: 0.24), value: model.message)
+                RecordingBar(model: model)
+            }
+            .padding(.bottom, 24)
         }
+        .recordingReminder(model)
         .ignoresSafeArea(edges: .top)
         .background(TallTitleBar())
     }
@@ -95,7 +100,6 @@ struct MainView: View {
             .padding(.leading, 18).padding(.trailing, 6).padding(.vertical, 5)
             .floating(in: RoundedRectangle(cornerRadius: 22))
             .frame(maxWidth: 560)
-            .padding(.bottom, 24)
             .task(id: message) {
                 try? await Task.sleep(for: .seconds(8))
                 if !Task.isCancelled { model.message = nil }
@@ -444,6 +448,7 @@ private struct NoteView: View {
                         onChange: { model.edited($0) },
                         onOpen: { target in Task { await model.open(target) } },
                         onAttach: { name, data in Task { await model.attach(name, data) } },
+                        onRecord: { Task { await model.record(in: document.path) } },
                         picture: { model.picture($0, ready: $1) },
                         completions: { typed in
                             let names = model.notes.map(\.title)
@@ -497,6 +502,10 @@ private struct NoteView: View {
             }
             .padding(3).floating()
             HStack(spacing: 0) {
+                IconButton(symbol: model.recorder.isActive ? "mic.fill" : "mic", label: tr("Record into this note"), active: model.recorder.isActive) {
+                    if let path = model.document?.path { Task { await model.record(in: path) } }
+                }
+                .disabled(model.recorder.isActive)
                 IconButton(symbol: "clock.arrow.circlepath", label: tr("Version history"), active: model.panel == .history) { toggle(.history) }
                 IconButton(symbol: "terminal", label: "Terminal", active: model.panel == .terminal) {
                     if model.panel == .terminal { model.panel = nil } else { Task { await model.openTerminalPanel() } }
@@ -504,6 +513,9 @@ private struct NoteView: View {
                 Menu {
                     Button(tr("Add property")) { model.addingProperty = true }
                     Button(tr("Show connections")) { model.showConnections() }
+                    ForEach(model.recordingsToTranscribe, id: \.self) { name in
+                        Button(tr("Transcribe “\(name.replacing(".m4a", with: ""))”")) { if let note = model.document?.path { Task { await model.transcribe(name, in: note) } } }
+                    }
                     Button(tr("Show in Finder")) {
                         if let vault = model.vault, let path = model.document?.path {
                             NSWorkspace.shared.activateFileViewerSelecting([vault.appending(path: path)])

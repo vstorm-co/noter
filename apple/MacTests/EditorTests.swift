@@ -261,7 +261,7 @@ struct EditorTests {
             window.isReleasedWhenClosed = false
             let time = clock.measure {
                 window.contentView = NSHostingView(rootView: EditorView(
-                    document: document, proxy: proxy, onChange: { document.body = $0 }, onOpen: { _ in }, onAttach: { _, _ in },
+                    document: document, proxy: proxy, onChange: { document.body = $0 }, onOpen: { _ in }, onAttach: { _, _ in }, onRecord: {},
                     picture: { _, _ in nil }, completions: { _ in [] }, header: { Text(document.title) }, footer: { Text("koniec") }))
                 window.layoutIfNeeded()
             }

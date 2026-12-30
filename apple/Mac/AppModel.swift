@@ -14,6 +14,8 @@ final class Document {
     /// The file as last read or written: what a save is compared with.
     @ObservationIgnored var base: String
     var info: NoteInfo?
+    /// Recordings without a transcript when the note was last read or written.
+    var recordings: [String] = []
     var conflict: SaveConflict?
 
     init(path: String, text: String) {
@@ -87,6 +89,13 @@ final class AppModel {
     @ObservationIgnored let editor = EditorProxy()
     @ObservationIgnored let reminders = Reminders(center: SystemReminderCenter())
     @ObservationIgnored let events: Events
+    @ObservationIgnored let recorder: Recorder
+    @ObservationIgnored let speech: SpeechSettings
+    @ObservationIgnored let transcription: Transcription
+    /// A recording that waits until the user has read the reminder.
+    var recordingWish: RecordingWish?
+    @ObservationIgnored var finishingRecording: Task<Void, Never>?
+    var isFinishingRecording: Bool { finishingRecording != nil }
     @ObservationIgnored private var core: Noter?
     @ObservationIgnored private var watcher: FolderWatcher?
     @ObservationIgnored private var saveTask: Task<Void, Never>?
@@ -96,7 +105,12 @@ final class AppModel {
     @ObservationIgnored private var pictures: [String: NSImage] = [:]
     @ObservationIgnored private(set) var session: Int64?
 
-    init(events: Events = Events(source: SystemEventSource())) { self.events = events }
+    init(events: Events = Events(source: SystemEventSource()), recorder: Recorder = Recorder(capture: SystemAudioCapture()),
+         speech: SpeechSettings = SpeechSettings(), services: Transcription.Services? = nil) {
+        (self.events, self.recorder, self.speech) = (events, recorder, speech)
+        transcription = Transcription(services: services ?? Transcription.Services(transcriber: speech.transcriber, summariser: speech.summariser))
+        transcription.change = { [weak self] note, edit in await self?.change(note, edit) ?? false }
+    }
 
     static func title(of path: String) -> String {
         let name = path.split(separator: "/").last.map(String.init) ?? path
@@ -120,6 +134,10 @@ final class AppModel {
     func open(_ url: URL) async {
         await saveNow()
         guard openDocuments.allSatisfy({ $0.conflict == nil }) else { return report(tr("Resolve the conflict in the open note first.")) }
+        // Both belong to notes of the folder that is about to close.
+        await finishRecording(transcribing: false)
+        await transcription.cancelAll()
+        await saveNow()
         do {
             let (path, data) = (url.path(percentEncoded: false), try Self.dataFolder(for: url))
             let opened = try await Task.detached { try Noter.open(vaultFolder: path, dataFolder: data) }.value
@@ -132,6 +150,7 @@ final class AppModel {
             await reload()
             if let first = allNotes.first(where: \.readable) { await show(first.path) }
             await updateGit()
+            await recoverRecordings()
         } catch {
             report(error)
         }
@@ -158,8 +177,10 @@ final class AppModel {
     }
 
     private var beforeSettings = Place.all
+    var settingsPart = SettingsView.Part.general
 
-    func openSettings() {
+    func openSettings(_ part: SettingsView.Part = .general) {
+        settingsPart = part
         guard place != .settings else { return }
         (beforeSettings, place) = (place, .settings)
     }
@@ -267,7 +288,12 @@ final class AppModel {
     private func updateInfo() async {
         guard let document else { return }
         let path = document.path
-        if let info = try? await run({ try $0.info(path: path) }), document.path == path { document.info = info }
+        let text = document.base
+        if let (info, recordings) = try? await run({ (try $0.info(path: path), RecordingText.withoutTranscript(in: text)) }), document.path == path {
+            document.info = info
+            // The menu shows them, and it must not be drawn again after every save.
+            if document.recordings != recordings { document.recordings = recordings }
+        }
     }
 
     func edited(_ body: String) {
@@ -408,6 +434,8 @@ final class AppModel {
             await reloadDocument(document)
         }
         if place == .board(path) { place = .board(report.path) }
+        recorder.noteMoved(from: path, to: report.path)
+        transcription.noteMoved(from: path, to: report.path)
         await reload()
         if !report.failedNotes.isEmpty {
             self.report(tr("Links could not be updated in: \(report.failedNotes.map(Self.title).joined(separator: ", "))."))
@@ -427,7 +455,7 @@ final class AppModel {
             await show(found)
         } else if let found {
             let file = vault.appending(path: found)
-            let isDocument = UTType(filenameExtension: file.pathExtension).map { $0.conforms(to: .image) || $0.conforms(to: .pdf) } == true
+            let isDocument = UTType(filenameExtension: file.pathExtension).map { $0.conforms(to: .image) || $0.conforms(to: .pdf) || $0.conforms(to: .audio) } == true
             isDocument ? _ = NSWorkspace.shared.open(file) : NSWorkspace.shared.activateFileViewerSelecting([file])
         } else if target.wiki {
             await create(title: target.name)
@@ -460,6 +488,22 @@ final class AppModel {
         // A refused change means that the list is older than the file.
         if result == nil { await refresh() } else { await reload() }
         return result
+    }
+
+    /// Adds text that was not typed, such as a transcript. The note may be open or changed by another program at the same time,
+    /// so it goes through the same comparison as every save.
+    func change(_ path: String, _ edit: @escaping @Sendable (String) -> String) async -> Bool {
+        await saveNow()
+        let outcome = await attempt { core in
+            let base = try core.read(path: path)
+            return try core.save(path: path, base: base, text: edit(base))
+        }
+        for document in openDocuments where document.path == path { await reloadDocument(document) }
+        await reload()
+        switch outcome {
+        case .saved, .merged: return true
+        case .conflict, nil: return false
+        }
     }
 
     // MARK: Pictures

@@ -123,6 +123,7 @@ nonisolated final class MarkdownLayoutManager: NSLayoutManager {
 final class MarkdownTextView: CaretTextView {
     var onOpen: (LinkTarget) -> Void = { _ in }
     var onAttach: (_ name: String, _ data: Data) -> Void = { _, _ in }
+    var onRecord: () -> Void = {}
     var completions: (String) -> [String] = { _ in [] }
     var onFocus: () -> Void = {}
 
@@ -393,6 +394,9 @@ final class MarkdownTextView: CaretTextView {
         case .file:
             insertText("", replacementRange: typed)
             chooseFiles()
+        case .recording:
+            insertText("", replacementRange: typed)
+            onRecord()
         }
     }
 

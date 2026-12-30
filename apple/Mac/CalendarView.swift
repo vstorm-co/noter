@@ -447,6 +447,16 @@ struct EventDetails: View {
                 Task { await model.openMeetingNote(for: event) }
             }
             .buttonStyle(MainButton()).padding(.top, 4)
+            if !model.recorder.isActive {
+                Button(tr("Record")) {
+                    onDone()
+                    Task {
+                        await model.openMeetingNote(for: event)
+                        if let note = model.meetingNote(for: event) { await model.record(in: note) }
+                    }
+                }
+                .buttonStyle(MainButton(quiet: true))
+            }
         }
         .padding(18).frame(width: 300, alignment: .leading)
     }
@@ -516,8 +526,10 @@ extension CalendarEvent {
     var noteText: String {
         var lines = [([when, place].compactMap(\.self)).joined(separator: " · "), ""]
         if !people.isEmpty { lines += ["**\(tr("People")):** " + people.joined(separator: ", "), ""] }
-        return (lines + ["## \(tr("Notes"))", "", "", "## \(tr("Next steps"))", "", "- [ ] "]).joined(separator: "\n") + "\n"
+        return lines.joined(separator: "\n") + "\n" + Self.emptyMeeting
     }
+
+    static var emptyMeeting: String { "## \(tr("Notes"))\n\n\n## \(tr("Next steps"))\n\n- [ ] \n" }
 }
 
 extension AppModel {

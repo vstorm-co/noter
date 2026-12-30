@@ -22,6 +22,7 @@ Commands work in English and Polish, whatever language the app uses.
 | `/today`, `/tomorrow` | `/dziś`, `/jutro` | due date |
 | `/link` | `/notatka` | link to a note |
 | `/image` | `/zdjęcie` | picture or file |
+| `/record` | `/nagraj` | [recording](recording.md) into this note |
 
 ## Lists
 
