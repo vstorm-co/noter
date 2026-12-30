@@ -16,8 +16,11 @@ use crate::{
 const MAIN: &str = "main";
 #[cfg(not(target_os = "linux"))]
 const TRAY: &str = "tray";
+#[cfg(any(test, not(target_os = "linux")))]
 const CAPTURE: &str = "Quick capture";
+#[cfg(any(test, not(target_os = "linux")))]
 const OPEN: &str = "Open Noter";
+#[cfg(any(test, not(target_os = "linux")))]
 const QUIT: &str = "Quit Noter";
 #[cfg(test)]
 pub const TEXTS: &[&str] = &[CAPTURE, OPEN, QUIT];

@@ -1,5 +1,5 @@
 import { sample } from "./sample";
-import { expect, test } from "./app";
+import { disagree, expect, test } from "./app";
 
 /// Pictures of the main screens, for looking at them. Run with `LOOK=<folder> npm run e2e -- look`.
 
@@ -8,7 +8,8 @@ test.skip(!folder, "Pictures are made only when asked for");
 test.use({ files: sample(), deviceScaleFactor: 2 });
 
 for (const theme of ["light", "dark"] as const) {
-  test(theme, async ({ app: { page } }, info) => {
+  test(theme, async ({ app: { page, notes, address } }, info) => {
+    test.setTimeout(40_000);
     await page.emulateMedia({ colorScheme: theme });
     const shot = (name: string): Promise<unknown> => page.screenshot({ caret: "initial", path: `${folder}/${info.project.name}-${theme}-${name}.png` });
     await page.getByRole("button", { name: /^Trip to Lisbon/ }).first().click();
@@ -52,6 +53,32 @@ for (const theme of ["light", "dark"] as const) {
     await shot("settings");
     await page.getByRole("radio", { name: "Appearance" }).click();
     await shot("settings-appearance");
+    await page.getByRole("button", { name: /^All Notes/ }).click();
+    await page.getByRole("button", { name: /^Trip to Lisbon/ }).click();
+    await disagree(page, notes, "Trip to Lisbon.md", "Sunset at the viewpoint", " with a picnic", "Sunset by the river");
+    await shot("conflict");
+    await page.getByRole("button", { name: "Keep Both" }).click();
+    await page.locator(".conflict").getByRole("button", { name: "Save" }).click();
+    await expect(page.locator(".conflict")).toBeHidden();
+    await page.getByRole("button", { name: /^Bread/ }).click();
+    await page.getByRole("button", { name: "More" }).click();
+    await page.getByRole("menuitem", { name: "Move to Trash" }).click();
+    await page.getByRole("button", { name: "Trash", exact: true }).click();
+    await page.waitForTimeout(400);
+    await shot("trash");
+    await page.getByRole("button", { name: "Settings" }).click();
+    await page.getByRole("radio", { name: "Polski" }).click();
+    await shot("settings-polish");
+    await page.getByRole("button", { name: /^Dziś/ }).click();
+    await shot("today-polish");
+    // Settings are written after a moment.
+    await page.waitForTimeout(1000);
+    await page.setViewportSize({ width: 560, height: 158 });
+    await page.goto(`${address}/capture.html`);
+    await expect(page.getByRole("textbox")).toBeFocused();
+    await page.keyboard.type("Wysłać ofertę jutro 15:00");
+    await page.waitForTimeout(300);
+    await shot("capture");
   });
 }
 

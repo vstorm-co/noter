@@ -116,6 +116,8 @@
 
 .property-value > input[type="date"] {
   flex: none;
+  /* Engines leave a space before the first digit. */
+  margin-left: -3px;
 }
 
 .property-value pre {

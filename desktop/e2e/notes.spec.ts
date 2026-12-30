@@ -1,5 +1,5 @@
 import type { Page } from "@playwright/test";
-import { expect, test } from "./app";
+import { disagree, expect, test } from "./app";
 import { sample } from "./sample";
 
 const editor = (page: Page) => page.locator(".cm-content");
@@ -36,11 +36,7 @@ test.describe("notes", () => {
 
   test("asks when two changes do not fit, and loses neither", async ({ app: { page, notes } }) => {
     await show(page, "Bread");
-    await page.locator(".cm-line", { hasText: "500 g" }).click();
-    await page.keyboard.press("End");
-    // Both in one moment: before the save that follows a pause in typing.
-    await page.keyboard.type(" wholemeal");
-    notes.write("Recipes/Bread.md", notes.read("Recipes/Bread.md").replace("500 g flour", "550 g flour"));
+    await disagree(page, notes, "Recipes/Bread.md", "500 g flour", " wholemeal", "550 g flour");
     await expect(page.getByRole("heading", { name: "This note was changed in two places" })).toBeVisible();
     expect(notes.read("Recipes/Bread.md")).toContain("550 g flour");
     await expect(page.getByRole("button", { name: "Save" })).toBeDisabled();

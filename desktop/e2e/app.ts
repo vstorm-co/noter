@@ -106,3 +106,17 @@ export const test = base.extend<{ files: Record<string, string> | null; app: App
 });
 
 export { expect };
+
+/// Both sides change one line of a note: here by typing, and in the file before that is saved.
+export async function disagree(page: Page, notes: Notes, path: string, line: string, typed: string, elsewhere: string): Promise<void> {
+  let written = false;
+  await page.route("**/ipc/save_note", async (route) => {
+    if (!written) notes.write(path, notes.read(path).replace(line, elsewhere));
+    written = true;
+    await route.continue();
+  });
+  await page.locator(".cm-line", { hasText: line }).click();
+  await page.keyboard.press("End");
+  await page.keyboard.type(typed);
+  await expect(page.locator(".conflict")).toBeVisible();
+}
