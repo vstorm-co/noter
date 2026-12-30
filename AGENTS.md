@@ -17,6 +17,8 @@ later. No web app.
 |---|---|
 | `core/src/lib.rs` | `Noter`, the only entry point to the core; each method is a use case |
 | `core/src/{vault,parse,property,task,board,index,history,trash,merge,git}.rs` | one concern each; they do not use each other's storage |
+| `core/src/sync/` | encrypted sync, experimental; `docs/encrypted-sync.md` is its design, change both together |
+| `core/protocol`, `core/server` | messages between the core and the sync server; the server, which knows no key |
 | `core/src/bin/noter-mcp.rs` | MCP server for agents, built into the app; uses `Noter` like any other client |
 | `core/tests/` | behaviour through the public API, including a real Git remote |
 | `apple/Shared/NotesModel.swift`, `Document.swift` | both apps: the open folder and note, autosave, conflicts |

@@ -1,3 +1,21 @@
+# Every command run here covers the core, the wire format and the server for encrypted sync.
+[workspace]
+members = ["protocol", "server"]
+default-members = [".", "protocol", "server"]
+
+[workspace.dependencies]
+data-encoding = "2"
+ed25519-dalek = { version = "3", default-features = false, features = ["fast", "zeroize"] }
+noter-sync-protocol = { path = "protocol" }
+rusqlite = { version = "0.44", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = { version = "0.11", default-features = false }
+tempfile = "3"
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+
 [package]
 name = "noter-core"
 version = "0.1.0"
@@ -17,20 +35,36 @@ path = "src/bin/noter-mcp.rs"
 
 [dependencies]
 base64 = "0.22"
+bip39 = "3"
 blake3 = "1"
+chacha20poly1305 = { version = "0.11", default-features = false, features = ["alloc", "zeroize"] }
+data-encoding.workspace = true
+ed25519-dalek.workspace = true
+getrandom = "0.4"
+hkdf = "0.13"
+hmac = "0.13"
+hpke = { version = "0.15", default-features = false, features = ["alloc", "chacha", "getrandom", "x25519"] }
 jiff = "1"
+noter-sync-protocol.workspace = true
 regex = "1"
-rusqlite = { version = "0.44", features = ["bundled"] }
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+rusqlite.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 serde_yaml_ng = "0.10"
+sha2.workspace = true
 similar = "3"
 strsim = "0.11"
-tempfile = "3"
+tempfile.workspace = true
 thiserror = "2"
 unicode-normalization = "0.1"
 uniffi = { version = "0.33", features = ["cli"] }
+ureq = { version = "3", default-features = false, features = ["platform-verifier", "rustls"] }
 walkdir = "2"
+zeroize = { version = "1", features = ["derive"] }
 
-[lints.rust]
-unsafe_code = "deny"
+# The TLS library has assembly that Windows needs NASM for, unless it brings the result.
+[target.'cfg(windows)'.dependencies]
+aws-lc-rs = { version = "1", default-features = false, features = ["prebuilt-nasm"] }
+
+[lints]
+workspace = true

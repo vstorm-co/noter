@@ -13,7 +13,7 @@ UniFFI bindings (generated)                apple/Generated
         |
 Noter: the only entry point                core/src/lib.rs
         |
-vault  parse  task  board  index  history  trash  merge  git
+vault  parse  task  board  index  history  trash  merge  git  sync
 ```
 
 - **Rules live in the core.** Files, links, search, history, merging and Git are written once in Rust, for every
@@ -40,6 +40,11 @@ reminders. Code that only one app needs stays in its folder. Git and the termina
   version has stay, and lines that differ become a conflict. A version is marked as resolved only after its text is in the note or the
   user has chosen, and it is in the history before that.
 - The iPhone keeps a security-scoped bookmark of the chosen folder. Its index and history are in Application Support, under an id.
+
+## Encrypted sync
+
+`core/src/sync` encrypts, merges and talks to a server through one trait, `SyncServer`. The server in `core/server` shares only the message
+types in `core/protocol`, and no key. It is experimental and off; see [Encrypted sync](../encrypted-sync.md).
 
 ## Recording
 

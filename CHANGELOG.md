@@ -38,6 +38,8 @@
 - A card grows into its note beside the board; a bell shows which dates have a reminder
 - Notes in iCloud Drive: notes that are not downloaded yet are shown and fetched, and a note changed on two devices is merged or
   shown as a conflict
+- The core can sync end-to-end encrypted through a server you run yourself. Experimental, not reviewed by anyone outside the project,
+  and without a screen in the apps yet
 
 ## 0.1.0 (2026-12-30)
 

@@ -12,7 +12,7 @@ use crate::error::{NoterError, Result};
 pub const ATTACHMENTS: &str = "attachments";
 pub const TEMPLATES: &str = "templates";
 pub const PRIVATE: &str = ".noter";
-const MAX_NOTE_BYTES: u64 = 10 * 1024 * 1024;
+pub const MAX_NOTE_BYTES: u64 = 10 * 1024 * 1024;
 
 pub struct Vault {
     root: PathBuf,
@@ -169,6 +169,36 @@ impl Vault {
             .set_permissions(fs::metadata(&full).map_or_else(|_| default_permissions(), |m| m.permissions()))?;
         temporary.as_file().sync_all()?;
         temporary.persist(&full).map_err(|e| NoterError::from(e.error))?;
+        Ok(())
+    }
+
+    /// Opens any file of the vault for reading, a piece at a time.
+    pub fn open_file(&self, relative: &str) -> Result<fs::File> {
+        let full = self.resolve(relative)?;
+        if !self.require_downloaded(relative)?.is_file() {
+            return Err(NoterError::NotFound { path: relative.to_owned() });
+        }
+        fs::File::open(full).map_err(|e| missing(e, relative))
+    }
+
+    /// A hidden file next to where `relative` will be, for content that arrives in pieces.
+    pub fn incoming(&self, relative: &str) -> Result<tempfile::NamedTempFile> {
+        let full = self.resolve(relative)?;
+        let folder = full.parent().ok_or_else(|| NoterError::InvalidPath { path: relative.to_owned() })?;
+        fs::create_dir_all(folder)?;
+        Ok(tempfile::Builder::new().prefix(".noter-").tempfile_in(folder)?)
+    }
+
+    /// Gives a complete incoming file its name. Fails instead of replacing a file.
+    pub fn place(&self, relative: &str, incoming: tempfile::NamedTempFile) -> Result<()> {
+        let full = self.resolve(relative)?;
+        if is_promised(&full) {
+            return Err(NoterError::NotDownloaded { path: relative.to_owned() });
+        }
+        #[cfg(unix)]
+        incoming.as_file().set_permissions(default_permissions())?;
+        incoming.as_file().sync_all()?;
+        incoming.persist_noclobber(&full).map_err(|e| taken(e.error, relative))?;
         Ok(())
     }
 
