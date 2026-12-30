@@ -265,9 +265,12 @@ impl Noter {
         })
     }
 
-    /// Notes that a sync service has not downloaded yet, as of the last refresh. The app asks the system for them.
+    /// Notes that a sync service has not downloaded yet, by path, as of the last refresh. The app asks the system for them.
     pub fn waiting_notes(&self) -> Vec<String> {
-        self.lock().waiting.clone()
+        let mut waiting = self.lock().waiting.clone();
+        // Each file system lists files in its own order.
+        waiting.sort();
+        waiting
     }
 
     pub fn notes(&self) -> Result<Vec<NoteSummary>> {

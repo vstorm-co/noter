@@ -39,7 +39,9 @@ targets:
       - Shared
       - path: ../THIRD_PARTY_NOTICES.md
         buildPhase: resources
+      # Missing when the core was built for the iPhone only. build-app.sh refuses to build the Mac app without it.
       - path: Generated/noter-mcp
+        optional: true
         buildPhase:
           copyFiles: {destination: wrapper, subpath: Contents/Helpers}
     dependencies:

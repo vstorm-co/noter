@@ -3,6 +3,7 @@
 set -eu
 cd "$(dirname "$0")/../apple"
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
+[ -f Generated/noter-mcp ] || { echo "error: run scripts/build-core.sh first; the server for agents is missing" >&2; exit 1; }
 xcodegen generate -q
 # SwiftTerm is pinned in project.yml; its plugin only writes version information into the build folder.
 # The packages are public. By default Xcode asks the keychain for a GitHub password before it downloads one.
