@@ -6,6 +6,7 @@ mod board;
 mod error;
 mod git;
 mod history;
+mod import;
 mod index;
 mod merge;
 mod parse;
@@ -25,7 +26,11 @@ pub use board::{Board, BoardCard, BoardColumn, BoardEdit};
 pub use error::{NoterError, Result};
 pub use git::{GitConflict, GitOutcome, GitStatus, Side};
 pub use history::{Version, VersionReason};
-pub use index::{Backlink, DatedTask, Graph, GraphKind, GraphLink, GraphNode, KnownProperty, NoteSummary, TagCount};
+pub use import::{ForeignFile, ForeignNote};
+pub use index::{
+    Backlink, DatedTask, FinishedTask, Graph, GraphKind, GraphLink, GraphNode, KnownProperty, LooseTasks, NoteSummary,
+    Passage, Review, TagCount,
+};
 pub use merge::{DiffLine, LineKind, MergeChunk};
 pub use parse::Checkbox;
 pub use property::{NoteProperties, Property, PropertyEdit, PropertyKind};
@@ -315,6 +320,105 @@ impl Noter {
     pub fn move_task(&self, path: String, line: u32, source: String, due: String) -> Result<TaskChange> {
         let due = task::iso_date(&due)?;
         self.change_task(path, line, source, |found| Ok(vec![task::moved(found, due)]))
+    }
+
+    /// Moves a task to a day and an hour. Without `time` it is for the whole day.
+    pub fn schedule_task(
+        &self,
+        path: String,
+        line: u32,
+        source: String,
+        due: String,
+        time: Option<String>,
+    ) -> Result<TaskChange> {
+        let due = task::iso_date(&due)?;
+        let time = time.map(|t| task::clock(&t).ok_or(NoterError::InvalidDate { text: t })).transpose()?;
+        self.change_task(path, line, source, |found| Ok(vec![task::scheduled(found, due, time.as_deref())]))
+    }
+
+    /// What was done and what is left from these days, both included.
+    pub fn review(&self, from: String, to: String) -> Result<Review> {
+        let (first, last) = (task::iso_date(&from)?, task::iso_date(&to)?);
+        let start = |day: jiff::civil::Date| -> Result<i64> {
+            let zoned = day.to_zoned_datetime(jiff::tz::TimeZone::system());
+            Ok(zoned.map_err(|_| NoterError::InvalidDate { text: day.to_string() })?.timestamp().as_millisecond())
+        };
+        let next = |day: jiff::civil::Date| day.tomorrow().map_err(|_| NoterError::InvalidDate { text: to.clone() });
+        let changed = (start(first)?, start(next(last)?)?);
+        let yesterday = today().yesterday().map_err(|_| NoterError::InvalidDate { text: from.clone() })?;
+        self.lock().index.review(&from, &to, changed, &yesterday.to_string())
+    }
+
+    /// Notes about the same things that are not linked with this one.
+    pub fn similar_notes(&self, path: String, limit: u32) -> Result<Vec<NoteSummary>> {
+        self.lock().index.similar(&path, limit)
+    }
+
+    /// Parts of notes that may answer a question.
+    pub fn passages(&self, question: String, limit: u32) -> Result<Vec<Passage>> {
+        self.lock().index.passages(&question, limit)
+    }
+
+    /// Pictures whose text the app has not read yet. What it finds goes to [`Noter::set_picture_text`].
+    pub fn unread_pictures(&self, limit: u32) -> Result<Vec<String>> {
+        self.lock().index.unread_pictures(limit)
+    }
+
+    /// Lets a search find the notes with this picture. The file does not change.
+    pub fn set_picture_text(&self, path: String, text: String) -> Result<()> {
+        self.lock().index.set_picture_text(&path, &text)
+    }
+
+    /// What was imported before, as [`ForeignNote::source`].
+    pub fn imported(&self) -> Result<Vec<String>> {
+        self.lock().index.values_of(import::SOURCE)
+    }
+
+    /// Writes a note from another app with its pictures and files. Returns its path, or None when it is here already.
+    pub fn import_note(&self, note: ForeignNote) -> Result<Option<String>> {
+        if self.imported()?.contains(&note.source) {
+            return Ok(None);
+        }
+        let import::Converted { mut text, pictures } = import::markdown(&note.html, &note.title);
+        let name = safe_name(&note.title);
+        let name = if name.is_empty() { "Untitled" } else { &name };
+        for picture in pictures {
+            let path = self.add_attachment(format!("{name}.{}", picture.extension), picture.data)?;
+            text = text.replace(&picture.mark, &format!("![[{}]]", path.rsplit('/').next().unwrap_or(&path)));
+        }
+        for file in note.files {
+            let path = self.add_attachment(file.name, file.data)?;
+            let gap = if text.is_empty() {
+                ""
+            } else {
+                "
+"
+            };
+            text = format!(
+                "{text}{gap}![[{}]]
+",
+                path.rsplit('/').next().unwrap_or(&path)
+            );
+        }
+        let day = |ms: i64| -> Result<jiff::civil::Date> {
+            let time =
+                jiff::Timestamp::from_millisecond(ms).map_err(|_| NoterError::InvalidDate { text: ms.to_string() })?;
+            Ok(time.to_zoned_datetime(jiff::tz::TimeZone::system()).date())
+        };
+        for (name, value) in [
+            (property::CREATED, day(note.created_ms)?.to_string()),
+            (property::UPDATED, day(note.modified_ms)?.to_string()),
+            (import::SOURCE, note.source),
+        ] {
+            text =
+                property::edit(&text, &PropertyEdit::Set { name: name.to_owned(), values: vec![value], list: false })?;
+        }
+        let folder: Vec<String> = note.folder.split('/').map(safe_name).filter(|part| !part.is_empty()).collect();
+        let path = self.create_file(&folder.join("/"), name, |_| Ok(text))?;
+        let modified = std::time::UNIX_EPOCH + std::time::Duration::from_millis(note.modified_ms.max(0) as u64);
+        self.vault.set_modified(&path, modified)?;
+        self.reindex(&self.lock(), &path)?;
+        Ok(Some(path))
     }
 
     /// Puts the lines back as they were: reopens a task, returns its date, removes the next occurrence.

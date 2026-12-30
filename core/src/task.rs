@@ -25,6 +25,8 @@ pattern!(STATUS, r"^(\s*[-*+] \[)[ xX/-]\]");
 pattern!(BLOCK, r"\s+\^[A-Za-z0-9-]+\s*$");
 // What names one line or task and must not appear twice.
 pattern!(IDENTITY, r"\s*(?:🆔|⛔)\u{FE0F}?\s*[A-Za-z0-9_-]+(?:\s*,\s*[A-Za-z0-9_-]+)*");
+pattern!(HOUR, r"\s*🕒\u{FE0F}?\s*\d{1,2}:\d{2}");
+pattern!(FINISHED, r"✅\u{FE0F}?\s*(\d{4}-\d{2}-\d{2})");
 pattern!(TIME, r"^\d{1,2}:\d{2}$");
 
 /// One edit of a note's lines, kept so that it can be undone.
@@ -77,6 +79,21 @@ pub fn completed(task: &Checkbox, today: Date) -> Result<Vec<String>> {
 
 pub fn moved(task: &Checkbox, to: Date) -> String {
     DUE.replace(&task.source, format!("${{1}}{to}")).into_owned()
+}
+
+/// The task on another day and at another hour, or at none.
+pub fn scheduled(task: &Checkbox, to: Date, time: Option<&str>) -> String {
+    let line = moved(task, to);
+    let line = HOUR.replace_all(&line, "");
+    let Some(time) = time else { return line.into_owned() };
+    // Next to the date, where the format of the plugins has it.
+    let end = DUE.find(&line).map_or(line.len(), |date| date.end());
+    format!("{} 🕒 {time}{}", &line[..end], &line[end..])
+}
+
+/// The day written after `✅`.
+pub fn finished_on(line: &str) -> Option<String> {
+    FINISHED.captures(line).map(|c| c[1].to_owned())
 }
 
 pub fn repeat_rule(content: &str) -> Option<String> {
@@ -336,6 +353,20 @@ mod tests {
     fn moving_changes_only_the_due_date() {
         let task = &parse::parse("- [ ] Umowa z 2026-12-01 🛫 2026-12-20 📅 2026-12-29 🕒 15:00").tasks[0];
         assert_eq!(moved(task, day("2027-01-04")), "- [ ] Umowa z 2026-12-01 🛫 2026-12-20 📅 2027-01-04 🕒 15:00");
+    }
+
+    #[test]
+    fn an_hour_is_added_changed_and_taken_away() {
+        let schedule = |line: &str, time| scheduled(&parse::parse(line).tasks[0], day("2027-01-04"), time);
+        assert_eq!(
+            schedule("- [ ] Umowa 📅 2026-12-29 #dom", Some("09:30")),
+            "- [ ] Umowa 📅 2027-01-04 🕒 09:30 #dom"
+        );
+        assert_eq!(
+            schedule("- [ ] Umowa 📅 2026-12-29 🕒 15:00 ➕ 2026-12-01", Some("09:30")),
+            "- [ ] Umowa 📅 2027-01-04 🕒 09:30 ➕ 2026-12-01"
+        );
+        assert_eq!(schedule("- [ ] Umowa 🕒 15:00 📅 2026-12-29 ^x", None), "- [ ] Umowa 📅 2027-01-04 ^x");
     }
 
     #[test]

@@ -16,6 +16,7 @@ name = "noter-mcp"
 path = "src/bin/noter-mcp.rs"
 
 [dependencies]
+base64 = "0.22"
 blake3 = "1"
 jiff = "1"
 regex = "1"

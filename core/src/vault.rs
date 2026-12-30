@@ -187,6 +187,11 @@ impl Vault {
         Ok(())
     }
 
+    /// For a note that comes from another app with its own dates.
+    pub fn set_modified(&self, relative: &str, time: SystemTime) -> Result<()> {
+        Ok(fs::File::options().write(true).open(self.resolve(relative)?)?.set_modified(time)?)
+    }
+
     pub fn rename(&self, from: &str, to: &str) -> Result<()> {
         let (source, target) = (self.resolve(from)?, self.resolve(to)?);
         // On a case-insensitive disk "plan.md" exists when renaming "Plan.md" to it.
