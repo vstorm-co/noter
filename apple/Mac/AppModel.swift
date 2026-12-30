@@ -241,8 +241,7 @@ final class AppModel: NotesModel, MeetingModel {
     // MARK: Pictures
 
     func attach(_ name: String, _ data: Data) async {
-        guard let path = await attempt(.writing(["attachments"]), { try $0.addAttachment(fileName: name, data: data) }) else { return }
-        editor.insert("![[\(path.split(separator: "/").last ?? "")]]\n")
+        if let picture = await addAttachment(name, data) { editor.insert(picture + "\n") }
     }
 
     func restore(_ item: TrashItem) async {

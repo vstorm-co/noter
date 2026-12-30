@@ -152,6 +152,15 @@ final class PhoneModel: NotesModel, MeetingModel {
 
     func openRecordingSettings() { (showsRecordingSettings, showsSettings) = (true, true) }
 
+    // MARK: Pictures
+
+    /// Copies pictures into the notes and returns the lines that show them, or nil when none could be copied.
+    func attach(_ pictures: [NewPicture]) async -> String? {
+        var lines: [String] = []
+        for picture in pictures { if let line = await addAttachment(picture.name, picture.data) { lines.append(line) } }
+        return lines.isEmpty ? nil : lines.joined(separator: "\n")
+    }
+
     // MARK: Screens
 
     override func present(_ path: String) async {

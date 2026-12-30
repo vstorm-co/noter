@@ -97,6 +97,7 @@ targets:
         # Recording goes on in the background. Xcode has no setting for a list, so it comes from a file.
         INFOPLIST_FILE: iPhone/Info.plist
         INFOPLIST_KEY_NSMicrophoneUsageDescription: Noter records meetings into your notes when you start a recording.
+        INFOPLIST_KEY_NSCameraUsageDescription: Photos that you take go into the note you are writing.
         SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
         TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: YES

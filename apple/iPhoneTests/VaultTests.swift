@@ -209,6 +209,18 @@ nonisolated final class FakeVersions: VersionSource, @unchecked Sendable {
 
     // MARK: Tasks and boards
 
+    @Test func picturesAreCopiedAndSeveralKeepTheirOwnNames() async throws {
+        let place = try Place(["Plan.md": "tekst"])
+        defer { place.remove() }
+        let model = await place.model()
+        let (one, two) = (Data([1]), Data([2]))
+        let lines = await model.attach([NewPicture(name: "a.png", data: one), NewPicture(name: "a.png", data: two)])
+        let files = try FileManager.default.contentsOfDirectory(at: place.elsewhere.appending(path: "attachments"), includingPropertiesForKeys: nil)
+        #expect(Set(try files.map { try Data(contentsOf: $0) }) == [one, two])
+        #expect(lines?.split(separator: "\n").count == 2 && files.allSatisfy { lines?.contains("![[\($0.lastPathComponent)]]") == true })
+        #expect(await model.attach([NewPicture(name: "../../b.png", data: one)])?.contains("/") != true)
+    }
+
     @Test func tasksAreAddedMovedAndCompleted() async throws {
         let place = try Place()
         defer { place.remove() }

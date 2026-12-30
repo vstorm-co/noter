@@ -317,8 +317,7 @@ final class MarkdownTextView: CaretTextView {
         guard board.string(forType: .string) == nil,
               let image = NSImage(pasteboard: board), let tiff = image.tiffRepresentation,
               let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else { return false }
-        let stamp = Date.now.formatted(.verbatim("\(year: .defaultDigits)-\(month: .twoDigits)-\(day: .twoDigits) \(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)).\(minute: .twoDigits).\(second: .twoDigits)", timeZone: .current, calendar: .current))
-        onAttach(tr("Image \(stamp).png"), png)
+        onAttach(NotesModel.pictureName("png"), png)
         return true
     }
 

@@ -11,6 +11,7 @@
 "A call or another app uses the microphone. Recording goes on when it is free." = "Mikrofonu używa połączenie lub inna aplikacja. Nagrywanie ruszy dalej, gdy będzie wolny.";
 "A folder in iCloud Drive keeps the same notes on your iPhone and Mac. A folder on this iPhone stays in the Files app under Noter." = "Folder w iCloud Drive daje te same notatki na iPhonie i Macu. Folder na tym iPhonie znajdziesz w aplikacji Pliki, w miejscu Noter.";
 "A note looks like this." = "Tak wygląda notatka.";
+"A photo could not be read. It may still be in iCloud." = "Nie udało się odczytać zdjęcia. Może być jeszcze tylko w iCloud.";
 "A recording is already running." = "Nagrywanie już trwa.";
 "A recording that was interrupted is now in “%@”." = "Przerwane nagranie jest teraz w notatce „%@”.";
 "A small window for a note or a task, over whatever you are doing" = "Małe okno na notatkę lub zadanie, nad tym, co właśnie robisz";
@@ -68,6 +69,8 @@
 "Choose a folder with notes or create a new one." = "Wybierz folder z notatkami albo utwórz nowy.";
 "Choose a note or create a new one." = "Wybierz notatkę albo utwórz nową.";
 "Choose a notes folder in Noter first." = "Najpierw wybierz w Noterze folder na notatki.";
+"Choose Files" = "Wybierz pliki";
+"Choose Photos" = "Wybierz zdjęcia";
 "Choose Picture…" = "Wybierz zdjęcie…";
 "Choose what stays in each place." = "Wybierz, co zostaje w każdym miejscu.";
 "Choose what stays. Both versions are also saved in the history." = "Wybierz, co zostaje. Obie wersje są też zapisane w historii.";
@@ -179,7 +182,7 @@
 "High" = "Wysoki";
 "Highest" = "Najwyższy";
 "Highlight" = "Wyróżnienie";
-"Image %@.png" = "Obraz %@.png";
+"Image %@" = "Obraz %@";
 "in %@" = "w folderze %@";
 "In many places the law requires that everyone agrees to it. Noter does not tell them for you and shows this only once." = "W wielu miejscach prawo wymaga zgody wszystkich. Noter nie powie im tego za Ciebie i przypomina o tym tylko raz.";
 "In many places the law requires that everyone agrees to it. Noter does not tell them for you and shows this only once. The iPhone gives Noter only its microphone, so phone calls and other apps cannot be recorded." = "W wielu miejscach prawo wymaga zgody wszystkich. Noter nie powie im tego za Ciebie i pokazuje to tylko raz. iPhone daje Noterowi tylko mikrofon, więc rozmów telefonicznych i innych aplikacji nie da się nagrać.";
@@ -419,6 +422,7 @@
 "System menus change after Noter is opened again." = "Menu systemowe zmienią się po ponownym otwarciu Notera.";
 "Table" = "Tabela";
 "Tags" = "Tagi";
+"Take a Photo" = "Zrób zdjęcie";
 "Task" = "Zadanie";
 "Tell everyone that you are recording. In many places the law requires that they agree." = "Powiedz wszystkim, że nagrywasz. W wielu miejscach prawo wymaga ich zgody.";
 "Tell the others that you are recording" = "Powiedz innym, że nagrywasz";
@@ -445,6 +449,7 @@
 "The note was deleted on this Mac and changed in the repository." = "Na tym Macu usunięto notatkę, a w repozytorium ją zmieniono.";
 "The notes are on this iPhone, in the Files app under Noter." = "Notatki są na tym iPhonie, w aplikacji Pliki, w miejscu Noter.";
 "The number of notes and tasks next to each name" = "Liczba notatek i zadań przy każdej nazwie";
+"The photo could not be read." = "Nie udało się odczytać zdjęcia.";
 "The recording cannot be played: %@" = "Nie można odtworzyć nagrania: %@";
 "The recording could not be opened." = "Nie udało się otworzyć nagrania.";
 "The recording could not be read (%lld)." = "Nie udało się odczytać nagrania (%lld).";

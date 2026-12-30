@@ -118,8 +118,6 @@ extension MeetingModel {
         return note
     }
 
-    private static func fileName(of path: String) -> String { path.split(separator: "/").last.map(String.init) ?? path }
-
     /// Next to the index of this vault, never in the synced folder.
     private var recordingsFolder: URL? { data?.appending(path: "recordings") }
 }

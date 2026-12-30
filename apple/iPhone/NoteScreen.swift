@@ -6,6 +6,7 @@ struct NoteScreen: View {
     let place: FilePlace
     @State private var editor = EditorProxy()
     @State private var linking = false
+    @State private var picking: PictureSource?
     @State private var showsProperties = false
     @State private var showsHistory = false
     @Environment(\.dismiss) private var dismiss
@@ -41,8 +42,18 @@ struct NoteScreen: View {
                 }
             }
         }
+        .picturePicker($picking, onProblem: { model.message = $0 }) { pictures in Task { await add(pictures) } }
         .sheet(isPresented: $showsProperties) { if let document = model.document { PropertiesSheet(model: model, document: document) } }
         .sheet(isPresented: $showsHistory) { HistorySheet(model: model) }
+    }
+
+    private func add(_ pictures: [NewPicture]) async {
+        let path = place.path
+        guard let lines = await model.attach(pictures) else { return }
+        // A large photo takes a while. The user may have left the note meanwhile.
+        if model.document?.path == path, model.document?.conflict == nil, editor.insert(lines: lines) { editor.focus() } else {
+            _ = await model.change(path) { $0 + ($0.isEmpty || $0.hasSuffix("\n") ? "" : "\n") + lines + "\n" }
+        }
     }
 
     private func note(_ document: Document) -> some View {
@@ -51,6 +62,8 @@ struct NoteScreen: View {
             onChange: { model.edited($0) },
             onOpen: { target in Task { await model.open(target, from: document.path) } },
             onLink: { linking = true },
+            onPicture: { picking = $0 },
+            onAttach: { pictures in Task { await add(pictures) } },
             picture: { model.picture($0, ready: $1) },
             header: { NoteHeader(model: model, document: document, isNew: place.isNew, showsProperties: $showsProperties) { editor.focus() } },
             footer: { Backlinks(model: model, document: document) }

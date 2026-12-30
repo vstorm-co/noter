@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 /// Commands from the menu of the note to the editor on screen.
 final class EditorProxy {
@@ -8,6 +9,13 @@ final class EditorProxy {
     func insert(_ text: String) {
         guard let textView else { return }
         textView.edit(textView.selectedRange, with: text)
+    }
+
+    /// Puts lines of their own at the caret. Returns whether there was an editor to take them.
+    func insert(lines: String) -> Bool {
+        guard let textView else { return false }
+        textView.insert(lines: lines)
+        return true
     }
 
     /// Marks what is being heard; nil when nothing is.
@@ -20,6 +28,8 @@ struct NoteEditor<Header: View, Footer: View>: UIViewRepresentable {
     let onChange: (String) -> Void
     let onOpen: (LinkTarget) -> Void
     let onLink: () -> Void
+    let onPicture: (PictureSource) -> Void
+    let onAttach: ([NewPicture]) -> Void
     let picture: (LinkTarget, @escaping @MainActor () -> Void) -> UIImage?
     @ViewBuilder let header: () -> Header
     @ViewBuilder let footer: () -> Footer
@@ -41,6 +51,7 @@ struct NoteEditor<Header: View, Footer: View>: UIViewRepresentable {
         coordinator.onChange = onChange
         coordinator.engine.picture = picture
         (coordinator.textView.onOpen, coordinator.textView.onLink) = (onOpen, onLink)
+        (coordinator.textView.onPicture, coordinator.textView.onAttach) = (onPicture, onAttach)
         coordinator.set(scale: PhoneText.scale(textSize, typeSize))
         // Both follow the document on their own; building them again would cost time on every key.
         if !coordinator.isShowing(document) { coordinator.textView.set(header: AnyView(header()), footer: AnyView(footer())) }
@@ -145,6 +156,8 @@ final class NoteTextView: UITextView, UIGestureRecognizerDelegate {
     private(set) lazy var bar = EditorBar(textView: self)
     var onOpen: (LinkTarget) -> Void = { _ in }
     var onLink: () -> Void = {}
+    var onPicture: (PictureSource) -> Void = { _ in }
+    var onAttach: ([NewPicture]) -> Void = { _ in }
 
     init(engine: MarkdownEngine) {
         self.engine = engine
@@ -301,6 +314,30 @@ final class NoteTextView: UITextView, UIGestureRecognizerDelegate {
         delegate?.textViewDidChange?(self)
     }
 
+    func insert(lines: String) {
+        let before = selectedRange.location - caretLine.location
+        edit(selectedRange, with: (before > 0 ? "\n" : "") + lines + "\n")
+    }
+
+    // MARK: Pasting
+
+    /// Text wins: a cell of a spreadsheet, for one, comes with a picture of itself.
+    private var pastesPicture: Bool { UIPasteboard.general.hasImages && !UIPasteboard.general.hasStrings }
+
+    override func canPerformAction(_ action: Selector, withSender sender: Any?) -> Bool {
+        action == #selector(paste(_:)) && pastesPicture || super.canPerformAction(action, withSender: sender)
+    }
+
+    override func paste(_ sender: Any?) {
+        guard pastesPicture else { return super.paste(sender) }
+        let board = UIPasteboard.general
+        // The original file is smaller than one made again from its picture.
+        for type in [UTType.jpeg, .png, .gif, .heic, .webP] {
+            if let data = board.data(forPasteboardType: type.identifier) { return onAttach([NewPicture(name: NotesModel.pictureName(type.preferredFilenameExtension ?? "png"), data: data)]) }
+        }
+        if let data = board.image?.pngData() { onAttach([NewPicture(name: NotesModel.pictureName("png"), data: data)]) }
+    }
+
     func toggleCheckbox(at location: Int) {
         let change = MarkdownEdit.toggleCheckbox(in: characters, at: location)
         let (caret, shift) = (selectedRange, change.text.utf16.count - change.range.length)
@@ -427,6 +464,7 @@ final class EditorBar: UIInputView {
         super.init(frame: CGRect(x: 0, y: 0, width: 320, height: 56), inputViewStyle: .keyboard)
         allowsSelfSizing = true
         let buttons = UIStackView(arrangedSubviews: [
+            insertButton(),
             button("checkmark.circle", tr("Checkbox")) { $0.toggleCheckbox(at: $0.selectedRange.location) },
             button("list.bullet", tr("List")) { $0.toggleList() },
             button("bold", tr("Bold")) { $0.wrap(in: "**") },
@@ -473,6 +511,20 @@ final class EditorBar: UIInputView {
         button.largeContentTitle = label
         button.addInteraction(UILargeContentViewerInteraction())
         return button
+    }
+
+    private func insertButton() -> UIButton {
+        let add = button("plus", tr("Insert")) { _ in }
+        add.showsMenuAsPrimaryAction = true
+        // Asked for each time, because the language can change.
+        add.menu = UIMenu(children: [UIDeferredMenuElement.uncached { [weak self] done in done(self?.insertions ?? []) }])
+        return add
+    }
+
+    private var insertions: [UIMenuElement] {
+        PictureSource.available.map { source in
+            UIAction(title: source.title, image: UIImage(systemName: source.symbol)) { [weak self] _ in self?.textView?.onPicture(source) }
+        }
     }
 
     func update() { undoButton?.isEnabled = textView?.undoManager?.canUndo == true }

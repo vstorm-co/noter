@@ -66,6 +66,31 @@ import UIKit
         #expect(target.name == "Plan" && target.wiki)
     }
 
+    @Test func picturesGetLinesOfTheirOwn() throws {
+        for (start, caret, expected) in [("", 0, "![[a.png]]\n"), ("tekst", 5, "tekst\n![[a.png]]\n"), ("jeden\ndwa", 6, "jeden\n![[a.png]]\ndwa")] {
+            let (view, _, window) = try editor(start)
+            defer { window.isHidden = true }
+            view.selectedRange = NSRange(location: caret, length: 0)
+            view.insert(lines: "![[a.png]]")
+            #expect(view.text == expected)
+        }
+    }
+
+    @Test func aCopiedPictureIsAttachedAndCopiedTextIsNot() throws {
+        let (view, _, window) = try editor("")
+        defer { (window.isHidden, UIPasteboard.general.items) = (true, []) }
+        var attached: [NewPicture] = []
+        view.onAttach = { attached += $0 }
+        let png = UIGraphicsImageRenderer(size: CGSize(width: 4, height: 4)).pngData { $0.fill(CGRect(x: 0, y: 0, width: 4, height: 4)) }
+        UIPasteboard.general.setData(png, forPasteboardType: "public.png")
+        #expect(view.canPerformAction(#selector(NoteTextView.paste(_:)), withSender: nil))
+        view.paste(nil)
+        #expect(attached.map(\.data) == [png] && attached.first?.name.hasSuffix(".png") == true && view.text.isEmpty)
+        UIPasteboard.general.items = [["public.png": png, "public.utf8-plain-text": "tekst"]]
+        view.paste(nil)
+        #expect(attached.count == 1)
+    }
+
     @Test func returnAndDeleteFollowLists() throws {
         for (start, keys, expected) in [
             ("- [x] raz", "\n", "- [x] raz\n- [ ] "), ("- raz", "\ndwa\n\nkoniec", "- raz\n- dwa\nkoniec"), ("1. raz\n2. trzy", "", "1. raz\n2. trzy"),
