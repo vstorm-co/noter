@@ -4,7 +4,9 @@ A fast, local-first notebook for the Mac. Your notes are plain Markdown files in
 
 [Documentation](https://vstorm-co.github.io/noter/) · [Plan](docs/PLAN.md) · [Contributing](CONTRIBUTING.md)
 
-> **In development.** There is no release yet, and "Noter" is a working name.
+**[Download for Mac](https://github.com/vstorm-co/noter/releases/latest)** (macOS 14 or later, Apple silicon)
+
+> **Early version.** Keep a backup of your notes. "Noter" is a working name.
 
 - **Editor:** Markdown styled as you type, lists that continue and renumber, a `/` menu for tasks, tables, dates and links
 - **Your files:** any folder of `.md` files, also an existing Obsidian vault; no account, works offline

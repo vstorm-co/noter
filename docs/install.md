@@ -13,9 +13,7 @@ To check a download, put the `.sha256` file from the release beside it and run:
 shasum -a 256 -c Noter-*.dmg.sha256
 ```
 
-!!! note "No release yet"
-
-    Until the first release, [build Noter from source](develop/building.md).
+You can also [build Noter from source](develop/building.md).
 
 ## Update
 

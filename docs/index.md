@@ -11,8 +11,8 @@ A fast notebook for the Mac. Your notes are plain Markdown files in a folder you
 
 [Install Noter](install.md){ .md-button .md-button--primary } [Start writing](writing.md){ .md-button }
 
-!!! warning "Before version 0.1"
+!!! warning "Early version"
 
-    Noter is in development. "Noter" is a working name. Recording, a calendar, iCloud and the iPhone app
+    Keep a backup of your notes. "Noter" is a working name. Recording, a calendar, iCloud and the iPhone app
     are planned and not built yet: see the
     [plan](https://github.com/vstorm-co/noter/blob/main/docs/PLAN.md).
