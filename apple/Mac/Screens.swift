@@ -25,6 +25,7 @@ struct Palette: View {
             },
             Item(id: "today", title: tr("Today"), detail: "", symbol: "sun.max") { model.place = .today },
             Item(id: "trash", title: tr("Trash"), detail: "", symbol: "trash") { model.place = .trash },
+            Item(id: "settings", title: tr("Settings"), detail: "⌘,", symbol: "gearshape") { model.openSettings() },
         ]
         if model.document != nil {
             actions.append(Item(id: "history", title: tr("Version history"), detail: "", symbol: "clock.arrow.circlepath") { model.panel = .history })
@@ -43,8 +44,8 @@ struct Palette: View {
             }
         }
         let notes = (query.isEmpty ? Array(model.allNotes.prefix(6)) : found).map { note in
-            Item(id: note.path, title: note.title, detail: note.path.contains("/") ? String(note.path[..<note.path.lastIndex(of: "/")!]) : "", symbol: "doc.text") {
-                if model.place == .today || model.place == .trash { model.place = .all }
+            Item(id: note.path, title: note.title, detail: note.path.contains("/") ? String(note.path[..<note.path.lastIndex(of: "/")!]) : "", symbol: note.board ? "rectangle.split.3x1" : "doc.text") {
+                if [.today, .trash, .settings].contains(model.place) { model.place = .all }
                 await model.show(note.path)
             }
         }
@@ -82,7 +83,7 @@ struct Palette: View {
                 .frame(maxHeight: 400).fixedSize(horizontal: false, vertical: true)
             }
             .frame(width: 600)
-            .background(Color(\.content).opacity(0.72), in: RoundedRectangle(cornerRadius: 22))
+            .background(Color(\.content).opacity(0.45), in: RoundedRectangle(cornerRadius: 22))
             .floating(in: RoundedRectangle(cornerRadius: 22))
             .padding(.top, 120)
         }
@@ -108,61 +109,16 @@ struct Palette: View {
         .background(Color(\.text).opacity(selected ? 0.09 : 0), in: RoundedRectangle(cornerRadius: 10)).contentShape(Rectangle())
     }
 
-    private func close() { model.paletteOpen = false }
+    private func close() {
+        model.paletteOpen = false
+        model.editor.focus()
+    }
 
     private func run(_ items: [Item]) {
         guard items.indices.contains(selected) else { return }
         let item = items[selected]
         close()
         Task { await item.run() }
-    }
-}
-
-struct TodayView: View {
-    let model: AppModel
-    static var today: String { Date.now.formatted(.iso8601.year().month().day().dateSeparator(.dash).timeZoneSeparator(.omitted)) }
-
-    var body: some View {
-        let today = Self.today
-        ScrollView {
-            VStack(alignment: .leading, spacing: 26) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(tr("Today")).font(.system(size: 30, weight: .bold)).tracking(-0.6)
-                    Text(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide).locale(Language.current.locale))).font(.system(size: 15)).foregroundStyle(Color(\.secondary))
-                }
-                group(tr("Overdue"), model.tasks.filter { ($0.task.due ?? "") < today })
-                group(tr("Today"), model.tasks.filter { $0.task.due == today })
-                group(tr("Next 7 days"), model.tasks.filter { ($0.task.due ?? "") > today })
-                if model.tasks.isEmpty {
-                    Text(tr("No tasks with a date. Add one next to a checkbox, for example 📅 \(today).")).font(.system(size: 14)).foregroundStyle(Color(\.secondary))
-                }
-            }
-            .frame(maxWidth: 580, alignment: .leading).padding(.horizontal, 44).padding(.top, 60).padding(.bottom, 40).frame(maxWidth: .infinity)
-        }
-        .background(PaneBackground(color: \.content, from: .window))
-    }
-
-    @ViewBuilder private func group(_ title: String, _ tasks: [DatedTask]) -> some View {
-        if !tasks.isEmpty {
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title).font(.system(size: 13, weight: .semibold)).foregroundStyle(Color(\.secondary)).padding(.bottom, 6)
-                ForEach(Array(tasks.enumerated()), id: \.offset) { _, item in
-                    Button { Task { model.place = .all; await model.show(item.path) } } label: {
-                        HStack(spacing: 12) {
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(item.task.text).font(.system(size: 15.5)).multilineTextAlignment(.leading)
-                                Text(item.title).font(.system(size: 13)).foregroundStyle(Color(\.secondary))
-                            }
-                            Spacer()
-                            Text([item.task.due == Self.today ? nil : item.task.due, item.task.time].compactMap(\.self).joined(separator: ", "))
-                                .font(.system(size: 13)).foregroundStyle(Color(\.accent)).monospacedDigit()
-                        }
-                        .frame(minHeight: 54).overlay(alignment: .top) { Color(\.line).frame(height: 1) }.contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain).help(tr("Open note"))
-                }
-            }
-        }
     }
 }
 
@@ -176,7 +132,7 @@ struct TrashView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 6) {
                 Text(tr("Trash")).font(.system(size: 30, weight: .bold)).tracking(-0.6).padding(.bottom, 14)
-                if model.trash.isEmpty { Text(tr("The Trash is empty.")).font(.system(size: 14)).foregroundStyle(Color(\.secondary)) }
+                if model.trash.isEmpty { EmptyState(symbol: "trash", title: tr("The Trash is empty"), detail: tr("Deleted notes wait here until you remove them for good.")).padding(.top, 60) }
                 ForEach(model.trash, id: \.id) { item in
                     HStack(spacing: 8) {
                         Button { selected = selected == item.id ? nil : item.id } label: {
@@ -208,49 +164,5 @@ struct TrashView: View {
         .confirmationDialog(tr("Delete forever?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { item in
             Button(tr("Delete Forever"), role: .destructive) { Task { await model.deleteForever(item) } }
         } message: { Text(tr("“\(AppModel.title(of: $0.originalPath))” will leave the Trash and cannot be restored.")) }
-    }
-}
-
-struct SettingsView: View {
-    let model: AppModel
-    @AppStorage(Preference.glass) private var level = GlassLevel.buttons.rawValue
-    @AppStorage(Preference.transparency) private var transparency = 0.7
-    @AppStorage(Preference.appearance) private var appearance = "system"
-    @AppStorage(Language.key) private var language = Language.en.rawValue
-    @State private var languageChanged = false
-    @Environment(\.accessibilityReduceTransparency) private var reduce
-    @State private var address = ""
-
-    var body: some View {
-        Form {
-            Section(tr("Appearance")) {
-                Picker(tr("Language"), selection: $language) { ForEach(Language.allCases) { Text($0.name).tag($0.rawValue) } }
-                    .onChange(of: language) { Language.current.apply(); languageChanged = true }
-                if languageChanged { Text(tr("System menus change after Noter is opened again.")).foregroundStyle(.secondary) }
-                Picker(tr("Theme"), selection: $appearance) {
-                    Text(tr("Same as system")).tag("system")
-                    Text(tr("Light")).tag("light")
-                    Text(tr("Dark")).tag("dark")
-                }
-                Picker(tr("Glass"), selection: $level) { ForEach(GlassLevel.allCases) { Text($0.name).tag($0.rawValue) } }
-                Slider(value: $transparency, in: 0...1) { Text(tr("Transparency")) }.disabled(level == 0)
-                if reduce { Text(tr("The system is set to reduce transparency, so glass is off.")).foregroundStyle(.secondary) }
-            }
-            Section(tr("Sync with Git")) {
-                if let git = model.git, git.connected {
-                    LabeledContent(tr("Repository"), value: git.remote ?? tr("only on this Mac"))
-                    LabeledContent(tr("Branch"), value: git.branch)
-                    LabeledContent(tr("Changed files"), value: "\(git.changedFiles)")
-                    Button(tr("Sync")) { Task { await model.sync() } }.disabled(model.syncing)
-                } else {
-                    TextField(tr("Repository address"), text: $address, prompt: Text("git@github.com:ja/notatki.git"))
-                    Text(tr("Git on this Mac handles signing in. Noter stores no passwords. Notes go to the repository without encryption."))
-                        .foregroundStyle(.secondary)
-                    Button(tr("Connect")) { Task { await model.connectGit(address) } }.disabled(model.vault == nil || model.syncing)
-                }
-            }
-        }
-        .formStyle(.grouped).frame(width: 520).fixedSize(horizontal: false, vertical: true)
-        .task { await model.updateGit() }
     }
 }

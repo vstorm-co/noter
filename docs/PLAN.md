@@ -20,6 +20,7 @@ Everything in this table belongs to 0.1. The milestone says when it is built.
 | Notes | Open an existing folder, create, rename, move; autosave | M1, M2 |
 | Editor | Live preview: markers hide and return on the cursor line; checkboxes, callouts, code | M2 |
 | Smart lists and `/` menu | Return continues and renumbers lists; `/task`, `/table` and others insert Markdown | M2 |
+| Profile | Name and picture, kept on the Mac; no account | M2 |
 | Languages | English by default, Polish in Settings; `/` commands work in both | M2 |
 | Frontmatter | YAML properties shown above the note, edited as text; a broken block is reported, never rewritten | M1, M2 |
 | Tags and hashtags | `#tag`, `#parent/child` in text and `tags:` in frontmatter are one list | M1, M2 |

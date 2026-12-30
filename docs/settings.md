@@ -1,9 +1,51 @@
-# Language and appearance
+# Settings
 
-Open **Noter → Settings** (⌘,).
+Open **Settings** at the bottom of the sidebar, or press ⌘,. It is a page of the main window, so you see each change at once.
+Press Esc to go back to where you were.
 
-- **Language:** English or Polish. English is the default whatever language the system uses. The app changes at once;
-  system menus follow after you open Noter again.
+## General
+
+- **Language:** English or Polish. English is the default whatever language the system uses. System menus follow after you
+  open Noter again.
+- **Notes folder:** the folder Noter has open. **Change…** opens another one; the files stay where they are.
+
+### Profile
+
+There is no account. Your name and picture only show who uses Noter on this Mac.
+
+- **Name:** without one, Noter uses your name from the system.
+- **Picture:** choose a file or drop one on the circle. Noter keeps a small square copy without the place and camera
+  data of the photo. Without a picture you see your initials.
+
+The picture is saved as `~/Library/Application Support/Noter/profile.png`, never in your notes folder, so it is not synced.
+Click your picture at the bottom of the sidebar to open the settings.
+
+## Appearance
+
 - **Theme:** same as the system, light or dark.
-- **Glass:** off, the sidebar, the sidebar and buttons, or the whole window, with adjustable transparency. If
-  **Reduce transparency** is on in the system settings, glass is off.
+- **Glass:** off, the sidebar, the sidebar and buttons, or the whole window. The small pictures show the difference. Note
+  text stays on a solid background except with the whole window.
+- **Transparency:** how much of what is behind shows through. Some colour always stays, so that text can be read.
+
+Glass is Liquid Glass on macOS 26 and later, and the older system blur before it. If **Reduce transparency** is on in the
+system settings, glass is off.
+
+## Sidebar
+
+- **Show in the sidebar:** turn Boards, Folders and Tags on or off. Hidden sections stay in your notes and in search.
+- **Counts:** the number of notes and tasks next to each name.
+
+Click the name of a section in the sidebar to fold it. Noter remembers it.
+
+## Editor
+
+- **Text size:** from 13 to 20 points. Headings, checkboxes and pictures in the text grow with it; the title of the note
+  does not.
+- **Line width:** narrow, normal or wide.
+- **Text cursor:** thin, regular or thick; blue, the color of the text, or gray; blinking or steady. Changes show at once
+  in the preview and in the open note. The cursor has the same height in every line, empty or not, and is taller only in
+  headings. If the system is set to a cursor that does not blink, it stays steady in Noter too.
+
+## Sync
+
+The Git repository for your notes. See [Sync with Git](git-sync.md).

@@ -9,10 +9,19 @@ pub enum NoterError {
     AlreadyExists { path: String },
     #[error("not a readable text note: {path}")]
     NotText { path: String },
+    /// A column or card that does not exist, or an empty title or card.
+    #[error("this change does not fit the board")]
+    InvalidEdit,
     #[error("file error: {detail}")]
     Io { detail: String },
     #[error("database error: {detail}")]
     Storage { detail: String },
+    #[error("the task is no longer on its line in {path}")]
+    TaskChanged { path: String },
+    #[error("repeat rule is not understood: {rule}")]
+    UnknownRepeat { rule: String },
+    #[error("not a date: {text}")]
+    InvalidDate { text: String },
     #[error("git: {detail}")]
     Git { detail: String },
 }

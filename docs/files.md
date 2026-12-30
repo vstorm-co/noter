@@ -12,6 +12,7 @@ My notes/
 |---|---|
 | `- [ ] text` | task |
 | `📅 2026-12-30 🕒 15:00` | due date and time |
+| `kanban-plugin: board` in the properties | the file is a [board](boards.md) |
 | `#tag`, `#parent/child` | tag |
 | `[[Note]]`, `[[Note#Heading|text]]` | link to a note |
 | `> [!note]` | callout |

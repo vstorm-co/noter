@@ -25,7 +25,7 @@ pub struct Entry {
 
 impl Vault {
     pub fn open(root: &Path) -> Result<Self> {
-        let root = root.canonicalize().map_err(|_| NoterError::NotFound { path: root.display().to_string() })?;
+        let root = canonical(root).map_err(|_| NoterError::NotFound { path: root.display().to_string() })?;
         if !root.is_dir() {
             return Err(NoterError::InvalidPath { path: root.display().to_string() });
         }
@@ -56,7 +56,7 @@ impl Vault {
             }
             existing = existing.parent().ok_or_else(invalid)?;
         }
-        if !existing.canonicalize()?.starts_with(&self.root) {
+        if !canonical(existing)?.starts_with(&self.root) {
             return Err(invalid());
         }
         Ok(full)
@@ -73,10 +73,9 @@ impl Vault {
             if !entry.file_type().is_file() {
                 continue;
             }
-            let Ok(relative) = entry.path().strip_prefix(&self.root) else { continue };
-            let Some(path) = relative.to_str() else { continue };
+            let Some(path) = self.relative(entry.path()) else { continue };
             let meta = entry.metadata().map_err(|e| NoterError::Io { detail: e.to_string() })?;
-            found.push(Entry { path: path.to_owned(), modified_ms: modified_ms(&meta), size: meta.len() });
+            found.push(Entry { path, modified_ms: modified_ms(&meta), size: meta.len() });
         }
         Ok(found)
     }
@@ -89,13 +88,18 @@ impl Vault {
             .filter_entry(|e| !e.file_name().to_string_lossy().starts_with('.'));
         for entry in walk {
             let entry = entry.map_err(|e| NoterError::Io { detail: e.to_string() })?;
-            let relative = entry.path().strip_prefix(&self.root).ok().and_then(Path::to_str);
-            if let (true, Some(path)) = (entry.file_type().is_dir(), relative) {
-                found.push(path.to_owned());
+            if let (true, Some(path)) = (entry.file_type().is_dir(), self.relative(entry.path())) {
+                found.push(path);
             }
         }
         found.sort_by_key(|p| crate::text::fold(p));
         Ok(found)
+    }
+
+    /// The path used everywhere else in the core: from the vault, with `/` on every system.
+    fn relative(&self, path: &Path) -> Option<String> {
+        let parts: Option<Vec<_>> = path.strip_prefix(&self.root).ok()?.iter().map(|part| part.to_str()).collect();
+        Some(parts?.join("/"))
     }
 
     pub fn create_folder(&self, relative: &str) -> Result<()> {
@@ -124,11 +128,11 @@ impl Vault {
         fs::create_dir_all(folder)?;
         let mut temporary = tempfile::Builder::new().prefix(".noter-").tempfile_in(folder)?;
         temporary.write_all(data)?;
-        let permissions = match fs::metadata(&full) {
-            Ok(meta) => meta.permissions(),
-            Err(_) => default_permissions(),
-        };
-        temporary.as_file().set_permissions(permissions)?;
+        // A temporary file is private to the user; the note keeps its own permissions.
+        #[cfg(unix)]
+        temporary
+            .as_file()
+            .set_permissions(fs::metadata(&full).map_or_else(|_| default_permissions(), |m| m.permissions()))?;
         temporary.as_file().sync_all()?;
         temporary.persist(&full).map_err(|e| NoterError::from(e.error))?;
         Ok(())
@@ -191,6 +195,18 @@ pub fn safe_name(title: &str) -> String {
     let kept: String = title.chars().filter(|c| !c.is_control() && !r#"/\:*?"<>|#[]^"#.contains(*c)).collect();
     let short: String = kept.trim().trim_start_matches('.').chars().take(120).collect();
     short.trim().to_owned()
+}
+
+/// The real path, without the `\\?\` prefix that Windows adds and Git does not accept.
+pub fn canonical(path: &Path) -> std::io::Result<PathBuf> {
+    let full = path.canonicalize()?;
+    #[cfg(windows)]
+    if let Some(plain) =
+        full.to_str().and_then(|p| p.strip_prefix(r"\\?\")).filter(|p| p.as_bytes().get(1) == Some(&b':'))
+    {
+        return Ok(PathBuf::from(plain));
+    }
+    Ok(full)
 }
 
 fn modified_ms(meta: &fs::Metadata) -> i64 {

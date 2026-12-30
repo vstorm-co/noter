@@ -12,7 +12,7 @@ struct SidePanel: View {
                 Spacer()
                 IconButton(symbol: "xmark", label: tr("Close panel")) { model.panel = nil }.padding(3).floating()
             }
-            .padding(.leading, 20).padding(.trailing, 16).padding(.top, 12).frame(height: 64)
+            .padding(.leading, 20).padding(.trailing, 10).frame(height: 52)
             switch panel {
             case .history: HistoryPanel(model: model).id(model.document?.path)
             case .terminal: TerminalPanel(model: model)
@@ -20,6 +20,8 @@ struct SidePanel: View {
             case .sync: GitConflictsPanel(model: model)
             }
         }
+        // Two panels fading into each other would show their texts one over the other.
+        .transaction(value: panel) { $0.animation = nil }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(PaneBackground(color: \.panel, from: .window))
     }

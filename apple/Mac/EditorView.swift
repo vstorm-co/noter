@@ -4,6 +4,8 @@ import SwiftUI
 /// Commands from menus and buttons to the editor that is on screen.
 final class EditorProxy {
     weak var textView: MarkdownTextView?
+    /// Line of the text to show once the note is on screen, counted from 0.
+    var line: Int?
     func toggleCheckbox() {
         guard let textView else { return }
         textView.toggleCheckbox(inLineAt: textView.selectedRange().location)
@@ -23,6 +25,8 @@ struct EditorView<Header: View, Footer: View>: NSViewRepresentable {
     let completions: (String) -> [String]
     @ViewBuilder let header: () -> Header
     @ViewBuilder let footer: () -> Footer
+    @AppStorage(Preference.textSize) var textSize = Double(MarkdownStyle.size)
+    @AppStorage(Preference.lineWidth) var lineWidth = Double(EditorColumn.widest)
 
     func makeCoordinator() -> EditorCoordinator { EditorCoordinator() }
 
@@ -44,6 +48,11 @@ struct EditorView<Header: View, Footer: View>: NSViewRepresentable {
         // Both follow the document on their own; building them again would cost time on every key.
         if !coordinator.isShowing(document) { coordinator.column.set(header: AnyView(header()), footer: AnyView(footer())) }
         coordinator.show(document.body, of: document)
+        coordinator.column.set(textSize: textSize, lineWidth: lineWidth)
+        if let line = proxy.line {
+            proxy.line = nil
+            coordinator.reveal(line: line)
+        }
     }
 }
 
@@ -81,7 +90,9 @@ final class EditorCoordinator: NSObject, NSTextViewDelegate, @preconcurrency NSL
         textView.usesFindBar = true
         textView.isIncrementalSearchingEnabled = true
         textView.drawsBackground = false
-        textView.insertionPointColor = Theme.accent
+        // `CaretView` replaces the system caret, which some versions of macOS draw in a view of their own.
+        textView.insertionPointColor = .clear
+        textView.addSubview(textView.caret)
         textView.typingAttributes = MarkdownStyle.base
         // These would rewrite Markdown markers while typing.
         textView.isAutomaticQuoteSubstitutionEnabled = false
@@ -99,6 +110,7 @@ final class EditorCoordinator: NSObject, NSTextViewDelegate, @preconcurrency NSL
         scroll.automaticallyAdjustsContentInsets = false
         scroll.documentView = column
         column.follow(scroll.contentView)
+        if #available(macOS 26, *) { EditorScroller.install(in: scroll) }
         return scroll
     }
 
@@ -221,20 +233,30 @@ final class EditorCoordinator: NSObject, NSTextViewDelegate, @preconcurrency NSL
     func layoutManager(_ manager: NSLayoutManager, shouldGenerateGlyphs glyphs: UnsafePointer<CGGlyph>, properties: UnsafePointer<NSLayoutManager.GlyphProperty>, characterIndexes: UnsafePointer<Int>, font: NSFont, forGlyphRange range: NSRange) -> Int {
         var changed = false
         var result = Array(UnsafeBufferPointer(start: properties, count: range.length))
-        for i in 0..<range.length {
+        // Most text has none of these attributes, and asking for each character is felt in long lists.
+        var plainUntil = 0
+        for i in 0..<range.length where characterIndexes[i] >= plainUntil {
             let at = characterIndexes[i]
-            var widget = NSRange()
-            if storage.attribute(.widget, at: at, effectiveRange: &widget) != nil {
+            var (widget, date, marker) = (NSRange(), NSRange(), NSRange())
+            let isWidget = storage.attribute(.widget, at: at, effectiveRange: &widget) != nil
+            let label = storage.attribute(.date, at: at, effectiveRange: &date) as? FieldLabel
+            let isDate = label != nil
+            let isMarker = storage.attribute(.marker, at: at, effectiveRange: &marker) != nil
+            if isWidget {
                 guard layout.revealedWidget?.contains(at) != true else { continue }
                 let isFirst = at == widget.location || storage.attribute(.widget, at: at - 1, effectiveRange: nil) == nil
                 result[i] = isFirst ? .controlCharacter : .null
                 changed = true
+            } else if !isDate, !isMarker {
+                plainUntil = min(NSMaxRange(widget), NSMaxRange(date), NSMaxRange(marker))
             } else if layout.active.location != NSNotFound, layout.active.contains(at) {
                 continue
-            } else if storage.attribute(.date, at: at, effectiveRange: &widget) != nil {
-                result[i] = at == widget.location ? .controlCharacter : .null
+            } else if isDate {
+                // The emoji has a font of its own, so one label can cover several ranges.
+                let isFirst = at == date.location && (at == 0 || storage.attribute(.date, at: at - 1, effectiveRange: nil) as? FieldLabel != label)
+                result[i] = isFirst ? .controlCharacter : .null
                 changed = true
-            } else if storage.attribute(.marker, at: at, effectiveRange: nil) != nil {
+            } else {
                 // A hidden character that opens a line has to stay in it, or the line loses its spacing.
                 result[i] = startsLine(at) ? .controlCharacter : .null
                 changed = true
@@ -260,7 +282,7 @@ final class EditorCoordinator: NSObject, NSTextViewDelegate, @preconcurrency NSL
     }
 
     func layoutManager(_ manager: NSLayoutManager, boundingBoxForControlGlyphAt glyph: Int, for container: NSTextContainer, proposedLineFragment proposed: NSRect, glyphPosition position: NSPoint, characterIndex index: Int) -> NSRect {
-        let width = if let label = storage.attribute(.date, at: index, effectiveRange: nil) as? String {
+        let width = if let label = storage.attribute(.date, at: index, effectiveRange: nil) as? FieldLabel {
             MarkdownLayoutManager.dateWidth(label)
         } else {
             storage.attribute(.widget, at: index, effectiveRange: nil) == nil ? 0 : MarkdownStyle.widgetWidth
@@ -278,6 +300,11 @@ final class EditorCoordinator: NSObject, NSTextViewDelegate, @preconcurrency NSL
             rect.pointee.size.height -= style.minimumLineHeight - 1
             used.pointee.size.height = 1
             baselineOffset.pointee = 1
+            return true
+        }
+        if storage.mutableString.character(at: at) == 10 {
+            // AppKit puts the baseline of an empty line lower than that of a line with letters, and the caret would show it.
+            baselineOffset.pointee = manager.middleBaseline(of: font, height: style.minimumLineHeight)
             return true
         }
         let extra = style.minimumLineHeight - (font.ascender - font.descender)
@@ -311,6 +338,8 @@ final class EditorColumn: NSView {
     private let header = SizingHost()
     private let footer = SizingHost()
     private var arranging = false
+    private var lineWidth = EditorColumn.widest
+    private var zoom: CGFloat = 1
 
     init(textView: MarkdownTextView) {
         self.textView = textView
@@ -327,6 +356,19 @@ final class EditorColumn: NSView {
 
     override var isFlipped: Bool { true }
 
+    /// When the focused view goes away, the focus is lost or lands on the title and selects it, so the next letter typed would
+    /// rename the note. A note that appears lets go of that focus, and leaves any other alone.
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        guard window != nil else { return }
+        DispatchQueue.main.async { [weak self] in self?.releaseTitle() }
+    }
+
+    private func releaseTitle() {
+        guard let window, let focused = window.firstResponder as? NSView, focused.isDescendant(of: header.view) else { return }
+        window.makeFirstResponder(nil)
+    }
+
     func follow(_ clip: NSClipView) {
         clip.postsFrameChangedNotifications = true
         NotificationCenter.default.addObserver(self, selector: #selector(resized), name: NSView.frameDidChangeNotification, object: clip)
@@ -340,6 +382,15 @@ final class EditorColumn: NSView {
         needsLayout = true
     }
 
+    /// The text view is drawn larger, not laid out again, so headings, checkboxes and pictures keep their proportions.
+    func set(textSize: CGFloat, lineWidth: CGFloat) {
+        let zoom = textSize / MarkdownStyle.size
+        guard zoom != self.zoom || lineWidth != self.lineWidth else { return }
+        textView.scaleUnitSquare(to: NSSize(width: zoom / self.zoom, height: zoom / self.zoom))
+        (self.zoom, self.lineWidth) = (zoom, lineWidth)
+        needsLayout = true
+    }
+
     func scrollToTop() { enclosingScrollView?.contentView.scroll(to: .zero) }
 
     override func layout() {
@@ -348,12 +399,13 @@ final class EditorColumn: NSView {
         arranging = true
         defer { arranging = false }
         let width = clip.bounds.width
-        let text = min(Self.widest, width - 88)
+        let text = min(lineWidth * zoom, width - 88)
         let left = ((width - text) / 2).rounded()
         header.view.frame = NSRect(x: left, y: 60, width: text, height: header.height(width: text))
-        let wide = text + 2 * Self.gutter
+        let gutter = Self.gutter * zoom
+        let wide = text + 2 * gutter
         if textView.frame.width != wide { textView.setFrameSize(NSSize(width: wide, height: textView.frame.height)) }
-        textView.setFrameOrigin(NSPoint(x: left - Self.gutter, y: header.view.frame.maxY + 14))
+        textView.setFrameOrigin(NSPoint(x: left - gutter, y: header.view.frame.maxY + 14))
         if let storage = textView.textStorage, storage.length < Self.fullLayoutLimit, let container = textView.textContainer {
             textView.layoutManager?.ensureLayout(for: container)
         }

@@ -2,12 +2,14 @@
 
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
+mod board;
 mod error;
 mod git;
 mod history;
 mod index;
 mod merge;
 mod parse;
+mod task;
 mod text;
 mod trash;
 mod vault;
@@ -18,12 +20,14 @@ use std::{
     sync::{Mutex, MutexGuard, PoisonError},
 };
 
+pub use board::{Board, BoardCard, BoardColumn, BoardEdit};
 pub use error::{NoterError, Result};
 pub use git::{GitConflict, GitOutcome, GitStatus, Side};
 pub use history::{Version, VersionReason};
 pub use index::{Backlink, DatedTask, NoteSummary, TagCount};
 pub use merge::{DiffLine, LineKind, MergeChunk};
 pub use parse::{Checkbox, Property};
+pub use task::{QuickTask, TaskChange};
 pub use trash::TrashItem;
 
 use history::History;
@@ -90,6 +94,23 @@ pub fn split_note(text: String) -> NoteParts {
     NoteParts { frontmatter: text[..at].to_owned(), body: text[at..].to_owned() }
 }
 
+/// What a phrase typed into the quick-add field means. None when it holds no task yet.
+#[uniffi::export]
+pub fn read_quick_task(input: String, today: String) -> Result<Option<QuickTask>> {
+    Ok(task::quick(&input, task::iso_date(&today)?))
+}
+
+#[uniffi::export]
+pub fn read_board(text: String) -> Board {
+    board::read(&text)
+}
+
+/// The text of the board after one edit. It reaches the file through [`Noter::save`], like any other writing.
+#[uniffi::export]
+pub fn edit_board(text: String, edit: BoardEdit) -> Result<String> {
+    board::apply(&text, &edit)
+}
+
 struct State {
     index: Index,
     history: History,
@@ -111,7 +132,7 @@ impl Noter {
         let vault = Vault::open(Path::new(&vault_folder))?;
         let data = Path::new(&data_folder);
         std::fs::create_dir_all(data)?;
-        if data.canonicalize()?.starts_with(vault.root()) {
+        if vault::canonical(data)?.starts_with(vault.root()) {
             return Err(NoterError::InvalidPath { path: data_folder });
         }
         let state =
@@ -193,6 +214,45 @@ impl Noter {
         self.lock().index.dated_tasks(&until)
     }
 
+    /// Completes the task whose line is `source`. A repeating task gets its next occurrence in the line above.
+    pub fn complete_task(&self, path: String, line: u32, source: String, today: String) -> Result<TaskChange> {
+        let today = task::iso_date(&today)?;
+        self.change_task(path, line, source, |found| task::completed(found, today))
+    }
+
+    pub fn move_task(&self, path: String, line: u32, source: String, due: String) -> Result<TaskChange> {
+        let due = task::iso_date(&due)?;
+        self.change_task(path, line, source, |found| Ok(vec![task::moved(found, due)]))
+    }
+
+    /// Puts the lines back as they were: reopens a task, returns its date, removes the next occurrence.
+    pub fn undo_task_change(&self, change: TaskChange) -> Result<()> {
+        let mut state = self.lock();
+        let now = self.vault.read(&change.path)?;
+        let old = task::replace_lines(&now, change.line, &change.after, &[&change.before])
+            .ok_or_else(|| NoterError::TaskChanged { path: change.path.clone() })?;
+        self.replace(&mut state, &change.path, &now, &old, VersionReason::Edit)
+    }
+
+    /// Adds the task to the end of `Tasks.md`, which is created when missing. Returns its path.
+    pub fn add_task(&self, task: QuickTask) -> Result<String> {
+        let (path, line) = (task::TASKS_NOTE, task::quick_line(&task));
+        let mut state = self.lock();
+        match self.vault.read(path) {
+            Ok(now) => {
+                let end = task::line_end(&now);
+                let gap = if now.is_empty() || now.ends_with('\n') { "" } else { end };
+                self.replace(&mut state, path, &now, &format!("{now}{gap}{line}{end}"), VersionReason::Edit)?;
+            }
+            Err(NoterError::NotFound { .. }) => {
+                self.vault.create(path, format!("{line}\n").as_bytes())?;
+                self.reindex(&state, path)?;
+            }
+            Err(error) => return Err(error),
+        }
+        Ok(path.to_owned())
+    }
+
     pub fn read(&self, path: String) -> Result<String> {
         self.vault.read(&path)
     }
@@ -241,18 +301,21 @@ impl Noter {
 
     /// Creates a note, with a number in the name when it is taken. Returns its path.
     pub fn create_note(&self, folder: String, title: String, template: Option<String>) -> Result<String> {
-        let name = safe_name(&title);
-        let name = if name.is_empty() { "Untitled" } else { &name };
-        let wanted = if folder.is_empty() { format!("{name}.md") } else { format!("{folder}/{name}.md") };
-        let state = self.lock();
-        let path = self.vault.free_path(&wanted)?;
-        let text = match template {
-            Some(template) => fill_template(&self.vault.read(&template)?, stem(&path)),
-            None => String::new(),
-        };
-        self.vault.create(&path, text.as_bytes())?;
-        self.reindex(&state, &path)?;
-        Ok(path)
+        self.create_file(&folder, &title, |path| match template {
+            Some(template) => Ok(fill_template(&self.vault.read(&template)?, stem(path))),
+            None => Ok(String::new()),
+        })
+    }
+
+    /// Creates a board. The last column marks its cards as done. Returns its path.
+    pub fn create_board(&self, folder: String, title: String, columns: Vec<String>) -> Result<String> {
+        self.create_file(&folder, &title, |_| board::create(&columns))
+    }
+
+    /// What `[[ ]]` has to hold to mean this note: its name, or its path when the name is not unique.
+    pub fn link_target(&self, path: String) -> Result<String> {
+        let unique = self.lock().index.name_is_unique(&path)?;
+        Ok(if unique { stem(&path) } else { strip_md(&path) }.to_owned())
     }
 
     pub fn templates(&self) -> Result<Vec<NoteSummary>> {
@@ -490,9 +553,38 @@ impl Noter {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    fn create_file(&self, folder: &str, title: &str, text: impl FnOnce(&str) -> Result<String>) -> Result<String> {
+        let name = safe_name(title);
+        let name = if name.is_empty() { "Untitled" } else { &name };
+        let wanted = if folder.is_empty() { format!("{name}.md") } else { format!("{folder}/{name}.md") };
+        let state = self.lock();
+        let path = self.vault.free_path(&wanted)?;
+        self.vault.create(&path, text(&path)?.as_bytes())?;
+        self.reindex(&state, &path)?;
+        Ok(path)
+    }
+
     fn reindex(&self, state: &State, path: &str) -> Result<()> {
         let text = if is_note(path) { Some(self.vault.read(path)?) } else { None };
         state.index.put(&self.vault.entry(path)?, text.as_deref())
+    }
+
+    fn change_task(
+        &self,
+        path: String,
+        line: u32,
+        source: String,
+        change: impl FnOnce(&Checkbox) -> Result<Vec<String>>,
+    ) -> Result<TaskChange> {
+        let mut state = self.lock();
+        let now = self.vault.read(&path)?;
+        let moved = || NoterError::TaskChanged { path: path.clone() };
+        let lines = change(&task::find(&now, line, &source).ok_or_else(moved)?)?;
+        let parts: Vec<&str> = lines.iter().map(String::as_str).collect();
+        let new = task::replace_lines(&now, line, &source, &parts).ok_or_else(moved)?;
+        self.replace(&mut state, &path, &now, &new, VersionReason::Edit)?;
+        let (after, added_lines) = (lines.join(task::line_end(&now)), lines.len() as u32 - 1);
+        Ok(TaskChange { path, line, before: source, after, added_lines })
     }
 
     /// History first, then the file, so the old text exists somewhere at every moment.

@@ -135,8 +135,8 @@ fn trash_and_secrets_are_not_committed_and_hooks_do_not_run() {
     let hook = a.vault.path().join(".git/hooks/pre-commit");
     fs::create_dir_all(hook.parent().unwrap()).unwrap();
     fs::write(&hook, "#!/bin/sh\ntouch hook-ran\n").unwrap();
-    use std::os::unix::fs::PermissionsExt;
-    fs::set_permissions(&hook, fs::Permissions::from_mode(0o755)).unwrap();
+    #[cfg(unix)]
+    fs::set_permissions(&hook, std::os::unix::fs::PermissionsExt::from_mode(0o755)).unwrap();
     a.write("n.md", "x");
     a.write("gone.md", "x");
     a.write(".env", "KEY=1");

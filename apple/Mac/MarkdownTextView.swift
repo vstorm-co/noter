@@ -65,25 +65,26 @@ nonisolated final class MarkdownLayoutManager: NSLayoutManager {
             draw(kind, in: widgetRect(at: range.location).offsetBy(dx: origin.x, dy: origin.y))
         }
         storage.enumerateAttribute(.date, in: characters) { value, range, _ in
-            guard let label = value as? String, active.location == NSNotFound || !active.contains(range.location) else { return }
-            draw(date: label, at: range.location, origin: origin)
+            guard let label = value as? FieldLabel, active.location == NSNotFound || !active.contains(range.location) else { return }
+            draw(label, at: range.location, origin: origin)
         }
     }
 
     static var dateFont: NSFont { .systemFont(ofSize: 14, weight: .medium) }
 
-    static func dateWidth(_ label: String) -> CGFloat { label.size(withAttributes: [.font: dateFont]).width.rounded(.up) + 25 }
+    static func dateWidth(_ label: FieldLabel) -> CGFloat { label.text.size(withAttributes: [.font: dateFont]).width.rounded(.up) + 25 }
 
-    private func draw(date label: String, at character: Int, origin: NSPoint) {
+    private func draw(_ label: FieldLabel, at character: Int, origin: NSPoint) {
         let glyph = glyphIndexForCharacter(at: character)
         let line = lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
         let place = location(forGlyphAt: glyph)
         let (x, baseline) = (origin.x + line.minX + place.x + 6, origin.y + line.minY + place.y)
-        let look = NSImage.SymbolConfiguration(pointSize: 12, weight: .medium).applying(.init(paletteColors: [Theme.accent]))
-        if let icon = NSImage(systemSymbolName: "calendar", accessibilityDescription: nil)?.withSymbolConfiguration(look) {
+        let color = label.quiet ? Theme.secondary : Theme.accent
+        let look = NSImage.SymbolConfiguration(pointSize: 12, weight: .medium).applying(.init(paletteColors: [color]))
+        if let icon = NSImage(systemSymbolName: label.symbol, accessibilityDescription: nil)?.withSymbolConfiguration(look) {
             icon.draw(in: NSRect(x: x, y: baseline - 5 - icon.size.height / 2, width: icon.size.width, height: icon.size.height), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
         }
-        (label as NSString).draw(at: NSPoint(x: x + 19, y: baseline - Self.dateFont.ascender), withAttributes: [.font: Self.dateFont, .foregroundColor: Theme.accent])
+        (label.text as NSString).draw(at: NSPoint(x: x + 19, y: baseline - Self.dateFont.ascender), withAttributes: [.font: Self.dateFont, .foregroundColor: color])
     }
 
     /// The circle itself, in the container's coordinates.
@@ -119,7 +120,7 @@ nonisolated final class MarkdownLayoutManager: NSLayoutManager {
     }
 }
 
-final class MarkdownTextView: NSTextView {
+final class MarkdownTextView: CaretTextView {
     var onOpen: (LinkTarget) -> Void = { _ in }
     var onAttach: (_ name: String, _ data: Data) -> Void = { _, _ in }
     var completions: (String) -> [String] = { _ in [] }
@@ -171,8 +172,8 @@ final class MarkdownTextView: NSTextView {
             // Return on an empty item goes one level up, and in the end leaves the list.
             if !shiftListItem(right: false) { removeMarker(item, in: line) }
         } else {
-            insertText("\n" + item.next(lead: lead), replacementRange: caret)
-            if item.number != nil { renumberList() }
+            let next = item.next(lead: lead)
+            if item.number == nil { insertText("\n" + next, replacementRange: caret) } else { renumberList(adding: next) }
         }
     }
 
@@ -226,16 +227,19 @@ final class MarkdownTextView: NSTextView {
         return true
     }
 
-    /// While only numbers change: the lines whose text moved sideways. Everything else keeps its look.
+    /// While a list gets new numbers: the lines that are new or whose text moved sideways. Everything else keeps its look.
     private(set) var renumbered: [NSRange]?
 
-    /// Corrects the numbers of the list around the caret, as one change.
-    private func renumberList(at location: Int? = nil) {
+    /// Corrects the numbers of the list around the caret. `added` starts a new item at the caret, in the same change,
+    /// because laying the list out once for the new line and again for the numbers takes twice as long.
+    private func renumberList(at location: Int? = nil, adding added: String? = nil) {
         let text = characters
         let line = text.lineRange(for: NSRange(location: location ?? selectedRange().location, length: 0))
         /// Nil when the line is not part of the list; an item without a marker continues the one above it.
         func read(_ line: NSRange) -> (range: NSRange, item: ListItem?)? {
-            let content = text.substring(with: line)
+            var content = text.substring(with: line)
+            // Reading a string of AppKit letter by letter is several times slower.
+            content.makeContiguousUTF8()
             if let item = ListItem(content) { return (line, item) }
             return content.first == " " && content.contains { !$0.isWhitespace } ? (line, nil) : nil
         }
@@ -247,35 +251,59 @@ final class MarkdownTextView: NSTextView {
             at = found.range.location
         }
         var lines = above.reversed() + [start]
+        let new = added.flatMap { ListItem($0) }
+        let split = lines.count
+        if new != nil { lines.append((NSRange(location: NSMaxRange(line), length: 0), new)) }
         at = NSMaxRange(line)
         while at < text.length, let found = read(text.lineRange(for: NSRange(location: at, length: 0))) {
             lines.append(found)
             at = NSMaxRange(found.range)
         }
-        var (places, numbers, moved): ([NSRange], [String], [NSRange]) = ([], [], [])
+        var (places, texts, moved): ([NSRange], [String], [NSRange]) = ([], [], [])
         let caret = selectedRange()
         var (shift, caretShift) = (0, 0)
         for (i, value) in ListItem.renumber(lines.map(\.item)).enumerated() {
+            if i == split, let added, let new, let number = value ?? new.number {
+                let text = "\n" + added.prefix(new.indent) + new.numbered(number)
+                places.append(caret)
+                texts.append(text)
+                shift += text.utf16.count
+                caretShift += text.utf16.count
+                // Both halves of the split line, up to its new end.
+                moved.append(NSRange(location: caret.location + caretShift - text.utf16.count, length: NSMaxRange(line) - caret.location + text.utf16.count))
+                continue
+            }
             guard let value, let item = lines[i].item, let old = item.number else { continue }
             let (new, line) = (String(value), lines[i].range)
             // Leading zeros stay out of this: "01." is one digit longer than its number.
             let digits = item.bullet.utf16.count - 2
             let grown = new.utf16.count - digits
             places.append(NSRange(location: line.location + item.indent, length: digits))
-            numbers.append(new)
+            texts.append(new)
             if String(old).utf16.count != new.utf16.count { moved.append(NSRange(location: line.location + shift, length: line.length + grown)) }
             shift += grown
             if line.location < caret.location { caretShift += grown }
         }
-        guard !places.isEmpty, let storage = textStorage,
-              shouldChangeText(inRanges: places.map { NSValue(range: $0) }, replacementStrings: numbers) else { return }
+        guard !places.isEmpty, let storage = textStorage else { return }
+        keepCaretInUndo(at: caret.location)
+        guard shouldChangeText(inRanges: places.map { NSValue(range: $0) }, replacementStrings: texts) else { return }
         renumbered = moved
         storage.beginEditing()
-        for (place, number) in zip(places, numbers).reversed() { storage.replaceCharacters(in: place, with: number) }
+        for (place, text) in zip(places, texts).reversed() { storage.replaceCharacters(in: place, with: text) }
         storage.endEditing()
         renumbered = nil
         didChangeText()
         setSelectedRange(NSRange(location: caret.location + caretShift, length: 0))
+        keepCaretInUndo(at: selectedRange().location)
+        if added != nil { scrollRangeToVisible(selectedRange()) }
+    }
+
+    /// AppKit would select every changed number. Called on both sides of a change: undo ends with the first, redo with the second.
+    private func keepCaretInUndo(at location: Int) {
+        undoManager?.registerUndo(withTarget: self) {
+            $0.setSelectedRange(NSRange(location: location, length: 0))
+            $0.keepCaretInUndo(at: location)
+        }
     }
 
     // MARK: Components after "/"

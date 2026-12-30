@@ -13,14 +13,12 @@ struct NoterApp: App {
             MainView(model: delegate.model)
                 .id(language)
                 .environment(\.locale, Language.current.locale)
-                .preferredColorScheme(appearance == "light" ? .light : appearance == "dark" ? .dark : nil)
+                .preferredColorScheme(Preference.colorScheme(appearance))
                 .task { await delegate.model.openLastVault() }
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1320, height: 860)
         .commands { NoterCommands(model: delegate.model, language: language) }
-
-        Settings { SettingsView(model: delegate.model) }
     }
 }
 
@@ -30,6 +28,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        // A card or title still being typed is kept when its field loses focus, which SwiftUI reports a moment later.
+        sender.windows.forEach { $0.makeFirstResponder(nil) }
+        RunLoop.main.run(until: .now + 0.05)
         if model.saveBeforeQuitting() {
             model.terminals.forEach { $0.stop() }
             return .terminateNow
@@ -46,6 +47,9 @@ private struct NoterCommands: Commands {
     let language: String
 
     var body: some Commands {
+        CommandGroup(replacing: .appSettings) {
+            Button(tr("Settings…")) { model.openSettings() }.keyboardShortcut(",").disabled(model.vault == nil)
+        }
         CommandGroup(replacing: .newItem) {
             Button(tr("New Note")) { Task { await model.create() } }.keyboardShortcut("n")
             Menu(tr("New from Template")) {
