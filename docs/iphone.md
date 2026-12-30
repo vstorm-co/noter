@@ -18,7 +18,8 @@ You can choose another folder later in **Settings**.
   go on. Hold a task among the hours to complete or move it. **+** adds a task on the chosen day, and tapping an hour twice adds one at
   that time.
 - **Notes** has recent notes, folders and tags. Pull the list down to search. Hold a note to move it or put it in the trash.
-- **Boards** show one column at a time. Swipe to the next one. Hold a card to move, edit or link it.
+- **Boards** show one column at a time. Swipe to the next one. Hold a card and
+  move your finger to drag it, also to the next column at the side of the screen. Hold it still to edit, link or move it from a menu.
 
 ## Write
 

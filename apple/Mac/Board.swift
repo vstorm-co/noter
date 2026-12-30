@@ -220,9 +220,3 @@ private struct LiftedView: View {
         .allowsHitTesting(false).accessibilityHidden(true)
     }
 }
-
-extension View {
-    func place(_ spot: BoardSpot, in state: BoardState, space: String) -> some View {
-        onGeometryChange(for: CGRect.self) { $0.frame(in: .named(space)) } action: { state.frames[spot] = $0 }
-    }
-}

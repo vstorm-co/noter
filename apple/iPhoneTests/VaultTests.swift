@@ -284,6 +284,37 @@ nonisolated final class FakeVersions: VersionSource, @unchecked Sendable {
         #expect(try place.text(tasksNote()).contains("- [ ] Oferta"))
     }
 
+    @Test func aCarriedCardFindsItsPlaceAndGoesBackWhenItLeaves() async throws {
+        let place = try Place(["Praca.md": "---\nkanban-plugin: board\n---\n\n## A\n\n- [ ] jeden\n- [ ] dwa\n\n## B\n\n- [ ] trzy\n"])
+        defer { place.remove() }
+        let model = await place.model()
+        await model.openBoard("Praca.md")
+        let state = BoardState(document: try #require(model.board), model: model)
+        state.frames[.board] = CGRect(x: 0, y: 0, width: 390, height: 700)
+        for (at, column) in state.columns.enumerated() {
+            state.frames[.column(column.id)] = CGRect(x: 20 + at * 330, y: 0, width: 320, height: 600)
+            for item in column.cards { state.frames[.card(item.id)] = CGRect(x: 30 + at * 330, y: 60 + item.index * 70, width: 300, height: 60) }
+        }
+        func carry(to point: CGPoint) {
+            guard let start = state.drag?.start else { return }
+            state.drag(by: CGSize(width: point.x - start.midX, height: point.y - start.midY), pointer: point)
+        }
+        state.lift(card: state.columns[0].cards[0].id)
+        carry(to: CGPoint(x: 360, y: 150))
+        #expect(state.edge == .right && state.hiddenColumn(.right) == state.columns[1].id)
+        #expect(state.arranged.map { $0.cards.map(\.card.title) } == [["dwa"], ["trzy", "jeden"]])
+        // Let go outside the board.
+        state.clear()
+        #expect(state.edge == nil && state.arranged == state.columns)
+        state.lift(card: state.columns[0].cards[0].id)
+        carry(to: CGPoint(x: 360, y: 150))
+        state.drop()
+        state.clear()
+        #expect(state.columns.map { $0.cards.map(\.card.title) } == [["dwa"], ["trzy", "jeden"]])
+        await model.saveNow()
+        #expect(try place.text("Praca.md").contains("- [ ] trzy\n- [ ] jeden"))
+    }
+
     @Test func aCardGoesToAnotherColumnAndBack() async throws {
         let place = try Place()
         defer { place.remove() }
