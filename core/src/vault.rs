@@ -22,6 +22,8 @@ pub struct Entry {
     pub path: String,
     pub modified_ms: i64,
     pub size: u64,
+    /// False while only a sync service has the content.
+    pub downloaded: bool,
 }
 
 impl Vault {
@@ -66,17 +68,23 @@ impl Vault {
     /// Visible files; links are skipped so a loop or an outside folder is never indexed.
     pub fn files(&self) -> Result<Vec<Entry>> {
         let mut found = Vec::new();
-        let walk = walkdir::WalkDir::new(&self.root)
-            .into_iter()
-            .filter_entry(|e| e.depth() == 0 || !e.file_name().to_string_lossy().starts_with('.'));
+        let walk = walkdir::WalkDir::new(&self.root).into_iter().filter_entry(|e| {
+            let name = e.file_name().to_string_lossy();
+            e.depth() == 0 || !name.starts_with('.') || promised(&name).is_some()
+        });
         for entry in walk {
             let entry = entry.map_err(|e| NoterError::Io { detail: e.to_string() })?;
             if !entry.file_type().is_file() {
                 continue;
             }
-            let Some(path) = self.relative(entry.path()) else { continue };
+            let Some(mut path) = self.relative(entry.path()) else { continue };
             let meta = entry.metadata().map_err(|e| NoterError::Io { detail: e.to_string() })?;
-            found.push(Entry { path, modified_ms: modified_ms(&meta), size: meta.len() });
+            let mut downloaded = !dataless(&meta);
+            if let Some(name) = promised(&entry.file_name().to_string_lossy()) {
+                path = path.rsplit_once('/').map_or_else(|| name.to_owned(), |(folder, _)| format!("{folder}/{name}"));
+                downloaded = false;
+            }
+            found.push(Entry { path, modified_ms: modified_ms(&meta), size: meta.len(), downloaded });
         }
         Ok(found)
     }
@@ -108,20 +116,38 @@ impl Vault {
     }
 
     pub fn entry(&self, relative: &str) -> Result<Entry> {
-        let meta = fs::metadata(self.resolve(relative)?).map_err(|e| missing(e, relative))?;
-        Ok(Entry { path: relative.to_owned(), modified_ms: modified_ms(&meta), size: meta.len() })
+        let meta = self.metadata(relative)?;
+        let downloaded = !dataless(&meta);
+        Ok(Entry { path: relative.to_owned(), modified_ms: modified_ms(&meta), size: meta.len(), downloaded })
     }
 
     /// When the file was made and last changed. Some file systems do not keep the first.
     pub fn dates(&self, relative: &str) -> Result<(SystemTime, SystemTime)> {
-        let meta = fs::metadata(self.resolve(relative)?).map_err(|e| missing(e, relative))?;
+        let meta = self.metadata(relative)?;
         let modified = meta.modified()?;
         Ok((meta.created().unwrap_or(modified), modified))
     }
 
+    fn metadata(&self, relative: &str) -> Result<fs::Metadata> {
+        let full = self.resolve(relative)?;
+        fs::metadata(&full).map_err(|error| match missing(error, relative) {
+            NoterError::NotFound { path } if is_promised(&full) => NoterError::NotDownloaded { path },
+            other => other,
+        })
+    }
+
+    /// Fails for a file whose content is still with a sync service. Reading it would wait for the network.
+    pub fn require_downloaded(&self, relative: &str) -> Result<fs::Metadata> {
+        let meta = self.metadata(relative)?;
+        if dataless(&meta) {
+            return Err(NoterError::NotDownloaded { path: relative.to_owned() });
+        }
+        Ok(meta)
+    }
+
     pub fn read(&self, relative: &str) -> Result<String> {
         let full = self.resolve(relative)?;
-        let meta = fs::metadata(&full).map_err(|e| missing(e, relative))?;
+        let meta = self.require_downloaded(relative)?;
         if meta.len() > MAX_NOTE_BYTES {
             return Err(NoterError::NotText { path: relative.to_owned() });
         }
@@ -149,6 +175,9 @@ impl Vault {
     /// Fails instead of replacing a file that appeared in the meantime.
     pub fn create(&self, relative: &str, data: &[u8]) -> Result<()> {
         let full = self.resolve(relative)?;
+        if is_promised(&full) {
+            return Err(NoterError::NotDownloaded { path: relative.to_owned() });
+        }
         if let Some(folder) = full.parent() {
             fs::create_dir_all(folder)?;
         }
@@ -162,7 +191,7 @@ impl Vault {
         let (source, target) = (self.resolve(from)?, self.resolve(to)?);
         // On a case-insensitive disk "plan.md" exists when renaming "Plan.md" to it.
         let same = target.exists() && source.canonicalize()? == target.canonicalize()?;
-        if target.exists() && !same {
+        if (target.exists() && !same) || is_promised(&target) {
             return Err(NoterError::AlreadyExists { path: to.to_owned() });
         }
         if let Some(folder) = target.parent() {
@@ -172,7 +201,7 @@ impl Vault {
     }
 
     pub fn exists(&self, relative: &str) -> bool {
-        self.resolve(relative).is_ok_and(|p| p.exists())
+        self.resolve(relative).is_ok_and(|p| p.exists() || is_promised(&p))
     }
 
     /// `folder/name.ext`, or `folder/name 2.ext` and so on when taken.
@@ -187,6 +216,34 @@ impl Vault {
             .find(|candidate| !self.exists(candidate))
             .ok_or_else(|| NoterError::AlreadyExists { path: wanted.to_owned() })
     }
+}
+
+/// The file that `.Plan.md.icloud` stands for. Older systems keep such a placeholder until iCloud Drive has downloaded
+/// the file.
+fn promised(name: &str) -> Option<&str> {
+    name.strip_prefix('.')?.strip_suffix(".icloud").filter(|name| !name.is_empty())
+}
+
+fn is_promised(full: &Path) -> bool {
+    let name = full.file_name().map(|name| name.to_string_lossy());
+    name.is_some_and(|name| full.with_file_name(format!(".{name}.icloud")).exists())
+}
+
+/// Newer systems keep the file with its name and size but without content, and any read waits for the download.
+#[cfg(any(target_os = "macos", target_os = "ios"))]
+fn dataless(meta: &fs::Metadata) -> bool {
+    #[cfg(target_os = "ios")]
+    use std::os::ios::fs::MetadataExt;
+    #[cfg(target_os = "macos")]
+    use std::os::macos::fs::MetadataExt;
+    /// `SF_DATALESS` in `sys/stat.h`.
+    const DATALESS: u32 = 0x4000_0000;
+    meta.st_flags() & DATALESS != 0
+}
+
+#[cfg(not(any(target_os = "macos", target_os = "ios")))]
+fn dataless(_: &fs::Metadata) -> bool {
+    false
 }
 
 pub fn is_note(path: &str) -> bool {

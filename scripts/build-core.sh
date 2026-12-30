@@ -1,17 +1,24 @@
 #!/bin/sh
-# Builds the Rust core and its Swift bindings for the Mac app.
+# Builds the Rust core and its Swift bindings for the Mac, the iPhone and its simulator.
+# TARGETS limits it to some of them: TARGETS=aarch64-apple-darwin scripts/build-core.sh
 set -eu
 cd "$(dirname "$0")/../core"
-export MACOSX_DEPLOYMENT_TARGET=14.0
+export MACOSX_DEPLOYMENT_TARGET=14.0 IPHONEOS_DEPLOYMENT_TARGET=18.0
 export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
-target=aarch64-apple-darwin
+targets="${TARGETS:-aarch64-apple-darwin aarch64-apple-ios aarch64-apple-ios-sim}"
 out=../apple/Generated
-cargo build --release --lib --target "$target"
 rm -rf "$out" && mkdir -p "$out/headers"
-cargo run --quiet --bin uniffi-bindgen -- generate --library "target/$target/release/libnoter_core.a" --language swift --out-dir "$out"
+set --
+for target in $targets; do
+  # Swift links the static library; the dynamic one is only for other systems.
+  cargo rustc --release --lib --crate-type staticlib --target "$target"
+  library="target/$target/release/libnoter_core.a"
+  set -- "$@" -library "$library" -headers "$out/headers"
+done
+# The bindings are the same for every target.
+cargo run --quiet --bin uniffi-bindgen -- generate --library "$library" --language swift --out-dir "$out"
 mv "$out"/*.h "$out/headers/"
 mv "$out"/*.modulemap "$out/headers/module.modulemap"
-xcodebuild -create-xcframework -library "target/$target/release/libnoter_core.a" -headers "$out/headers" \
-  -output "$out/NoterCoreFFI.xcframework" >/dev/null
+xcodebuild -create-xcframework "$@" -output "$out/NoterCoreFFI.xcframework" >/dev/null
 rm -rf "$out/headers"
 echo "Core ready in apple/Generated"
