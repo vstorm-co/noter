@@ -22,6 +22,9 @@ You can choose another folder later in **Settings**.
 Notes look the same as on the Mac: signs of Markdown hide outside the paragraph you are writing in. Tap a checkbox to change
 it and a link to open it. Tap a [recording](recording.md#listen) or a time in its transcript to listen. The buttons above the keyboard make a checkbox, a list, bold and italic text and a link to a note.
 
+Type `/` for headings, quotes, a table, a date and more; the [commands](writing.md) are the same as on the Mac. **+** above the
+keyboard has them too, without typing.
+
 **+** above the keyboard adds photos, a new photo from the camera or files. You can also paste a copied picture. Noter puts a copy
 in the folder `attachments` of your notes. A photo keeps what the camera wrote into it, such as the place, unless you turn that off
 under **Options** when you choose it.
@@ -55,5 +58,5 @@ Use one way of syncing for a folder: iCloud Drive or [Git](git-sync.md), not bot
 
 - Git sync, the terminal and agents
 - the sound of calls and other apps in a [recording](recording.md#on-the-iphone)
-- the graph, the week and month of the calendar, and the `/` menu
+- the graph, the week and month of the calendar
 - a widget and saving from the share menu of other apps

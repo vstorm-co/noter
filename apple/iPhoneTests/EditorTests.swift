@@ -29,7 +29,9 @@ import UIKit
 
     /// Types like the keyboard: the delegate is asked first.
     private func type(_ keys: String, in view: NoteTextView) {
-        for key in keys where view.delegate?.textView?(view, shouldChangeTextIn: view.selectedRange, replacementText: String(key)) != false { view.insertText(String(key)) }
+        for key in keys {
+            if view.delegate?.textView?(view, shouldChangeTextIn: view.selectedRange, replacementText: String(key)) != false { view.insertText(String(key)) }
+        }
     }
 
     private func delete(in view: NoteTextView) {
@@ -105,6 +107,53 @@ import UIKit
         UIPasteboard.general.items = [["public.png": png, "public.utf8-plain-text": "tekst"]]
         view.paste(nil)
         #expect(attached.count == 1)
+    }
+
+    @Test func slashInsertsComponents() throws {
+        for (start, keys, expected) in [
+            ("", "/h1 Plan", "# Plan"), ("mleko ", "/task ", "- [ ] mleko "), ("## Plan ", "/lista ", "- Plan "), ("", "/cod\n", "```\n\n```"),
+            ("", "a/h1 b", "a/h1 b"), ("```\n", "/h1 b", "```\n/h1 b"), ("", "/zzz ", "/zzz "), ("1. a\n2. b\nc", " /number ", "1. a\n2. b\n3. c "),
+        ] {
+            let (view, coordinator, window) = try editor(start)
+            defer { withExtendedLifetime(coordinator) { window.isHidden = true } }
+            view.selectedRange = NSRange(location: start.utf16.count, length: 0)
+            type(keys, in: view)
+            #expect(view.text == expected, "\(keys)")
+            #expect(view.slash.start == nil, "\(keys)")
+        }
+    }
+
+    @Test func slashAsksForWhatCannotBeTyped() throws {
+        let (view, coordinator, window) = try editor("")
+        defer { withExtendedLifetime(coordinator) { window.isHidden = true } }
+        var asked: [String] = []
+        (view.onLink, view.onRecord, view.onPicture) = ({ asked.append("link") }, { asked.append("record") }, { asked.append($0 == nil ? "picture" : "") })
+        for keys in ["/link ", "/nagraj ", "/pdf "] { type(keys, in: view) }
+        #expect(asked == ["link", "record", "picture"] && view.text.isEmpty)
+    }
+
+    @Test func theMenuStaysBesideTheCaretAndOnScreen() throws {
+        let (view, coordinator, window) = try editor(String(repeating: "wiersz\n", count: 200))
+        defer { withExtendedLifetime(coordinator) { window.isHidden = true } }
+        // At the top, in the middle and at the bottom of the screen.
+        for (place, below) in [(0, 60.0), (700, 400), (1393, 780)] {
+            view.selectedRange = NSRange(location: place, length: 0)
+            view.contentOffset.y = try #require(view.selectedTextRange.map { view.caretRect(for: $0.start).maxY }) - below
+            view.layoutIfNeeded()
+            type("/", in: view)
+            let menu = view.slash.view
+            #expect(menu.superview === view && view.bounds.contains(menu.frame) && !menu.frame.intersects(view.caretRect(for: view.selectedTextRange!.start)))
+            delete(in: view)
+            #expect(menu.superview == nil)
+        }
+    }
+
+    @Test func theButtonChangesTheLineFromAnyPlaceInIt() throws {
+        let (view, _, window) = try editor("- [ ] mleko\nchleb")
+        defer { window.isHidden = true }
+        view.selectedRange = NSRange(location: 2, length: 0)
+        view.insert(try #require(Component.all().first { $0.id == "h2" }))
+        #expect(view.text == "## mleko\nchleb" && view.selectedRange.location == 8)
     }
 
     @Test func returnAndDeleteFollowLists() throws {

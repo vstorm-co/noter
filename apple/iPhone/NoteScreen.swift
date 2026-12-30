@@ -7,6 +7,7 @@ struct NoteScreen: View {
     @State private var editor = EditorProxy()
     @State private var linking = false
     @State private var picking: PictureSource?
+    @State private var asksForPicture = false
     @State private var showsProperties = false
     @State private var showsHistory = false
     @Environment(\.dismiss) private var dismiss
@@ -42,6 +43,9 @@ struct NoteScreen: View {
                 }
             }
         }
+        .confirmationDialog(tr("Picture or file"), isPresented: $asksForPicture) {
+            ForEach(PictureSource.available) { source in Button(source.title) { picking = source } }
+        }
         .picturePicker($picking, onProblem: { model.message = $0 }) { pictures in Task { await add(pictures) } }
         .sheet(isPresented: $showsProperties) { if let document = model.document { PropertiesSheet(model: model, document: document) } }
         .sheet(isPresented: $showsHistory) { HistorySheet(model: model) }
@@ -62,7 +66,8 @@ struct NoteScreen: View {
             onChange: { model.edited($0) },
             onOpen: { target in Task { await model.open(target, from: document.path) } },
             onLink: { linking = true },
-            onPicture: { picking = $0 },
+            onPicture: { if let source = $0 { picking = source } else { asksForPicture = true } },
+            onRecord: { Task { await model.record(in: document.path) } },
             onAttach: { pictures in Task { await add(pictures) } },
             picture: { model.picture($0, ready: $1) },
             header: { NoteHeader(model: model, document: document, isNew: place.isNew, showsProperties: $showsProperties) { editor.focus() } },

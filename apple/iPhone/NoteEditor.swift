@@ -28,7 +28,9 @@ struct NoteEditor<Header: View, Footer: View>: UIViewRepresentable {
     let onChange: (String) -> Void
     let onOpen: (LinkTarget) -> Void
     let onLink: () -> Void
-    let onPicture: (PictureSource) -> Void
+    /// Nil asks where the picture should come from.
+    let onPicture: (PictureSource?) -> Void
+    let onRecord: () -> Void
     let onAttach: ([NewPicture]) -> Void
     let picture: (LinkTarget, @escaping @MainActor () -> Void) -> UIImage?
     @ViewBuilder let header: () -> Header
@@ -51,7 +53,7 @@ struct NoteEditor<Header: View, Footer: View>: UIViewRepresentable {
         coordinator.onChange = onChange
         coordinator.engine.picture = picture
         (coordinator.textView.onOpen, coordinator.textView.onLink) = (onOpen, onLink)
-        (coordinator.textView.onPicture, coordinator.textView.onAttach) = (onPicture, onAttach)
+        (coordinator.textView.onPicture, coordinator.textView.onAttach, coordinator.textView.onRecord) = (onPicture, onAttach, onRecord)
         coordinator.set(scale: PhoneText.scale(textSize, typeSize))
         // Both follow the document on their own; building them again would cost time on every key.
         if !coordinator.isShowing(document) { coordinator.textView.set(header: AnyView(header()), footer: AnyView(footer())) }
@@ -121,13 +123,17 @@ final class NoteEditorCoordinator: NSObject, UITextViewDelegate {
     // MARK: UITextViewDelegate
 
     func textViewDidBeginEditing(_ view: UITextView) { updateActive() }
-    func textViewDidEndEditing(_ view: UITextView) { updateActive() }
+    func textViewDidEndEditing(_ view: UITextView) {
+        textView.slash.close()
+        updateActive()
+    }
 
     func textViewDidChangeSelection(_ view: UITextView) {
         guard !engine.replacing else { return }
         // Otherwise the line after a heading would start with the letters of a heading.
         view.typingAttributes = engine.look.base
         updateActive()
+        textView.refreshSlash()
         textView.bar.update()
     }
 
@@ -136,12 +142,16 @@ final class NoteEditorCoordinator: NSObject, UITextViewDelegate {
         reported = view.text
         view.typingAttributes = engine.look.base
         onChange(reported)
+        textView.openSlash()
+        textView.refreshSlash()
         textView.bar.update()
         textView.setNeedsLayout()
     }
 
     func textView(_ view: UITextView, shouldChangeTextIn range: NSRange, replacementText text: String) -> Bool {
+        textView.slashTyped = text == "/"
         guard view.markedTextRange == nil else { return true }
+        if textView.pickFromSlash(with: text) { return false }
         if text == "\n" { return textView.insertReturn(at: range) }
         return text.isEmpty ? textView.deleteBackward(range) : true
     }
@@ -156,7 +166,8 @@ final class NoteTextView: UITextView, UIGestureRecognizerDelegate {
     private(set) lazy var bar = EditorBar(textView: self)
     var onOpen: (LinkTarget) -> Void = { _ in }
     var onLink: () -> Void = {}
-    var onPicture: (PictureSource) -> Void = { _ in }
+    var onPicture: (PictureSource?) -> Void = { _ in }
+    var onRecord: () -> Void = {}
     var onAttach: ([NewPicture]) -> Void = { _ in }
 
     init(engine: MarkdownEngine) {
@@ -313,6 +324,72 @@ final class NoteTextView: UITextView, UIGestureRecognizerDelegate {
         replace(place, withText: text)
         if let caret { selectedRange = caret }
         delegate?.textViewDidChange?(self)
+    }
+
+    // MARK: Components after "/"
+
+    let slash = SlashMenu()
+    fileprivate(set) var slashTyped = false
+
+    fileprivate func openSlash() {
+        guard slashTyped, markedTextRange == nil, slash.start == nil else { return }
+        slashTyped = false
+        let (at, line) = (selectedRange.location - 1, caretLine)
+        guard at >= 0, characters.character(at: at) == 47, !isCode(line) else { return }
+        let before = at > line.location ? characters.substring(with: NSRange(location: at - 1, length: 1)) : " "
+        guard before == " " || before == "\t" else { return }
+        slash.onPick = { [weak self] in self?.pick($0) }
+        slash.open(at: at)
+    }
+
+    /// Follows typing and the caret; called after every change of either.
+    fileprivate func refreshSlash() {
+        guard let start = slash.start else { return }
+        guard let typed = slashText, !typed.contains("\n") else { return slash.close() }
+        slash.filter(typed)
+        guard slash.start != nil, let line = area(of: NSRange(location: start, length: 1)) else { return }
+        slash.place(beside: line, in: self, visible: bounds.inset(by: adjustedContentInset))
+    }
+
+    /// What follows the `/`, up to the caret.
+    private var slashText: String? {
+        guard let start = slash.start, selectedRange.length == 0, selectedRange.location > start, selectedRange.location <= characters.length, characters.character(at: start) == 47 else { return nil }
+        return characters.substring(with: NSRange(location: start + 1, length: selectedRange.location - start - 1))
+    }
+
+    /// Space takes the command that was typed in full, Return the first one in the list.
+    fileprivate func pickFromSlash(with key: String) -> Bool {
+        guard let typed = slashText, let item = key == "\n" ? slash.items.first : key == " " ? slash.items.first(where: { $0.isCalled(typed) }) : nil else { return false }
+        pick(item)
+        return true
+    }
+
+    private func pick(_ component: Component) {
+        guard let start = slash.start else { return }
+        slash.close()
+        insert(component, over: NSRange(location: start, length: selectedRange.location - start))
+    }
+
+    /// From the button above the keyboard, where nothing was typed for it.
+    func insert(_ component: Component) {
+        // A change of the whole line may be asked for from the middle of its sign.
+        if case .line = component.insert { return insert(component, over: NSRange(location: caretLine.location + content(of: caretLine).utf16.count, length: 0)) }
+        insert(component, over: NSRange(location: selectedRange.location, length: 0))
+    }
+
+    private func insert(_ component: Component, over typed: NSRange) {
+        if let change = component.edit(characters, typed: typed, line: characters.lineRange(for: NSRange(location: typed.location, length: 0))) {
+            edit(change.range, with: change.text, caret: change.select)
+            if case .line(let prefix) = component.insert, ListItem(prefix)?.number != nil { renumber(at: selectedRange.location) }
+            return
+        }
+        if typed.length > 0 { edit(typed, with: "") }
+        switch component.insert {
+        case .link: onLink()
+        case .file: onPicture(nil)
+        case .recording: onRecord()
+        case .line, .block, .text: break
+        }
     }
 
     func insert(lines: String) {
@@ -523,9 +600,14 @@ final class EditorBar: UIInputView {
     }
 
     private var insertions: [UIMenuElement] {
-        PictureSource.available.map { source in
+        let pictures = PictureSource.available.map { source in
             UIAction(title: source.title, image: UIImage(systemName: source.symbol)) { [weak self] _ in self?.textView?.onPicture(source) }
         }
+        // Tasks, lists, links and pictures have a button of their own or are above.
+        let components = Component.all().filter { !["task", "list", "link", "image"].contains($0.id) }.map { component in
+            UIAction(title: component.title, image: UIImage(systemName: component.symbol)) { [weak self] _ in self?.textView?.insert(component) }
+        }
+        return [UIMenu(options: .displayInline, children: pictures), UIMenu(options: .displayInline, children: components)]
     }
 
     func update() { undoButton?.isEnabled = textView?.undoManager?.canUndo == true }

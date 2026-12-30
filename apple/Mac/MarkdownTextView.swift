@@ -185,36 +185,15 @@ final class MarkdownTextView: CaretTextView {
         guard let start = slash.start else { return }
         slash.close()
         let typed = NSRange(location: start, length: selectedRange().location - start)
-        switch component.insert {
-        case .line(let prefix):
-            let line = caretLine
-            let old = content(of: line)
-            let item = ListItem(old)
-            let heading = old.prefix { $0 == "#" }.count
-            let known = item?.length ?? (old.hasPrefix("> ") ? 2 : (1...6).contains(heading) && old.dropFirst(heading).first == " " ? heading + 1 : 0)
-            let length = min(known, start - line.location)
-            let lead = item.map { String(old.prefix($0.indent)) } ?? ""
-            let kept = characters.substring(with: NSRange(location: line.location + length, length: start - line.location - length))
-            let keepsLead = ListItem(prefix) != nil
-            let new = (keepsLead ? lead : "") + prefix + kept
-            insertText(new, replacementRange: NSRange(location: line.location, length: NSMaxRange(typed) - line.location))
-            if ListItem(prefix)?.number != nil { renumberList() }
-        case .block(let block, let select):
-            let line = caretLine
-            let before = start == line.location ? "" : "\n"
-            let rest = NSRange(location: NSMaxRange(typed), length: line.location + content(of: line).utf16.count - NSMaxRange(typed))
-            insertText(before + block + (rest.length > 0 && !block.hasSuffix("\n") ? "\n" : ""), replacementRange: typed)
-            setSelectedRange(NSRange(location: start + before.utf16.count + select.location, length: select.length))
-        case .text(let text): insertText(text, replacementRange: typed)
-        case .link:
-            insertText("[[", replacementRange: typed)
-        case .file:
-            insertText("", replacementRange: typed)
-            chooseFiles()
-        case .recording:
-            insertText("", replacementRange: typed)
-            onRecord()
+        if let edit = component.edit(characters, typed: typed, line: caretLine) {
+            insertText(edit.text, replacementRange: edit.range)
+            setSelectedRange(edit.select)
+            if case .line(let prefix) = component.insert, ListItem(prefix)?.number != nil { renumberList() }
+            return
         }
+        if case .link = component.insert { return insertText("[[", replacementRange: typed) }
+        insertText("", replacementRange: typed)
+        if case .file = component.insert { chooseFiles() } else { onRecord() }
     }
 
     private func chooseFiles() {
