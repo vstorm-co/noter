@@ -1,3 +1,5 @@
+use crate::sync::SyncProblem;
+
 /// Failures a client can act on. Expected outcomes such as a merge conflict are return values.
 #[derive(Debug, thiserror::Error, uniffi::Error)]
 pub enum NoterError {
@@ -27,6 +29,8 @@ pub enum NoterError {
     InvalidDate { text: String },
     #[error("git: {detail}")]
     Git { detail: String },
+    #[error("encrypted sync: {problem}")]
+    Sync { problem: SyncProblem },
 }
 
 pub type Result<T> = std::result::Result<T, NoterError>;
@@ -40,5 +44,11 @@ impl From<std::io::Error> for NoterError {
 impl From<rusqlite::Error> for NoterError {
     fn from(error: rusqlite::Error) -> Self {
         Self::Storage { detail: error.to_string() }
+    }
+}
+
+impl From<SyncProblem> for NoterError {
+    fn from(problem: SyncProblem) -> Self {
+        Self::Sync { problem }
     }
 }

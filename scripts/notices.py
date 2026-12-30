@@ -33,7 +33,8 @@ def linked_crates() -> list[dict]:
             if dep["pkg"] not in seen and any(kind["kind"] is None for kind in dep["dep_kinds"]):
                 seen.add(dep["pkg"])
                 queue.append(dep["pkg"])
-    return sorted((packages[i] for i in seen - {root}), key=lambda p: (p["name"], p["version"]))
+    # Crates of this repository have no source.
+    return sorted((packages[i] for i in seen if packages[i]["source"]), key=lambda p: (p["name"], p["version"]))
 
 
 def main() -> None:

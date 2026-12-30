@@ -10,6 +10,7 @@ mod index;
 mod merge;
 mod parse;
 mod property;
+mod sync;
 mod task;
 mod text;
 mod trash;
@@ -29,6 +30,10 @@ pub use index::{Backlink, DatedTask, Graph, GraphKind, GraphLink, GraphNode, Kno
 pub use merge::{DiffLine, LineKind, MergeChunk};
 pub use parse::Checkbox;
 pub use property::{NoteProperties, Property, PropertyEdit, PropertyKind};
+pub use sync::{
+    PairingCode, PairingRequest, SkipReason, SkippedFile, SyncCreated, SyncDevice, SyncOutcome, SyncProblem,
+    SyncReport, SyncState, SyncStatus,
+};
 pub use task::{QuickPhrase, QuickTask, TaskChange};
 pub use trash::TrashItem;
 
@@ -181,6 +186,7 @@ pub struct Noter {
     state: Mutex<State>,
     /// Network work must not block saving, so Git has its own lock.
     git: Mutex<()>,
+    sync: sync::Sync,
 }
 
 #[uniffi::export]
@@ -199,7 +205,8 @@ impl Noter {
             history: History::open(&data.join("history.db"))?,
             waiting: Vec::new(),
         };
-        let noter = Self { vault, state: Mutex::new(state), git: Mutex::new(()) };
+        let noter =
+            Self { vault, state: Mutex::new(state), git: Mutex::new(()), sync: sync::Sync::new(data.to_owned()) };
         noter.refresh()?;
         Ok(noter)
     }

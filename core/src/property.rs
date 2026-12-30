@@ -314,9 +314,35 @@ pub fn stamped(base: &str, text: &str, today: Date) -> Option<String> {
     edit(text, &PropertyEdit::Set { name: now.name, values: vec![today], list: false }).ok()
 }
 
+/// Gives two versions of a note the later of their dates of the last change. Every edit moves that date, so two devices
+/// that changed the note on different days would otherwise always disagree about it.
+pub fn with_same_update(ours: &str, theirs: &str) -> Option<(String, String)> {
+    let find = |text: &str| read(text).properties.into_iter().find(|p| p.standard.as_deref() == Some(UPDATED));
+    let (mine, other) = (find(ours)?, find(theirs)?);
+    let [a, b] = [&mine, &other].map(|p| p.values.first().filter(|v| v.get(..10).is_some_and(is_date)));
+    let later = a?.max(b?).clone();
+    let set = |text: &str, name: String| {
+        edit(text, &PropertyEdit::Set { name, values: vec![later.clone()], list: false }).ok()
+    };
+    if a == b || mine.name != other.name || mine.values.len() > 1 || other.values.len() > 1 {
+        return None;
+    }
+    Some((set(ours, mine.name)?, set(theirs, other.name)?))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn two_versions_get_the_later_date_of_the_last_change() {
+        let note = |date: &str, text: &str| format!("---\nupdated: {date}\nstatus: x\n---\n{text}\n");
+        let (ours, theirs) = with_same_update(&note("2026-12-29", "a"), &note("2026-12-30", "b")).unwrap();
+        assert_eq!((ours, theirs), (note("2026-12-30", "a"), note("2026-12-30", "b")));
+        assert_eq!(with_same_update(&note("2026-12-30", "a"), &note("2026-12-30", "b")), None);
+        assert_eq!(with_same_update("a", &note("2026-12-30", "b")), None);
+        assert_eq!(with_same_update(&note("soon", "a"), &note("2026-12-30", "b")), None);
+    }
 
     const NOTE: &str = "---\n# mój opis\nstatus: szkic # ważne\ntags:\n  - praca\n  - dom\n\nauthor:\n  name: Ola\n\"dziwna: nazwa\": 1\n---\n# Tekst\n";
 
