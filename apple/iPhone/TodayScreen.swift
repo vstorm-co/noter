@@ -42,7 +42,11 @@ struct TodayScreen: View {
         .animation(reduceMotion ? .easeOut(duration: 0.15) : .smooth(duration: 0.26), value: rows.map(\.id))
         .pageList().scrollDismissesKeyboard(.immediately)
         .refreshable { await model.refresh() }
-        .navigationTitle(tr("Today")).toolbar { SettingsButton(model: model) }
+        .navigationTitle(tr("Today"))
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) { Button(tr("Record a meeting"), systemImage: "mic") { Task { await model.record() } }.disabled(model.recorder.isActive) }
+            SettingsButton(model: model)
+        }
         .overlay(alignment: .bottom) {
             if model.message == nil, let notice = tasks.notice {
                 Notice(text: notice.text, action: (tr("Undo"), { tasks.undo(notice.id) })) { if tasks.notice == notice { tasks.notice = nil } }.id(notice.id)
@@ -249,6 +253,16 @@ private struct EventSheet: View {
                         Task { await model.openMeetingNote(for: event) }
                     }
                     .buttonStyle(WideButton())
+                    if !model.recorder.isActive {
+                        Button(tr("Record")) {
+                            dismiss()
+                            Task {
+                                await model.openMeetingNote(for: event)
+                                if let note = model.meetingNote(for: event) { await model.record(in: note) }
+                            }
+                        }
+                        .buttonStyle(WideButton(quiet: true))
+                    }
                     if let link = event.link, ["http", "https"].contains(link.scheme?.lowercased()) {
                         Button(tr("Open the link")) { openURL(link) }.buttonStyle(WideButton(quiet: true))
                     }

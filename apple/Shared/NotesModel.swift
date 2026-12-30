@@ -35,6 +35,8 @@ class NotesModel {
     @ObservationIgnored let playback = Playback()
     @ObservationIgnored private(set) var core: Noter?
     @ObservationIgnored private(set) var access: FileAccess?
+    /// Files of this folder that stay on this device, such as the index.
+    @ObservationIgnored private(set) var data: URL?
     @ObservationIgnored private var preparing: Task<Void, Never>?
     @ObservationIgnored private var saveTask: Task<Void, Never>?
     @ObservationIgnored private var waitTask: Task<Void, Never>?
@@ -61,7 +63,7 @@ class NotesModel {
         let opened = try await Task.detached { try Noter.open(vaultFolder: path, dataFolder: data) }.value
         self.access?.stop()
         waitTask?.cancel()
-        (core, vault, document, board, self.access) = (opened, url, nil, nil, access)
+        (core, vault, document, board, self.access, self.data) = (opened, url, nil, nil, access, URL(filePath: data))
         (waiting, conflicted) = ([], [])
         pictures.removeAll()
         playback.close()

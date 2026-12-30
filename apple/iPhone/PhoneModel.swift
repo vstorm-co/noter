@@ -18,7 +18,7 @@ final class FilePlace: Hashable {
 
 /// What the iPhone app adds to the notes: tabs, screens on top of them, and the folder it may use.
 @Observable
-final class PhoneModel: NotesModel {
+final class PhoneModel: NotesModel, MeetingModel {
     enum Tab: Hashable { case today, notes, boards }
     enum Screen: Hashable { case note(FilePlace), board(FilePlace), all, folder(String), tag(String), trash }
     enum Phase: Equatable { case starting, welcome, ready }
@@ -31,17 +31,26 @@ final class PhoneModel: NotesModel {
     var library: [Screen] = []
     var boardScreens: [Screen] = []
     var showsSettings = false
+    /// The page of the settings about recording is open.
+    var showsRecordingSettings = false
     /// A file next to the notes, shown by the system.
     var preview: URL?
 
     @ObservationIgnored let store: VaultStore
-    @ObservationIgnored private var pauseTask = UIBackgroundTaskIdentifier.invalid
+    @ObservationIgnored let recorder: Recorder
+    @ObservationIgnored let speech: SpeechSettings
+    @ObservationIgnored let transcription: Transcription
+    var recordingWish: RecordingWish?
+    @ObservationIgnored var finishingRecording: Task<Void, Never>?
 
     @ObservationIgnored private let versions: any VersionSource
 
-    init(store: VaultStore = VaultStore(), versions: any VersionSource = SystemVersions(), events: Events = Events(source: SystemEventSource())) {
-        (self.store, self.versions) = (store, versions)
+    init(store: VaultStore = VaultStore(), versions: any VersionSource = SystemVersions(), events: Events = Events(source: SystemEventSource()),
+         recorder: Recorder = Recorder(capture: SystemAudioCapture()), speech: SpeechSettings = SpeechSettings(), services: Transcription.Services? = nil) {
+        (self.store, self.versions, self.recorder, self.speech) = (store, versions, recorder, speech)
+        transcription = Transcription(services: services ?? Transcription.Services(transcriber: speech.transcriber, summariser: speech.summariser))
         super.init(events: events)
+        transcription.change = { [weak self] note, edit in await self?.change(note, edit) ?? false }
     }
 
     // MARK: The folder
@@ -64,6 +73,10 @@ final class PhoneModel: NotesModel {
         do {
             found = try find()
             guard let found else { return phase = .welcome }
+            // Both belong to notes of the folder that is about to close.
+            await finishRecording(transcribing: false)
+            await transcription.cancelAll()
+            await saveNow()
             let access = FileAccess(folder: found.url, coordinates: true, versions: versions) { [weak self] in Task { await self?.refresh() } }
             try await connect(to: found.url, data: found.data, access: access)
             store.keep(found)
@@ -71,6 +84,7 @@ final class PhoneModel: NotesModel {
             phase = .ready
             await reload()
             await followSync()
+            await recoverRecordings()
         } catch {
             found.map(store.giveBack)
             if vault != nil { return message = Self.explain(error) }
@@ -92,18 +106,18 @@ final class PhoneModel: NotesModel {
 
     /// A presenter of a suspended app would make other apps wait, so it is only there while Noter is on screen.
     func pause() async {
-        endPause()
-        pauseTask = UIApplication.shared.beginBackgroundTask { [weak self] in MainActor.assumeIsolated { self?.endPause() } }
-        await saveNow()
-        // Back on screen before the save was done.
-        if UIApplication.shared.applicationState == .background { access?.stop() }
-        endPause()
+        await withMoreTime {
+            await saveNow()
+            // Back on screen before the save was done.
+            if UIApplication.shared.applicationState == .background { access?.stop() }
+        }
     }
 
-    private func endPause() {
-        guard pauseTask != .invalid else { return }
-        UIApplication.shared.endBackgroundTask(pauseTask)
-        pauseTask = .invalid
+    /// Asks iOS not to stop Noter in the background before the work is done. It gives about half a minute.
+    private func withMoreTime(_ work: () async -> Void) async {
+        let time = BackgroundTime()
+        await work()
+        time.end()
     }
 
     func resume() async {
@@ -113,6 +127,30 @@ final class PhoneModel: NotesModel {
         if reminders.problem != nil { await updateReminders() }
         if events.isOn { events.refresh() }
     }
+
+    // MARK: Recording
+
+    func showMeeting(_ path: String) async { push(path) }
+
+    func stopRecording() async {
+        await withMoreTime {
+            await finishRecording()
+            await transcription.finish()
+        }
+    }
+
+    override func updateInfo() async {
+        await super.updateInfo()
+        await updateRecordings()
+    }
+
+    /// Playing would take the sound away from the microphone.
+    override func attemptPlayback(_ action: (Playback) throws -> Void) {
+        guard !recorder.isActive else { return message = tr("You can listen when the recording has ended.") }
+        super.attemptPlayback(action)
+    }
+
+    func openRecordingSettings() { (showsRecordingSettings, showsSettings) = (true, true) }
 
     // MARK: Screens
 
@@ -133,6 +171,8 @@ final class PhoneModel: NotesModel {
     }
 
     override func moved(_ path: String, to new: String) {
+        recorder.noteMoved(from: path, to: new)
+        transcription.noteMoved(from: path, to: new)
         for case .note(let place) in today + library + boardScreens where place.path == path { place.path = new }
         for case .board(let place) in today + library + boardScreens where place.path == path { place.path = new }
     }
@@ -184,4 +224,16 @@ final class PhoneModel: NotesModel {
 
     /// Notes with a tag or one below it.
     func notes(tagged tag: String) -> [NoteSummary] { notes.filter { !$0.board && $0.has(tag: tag) } }
+}
+
+private final class BackgroundTime {
+    private var task = UIBackgroundTaskIdentifier.invalid
+
+    init() { task = UIApplication.shared.beginBackgroundTask { [weak self] in MainActor.assumeIsolated { self?.end() } } }
+
+    func end() {
+        guard task != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(task)
+        task = .invalid
+    }
 }

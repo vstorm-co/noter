@@ -62,9 +62,15 @@ struct NoteScreen: View {
         .animation(.smooth(duration: 0.24), value: model.playback.recording)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
+                Button(tr("Record into this note"), systemImage: "mic") { Task { await model.record(in: document.path) } }.disabled(model.recorder.isActive)
+            }
+            ToolbarItem(placement: .topBarTrailing) {
                 Menu(tr("More"), systemImage: "ellipsis") {
                     Button(tr("Properties"), systemImage: "list.bullet.rectangle") { showsProperties = true }
                     Button(tr("Version history"), systemImage: "clock.arrow.circlepath") { showsHistory = true }
+                    ForEach(model.recordingsToTranscribe, id: \.self) { name in
+                        Button(tr("Transcribe “\(name.replacing(".m4a", with: ""))”"), systemImage: "waveform") { Task { await model.transcribe(name, in: document.path) } }
+                    }
                     MoveMenu(model: model, path: document.path)
                     if let file = model.vault?.appending(path: document.path) { ShareLink(item: file) { Label(tr("Share"), systemImage: "square.and.arrow.up") } }
                     Divider()

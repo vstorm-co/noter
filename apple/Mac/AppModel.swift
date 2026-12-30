@@ -5,7 +5,7 @@ import Observation
 import UniformTypeIdentifiers
 
 @Observable
-final class AppModel: NotesModel {
+final class AppModel: NotesModel, MeetingModel {
     enum Place: Hashable { case all, today, calendar, graph, folder(String), tag(String), board(String), trash, settings }
     enum Panel: Equatable { case history, terminal, changes, sync }
 
@@ -32,7 +32,6 @@ final class AppModel: NotesModel {
     @ObservationIgnored let recorder: Recorder
     @ObservationIgnored let speech: SpeechSettings
     @ObservationIgnored let transcription: Transcription
-    /// A recording that waits until the user has read the reminder.
     var recordingWish: RecordingWish?
     @ObservationIgnored var finishingRecording: Task<Void, Never>?
     var isFinishingRecording: Bool { finishingRecording != nil }
@@ -120,6 +119,8 @@ final class AppModel: NotesModel {
         await show(path)
     }
 
+    func showMeeting(_ path: String) async { await show(path) }
+
     // MARK: The open note
 
     override func show(_ path: String) async {
@@ -169,11 +170,7 @@ final class AppModel: NotesModel {
 
     override func updateInfo() async {
         await super.updateInfo()
-        guard let document else { return }
-        let (path, text) = (document.path, document.base)
-        let recordings = await Task.detached { RecordingText.withoutTranscript(in: text) }.value
-        // The menu shows them, and it must not be drawn again after every save.
-        if document.path == path, document.recordings != recordings { document.recordings = recordings }
+        await updateRecordings()
     }
 
     override func refresh() async {

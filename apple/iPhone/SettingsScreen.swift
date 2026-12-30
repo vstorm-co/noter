@@ -2,7 +2,7 @@ import NoterCore
 import SwiftUI
 
 struct SettingsScreen: View {
-    let model: PhoneModel
+    @Bindable var model: PhoneModel
     @AppStorage(Language.key) private var language = Language.en.rawValue
     @AppStorage(Preference.appearance) private var appearance = "system"
     @AppStorage(Preference.textSize) private var textSize = PhoneText.standard
@@ -50,6 +50,18 @@ struct SettingsScreen: View {
                     }
                 } header: { Text(tr("Calendar")) } footer: { Text(tr("Events are shown in Today. Noter only reads them.")) }
                 Section {
+                    Button { model.showsRecordingSettings = true } label: {
+                        LabeledContent {
+                            HStack(spacing: 6) {
+                                Text(model.speech.service.name)
+                                Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Color(\.ring)).accessibilityHidden(true)
+                            }
+                        } label: { Text(tr("Transcription")) }
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                } header: { Text(tr("Recording")) } footer: { Text(tr("Recordings of the microphone go into your notes. iOS does not let any app record phone calls.")) }
+                Section {
                     Toggle(isOn: $standard) {
                         Text(tr("Standard properties"))
                         Text(tr("Adds created, updated and tags. The updated date then follows your edits."))
@@ -70,6 +82,7 @@ struct SettingsScreen: View {
             .navigationTitle(tr("Settings")).navigationBarTitleDisplayMode(.inline)
             .toolbar { ToolbarItem(placement: .confirmationAction) { Button(tr("Close")) { dismiss() } } }
             .navigationDestination(isPresented: $showsNotices) { Notices() }
+            .navigationDestination(isPresented: $model.showsRecordingSettings) { RecordingSettings(model: model) }
             .folderPicker(isPresented: $choosing, model: model)
         }
         .foregroundStyle(Color(\.text)).tint(Color(\.accent)).preferredColorScheme(Preference.colorScheme(appearance))

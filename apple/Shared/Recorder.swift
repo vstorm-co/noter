@@ -13,6 +13,8 @@ nonisolated struct AudioMeter: Equatable, Sendable {
     var microphoneLost = false
     /// The sound of the Mac could not be started again after the speakers changed.
     var macLost = false
+    /// A phone call or another app has the microphone. The time stands still until it is free.
+    var interrupted = false
     /// Why nothing more can be written, for example a full disk.
     var failure: String?
 }
@@ -115,7 +117,7 @@ nonisolated final class RecordingLock: Sendable {
 @Observable
 final class Recorder {
     enum State: Equatable { case idle, starting, recording, paused, stopping }
-    enum Notice: Equatable { case microphoneDenied, microphoneSilent, microphoneLost, macSilent, macLost, macFailed(String), failed(String) }
+    enum Notice: Equatable { case microphoneDenied, microphoneSilent, microphoneLost, interrupted, macSilent, macLost, macFailed(String), failed(String) }
 
     private static let macKey = "recordMacAudio"
     private static let remindedKey = "recordingReminder"
@@ -132,6 +134,8 @@ final class Recorder {
     private(set) var recordsMacAudio: Bool
     private(set) var draft: RecordingDraft?
     var isActive: Bool { state != .idle }
+    /// Nothing is written now, whether the user or a phone call stopped it.
+    var isHeld: Bool { state == .paused || notice == .interrupted }
 
     @ObservationIgnored private let capture: any AudioCapture
     @ObservationIgnored private let defaults: UserDefaults
@@ -153,7 +157,13 @@ final class Recorder {
         recordsMacAudio = defaults.object(forKey: Self.macKey) as? Bool ?? true
     }
 
-    static var canRecordMacAudio: Bool { if #available(macOS 14.4, *) { true } else { false } }
+    static var canRecordMacAudio: Bool {
+        #if os(macOS)
+        if #available(macOS 14.4, *) { true } else { false }
+        #else
+        false
+        #endif
+    }
 
     func recordMacAudio(_ on: Bool) {
         recordsMacAudio = on
@@ -206,11 +216,11 @@ final class Recorder {
     }
 
     func resume() async {
-        guard state == .paused else { return }
+        guard isHeld else { return }
         do {
             try await capture.resume()
             // Stopped in the meantime.
-            guard state == .paused else { return }
+            guard isHeld else { return }
             (state, notice) = (.recording, macFailure.map(Notice.macFailed))
         } catch {
             notice = .failed(error.localizedDescription)
@@ -250,7 +260,7 @@ final class Recorder {
         levels = (levels + [max(meter.microphone, meter.mac ?? 0)]).suffix(Self.shownLevels)
         let quiet = microphone.isSilent(meter.microphone, after: seconds)
         let quietMac = meter.mac.map { mac.isSilent($0, after: seconds) } ?? false
-        let new: Notice? = if let failure = meter.failure { .failed(failure) } else if meter.microphoneLost { .microphoneLost } else if meter.macLost { .macLost } else if quiet { .microphoneSilent } else if quietMac { .macSilent } else { macFailure.map(Notice.macFailed) }
+        let new: Notice? = if let failure = meter.failure { .failed(failure) } else if meter.interrupted { .interrupted } else if meter.microphoneLost { .microphoneLost } else if meter.macLost { .macLost } else if quiet { .microphoneSilent } else if quietMac { .macSilent } else { macFailure.map(Notice.macFailed) }
         if new != notice { notice = new }
     }
 }

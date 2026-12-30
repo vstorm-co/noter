@@ -8,6 +8,7 @@
 "%@ sent an answer Noter does not understand." = "Usługa %@ przysłała odpowiedź, której Noter nie rozumie.";
 "%lld more" = "jeszcze %lld";
 "A board is a Markdown file with columns of tasks." = "Tablica to plik Markdown z kolumnami zadań.";
+"A call or another app uses the microphone. Recording goes on when it is free." = "Mikrofonu używa połączenie lub inna aplikacja. Nagrywanie ruszy dalej, gdy będzie wolny.";
 "A folder in iCloud Drive keeps the same notes on your iPhone and Mac. A folder on this iPhone stays in the Files app under Noter." = "Folder w iCloud Drive daje te same notatki na iPhonie i Macu. Folder na tym iPhonie znajdziesz w aplikacji Pliki, w miejscu Noter.";
 "A note looks like this." = "Tak wygląda notatka.";
 "A recording is already running." = "Nagrywanie już trwa.";
@@ -165,6 +166,7 @@
 "Git on this Mac handles signing in. Noter stores no passwords. Notes go to the repository without encryption." = "Logowanie obsługuje Git na tym Macu. Noter nie przechowuje haseł. Treść notatek trafi do repozytorium bez szyfrowania.";
 "Gives the Markdown of a note to the next step of a shortcut." = "Przekazuje Markdown notatki do następnego kroku skrótu.";
 "Glass" = "Szkło";
+"Good to know" = "Warto wiedzieć";
 "Graph" = "Graf";
 "Graph: %lld notes, %lld links" = "Graf: notatki %lld, linki %lld";
 "Gray" = "Szary";
@@ -180,6 +182,7 @@
 "Image %@.png" = "Obraz %@.png";
 "in %@" = "w folderze %@";
 "In many places the law requires that everyone agrees to it. Noter does not tell them for you and shows this only once." = "W wielu miejscach prawo wymaga zgody wszystkich. Noter nie powie im tego za Ciebie i przypomina o tym tylko raz.";
+"In many places the law requires that everyone agrees to it. Noter does not tell them for you and shows this only once. The iPhone gives Noter only its microphone, so phone calls and other apps cannot be recorded." = "W wielu miejscach prawo wymaga zgody wszystkich. Noter nie powie im tego za Ciebie i pokazuje to tylko raz. iPhone daje Noterowi tylko mikrofon, więc rozmów telefonicznych i innych aplikacji nie da się nagrać.";
 "In progress" = "W toku";
 "In Today and in the calendar, next to tasks" = "W widoku Dziś i w kalendarzu, obok zadań";
 "Insert" = "Wstaw";
@@ -262,6 +265,7 @@
 "Note" = "Notatka";
 "Note text" = "Treść notatki";
 "Noter cannot see your calendars. Allow it in System Settings › Privacy & Security › Calendars." = "Noter nie widzi Twoich kalendarzy. Zezwól na to w Ustawieniach systemowych › Prywatność i ochrona › Kalendarze.";
+"Noter cannot use the microphone. Allow it for Noter in the Settings app." = "Noter nie może używać mikrofonu. Pozwól na to w aplikacji Ustawienia, w sekcji Noter.";
 "Noter cannot use the microphone. Allow it in System Settings › Privacy & Security › Microphone." = "Noter nie może użyć mikrofonu. Zezwól na to w Ustawieniach systemowych › Prywatność i ochrona › Mikrofon.";
 "Noter does not understand the repeat rule “%@”, so the task was left as it is." = "Noter nie rozumie reguły powtarzania „%@”, więc zadanie zostało bez zmian.";
 "Noter may not read your calendars. Allow full access for Noter in the Settings app." = "Noter nie może czytać kalendarzy. Zezwól na pełny dostęp dla Notera w aplikacji Ustawienia.";
@@ -281,10 +285,12 @@
 "Numbered list" = "Lista numerowana";
 "Off" = "Wyłączone";
 "On the cards" = "Na kartach";
+"On this iPhone" = "Na tym iPhonie";
 "On this Mac" = "Na tym Macu";
 "Only notes have a preview." = "Podgląd działa tylko dla notatek.";
 "Only on this Mac" = "Tylko na tym Macu";
 "only on this Mac" = "tylko na tym Macu";
+"Only the microphone is recorded. iOS does not let any app record phone calls or the sound of other apps." = "Nagrywany jest tylko mikrofon. iOS nie pozwala żadnej aplikacji nagrywać rozmów telefonicznych ani dźwięku innych aplikacji.";
 "Only the microphone is recorded. The sound of the Mac could not be used: %@" = "Nagrywany jest tylko mikrofon. Nie udało się użyć dźwięku Maca: %@";
 "Open" = "Otwórz";
 "Open ${target}" = "Otwórz ${target}";
@@ -336,7 +342,9 @@
 "Recording %@" = "Nagranie %@";
 "Recording paused" = "Nagrywanie wstrzymane";
 "Recording problem: %@" = "Problem z nagrywaniem: %@";
+"Recordings are sent to %@, which charges your account. The key is kept in the keychain of this iPhone." = "Nagrania są wysyłane do usługi %@, która obciąża Twoje konto. Klucz jest w pęku kluczy tego iPhone'a.";
 "Recordings are sent to %@, which charges your account. The key is kept in the keychain of this Mac." = "Nagrania są wysyłane do usługi %@, która obciąża Twoje konto. Klucz jest w pęku kluczy tego Maca.";
+"Recordings of the microphone go into your notes. iOS does not let any app record phone calls." = "Nagrania z mikrofonu trafiają do notatek. iOS nie pozwala żadnej aplikacji nagrywać rozmów telefonicznych.";
 "Regular" = "Zwykły";
 "Remind me about tasks with a time" = "Przypominaj o zadaniach z godziną";
 "Reminders" = "Przypomnienia";
@@ -412,6 +420,7 @@
 "Table" = "Tabela";
 "Tags" = "Tagi";
 "Task" = "Zadanie";
+"Tell everyone that you are recording. In many places the law requires that they agree." = "Powiedz wszystkim, że nagrywasz. W wielu miejscach prawo wymaga ich zgody.";
 "Tell the others that you are recording" = "Powiedz innym, że nagrywasz";
 "template" = "szablon";
 "Template" = "Szablon";
@@ -429,6 +438,7 @@
 "The folder could not be created: %@" = "Nie udało się utworzyć folderu: %@";
 "The list also includes what was changed outside the terminal in that time." = "Lista obejmuje też to, co w tym czasie zmieniono poza terminalem.";
 "The microphone is silent. Check that it is not muted and that the right one is chosen in System Settings › Sound." = "Mikrofon milczy. Sprawdź, czy nie jest wyciszony i czy w Ustawieniach systemowych › Dźwięk wybrano właściwy.";
+"The microphone is silent. Check that nothing covers it." = "Mikrofon milczy. Sprawdź, czy nic go nie zasłania.";
 "The microphone was disconnected. Noter keeps trying to start one." = "Mikrofon został odłączony. Noter próbuje uruchomić dostępny.";
 "The note could not be changed. The recording is safe." = "Nie udało się zmienić notatki. Nagranie jest bezpieczne.";
 "The note was changed on this Mac and deleted in the repository." = "Na tym Macu zmieniono notatkę, a w repozytorium ją usunięto.";
@@ -509,12 +519,14 @@
 "Whole window" = "Całe okno";
 "Wide" = "Szeroka";
 "With a short note that shows the basics" = "Z krótką notatką, która pokazuje podstawy";
+"Works without the internet; nothing leaves this iPhone. The model is Parakeet v3 by NVIDIA (CC BY 4.0) and knows 25 European languages." = "Działa bez internetu; nic nie opuszcza tego iPhone'a. Model to Parakeet v3 firmy NVIDIA (CC BY 4.0), zna 25 języków europejskich.";
 "Works without the internet; nothing leaves this Mac. The model is Parakeet v3 by NVIDIA (CC BY 4.0) and knows 25 European languages." = "Działa bez internetu, nic nie opuszcza tego Maca. Model to Parakeet v3 firmy NVIDIA (CC BY 4.0), zna 25 języków europejskich.";
 "Write [[ in a note to link it to another one." = "Napisz [[ w notatce, aby połączyć ją z inną.";
 "Write a note, or a task with a date" = "Napisz notatkę albo zadanie z datą";
 "Writes text at the end of a note." = "Dopisuje tekst na końcu notatki.";
 "Writing the summary" = "Tworzę podsumowanie";
 "yesterday" = "wczoraj";
+"You can listen when the recording has ended." = "Odsłuch będzie możliwy po zakończeniu nagrywania.";
 "Your %@ account has no credit left or has reached its limit." = "Na Twoim koncie %@ skończyły się środki albo osiągnięto limit.";
 "Your name and picture stay on this Mac." = "Imię i zdjęcie zostają na tym Macu.";
 "Your notes are ordinary Markdown files in a folder you choose. They stay yours and open in any editor." = "Twoje notatki to zwykłe pliki Markdown w wybranym folderze. Należą do Ciebie i otworzysz je w każdym edytorze.";

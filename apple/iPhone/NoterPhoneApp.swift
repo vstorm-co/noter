@@ -61,6 +61,7 @@ struct MainTabs: View {
             Tab(tr("Boards"), systemImage: "rectangle.split.3x1", value: PhoneModel.Tab.boards) { stack($model.boardScreens) { BoardsScreen(model: model) } }
         }
         .sheet(isPresented: $model.showsSettings) { SettingsScreen(model: model) }
+        .recordingReminder(model)
         .animation(.smooth(duration: 0.25), value: model.message)
     }
 
@@ -77,7 +78,12 @@ struct MainTabs: View {
                 }
             }
         }
-        .safeAreaInset(edge: .bottom) { if let message = model.message { Notice(text: message) { model.message = nil } } }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 0) {
+                if let message = model.message { Notice(text: message) { model.message = nil } }
+                RecordingBar(model: model)
+            }
+        }
     }
 }
 

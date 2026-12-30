@@ -81,7 +81,8 @@ targets:
     type: application
     platform: iOS
     sources:
-      - iPhone
+      - path: iPhone
+        excludes: [Info.plist]
       - Shared
       - path: ../THIRD_PARTY_NOTICES.md
         buildPhase: resources
@@ -89,9 +90,13 @@ targets:
       - target: NoterCore
       - framework: Generated/NoterCoreFFI.xcframework
         embed: false
+      - package: FluidAudio
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: co.vstorm.noter.ios
+        # Recording goes on in the background. Xcode has no setting for a list, so it comes from a file.
+        INFOPLIST_FILE: iPhone/Info.plist
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: Noter records meetings into your notes when you start a recording.
         SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
         TARGETED_DEVICE_FAMILY: "1"
         GENERATE_INFOPLIST_FILE: YES

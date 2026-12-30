@@ -7,10 +7,18 @@ nonisolated enum SpeechService: String, CaseIterable, Identifiable, Sendable {
     var id: String { rawValue }
     var name: String {
         switch self {
-        case .local: tr("On this Mac")
+        case .local: Self.localName
         case .openAI: "OpenAI"
         case .elevenLabs: "ElevenLabs"
         }
+    }
+
+    private static var localName: String {
+        #if os(macOS)
+        tr("On this Mac")
+        #else
+        tr("On this iPhone")
+        #endif
     }
 }
 
