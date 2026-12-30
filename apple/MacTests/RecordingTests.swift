@@ -222,6 +222,11 @@ nonisolated func temporaryFolder() throws -> URL {
         #expect(throws: (any Error).self) { try RecordingFile.finish(folder.appending(path: "none.aac"), into: result) }
     }
 
+    /// Without these the system never asks, and the Mac gives silence.
+    @Test func theAppSaysWhyItRecords() {
+        for key in ["NSMicrophoneUsageDescription", "NSAudioCaptureUsageDescription"] { #expect(Bundle.main.object(forInfoDictionaryKey: key) is String, "\(key)") }
+    }
+
     // MARK: Notes
 
     private func withVault(_ files: [String: String], services: Transcription.Services? = nil, _ work: (AppModel, URL, FakeCapture) async throws -> Void) async throws {
