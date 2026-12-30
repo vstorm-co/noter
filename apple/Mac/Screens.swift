@@ -25,6 +25,7 @@ struct Palette: View {
             },
             Item(id: "today", title: tr("Today"), detail: "", symbol: "sun.max") { model.place = .today },
             Item(id: "trash", title: tr("Trash"), detail: "", symbol: "trash") { model.place = .trash },
+            Item(id: "settings", title: tr("Settings"), detail: "⌘,", symbol: "gearshape") { model.openSettings() },
         ]
         if model.document != nil {
             actions.append(Item(id: "history", title: tr("Version history"), detail: "", symbol: "clock.arrow.circlepath") { model.panel = .history })
@@ -44,7 +45,7 @@ struct Palette: View {
         }
         let notes = (query.isEmpty ? Array(model.allNotes.prefix(6)) : found).map { note in
             Item(id: note.path, title: note.title, detail: note.path.contains("/") ? String(note.path[..<note.path.lastIndex(of: "/")!]) : "", symbol: note.board ? "rectangle.split.3x1" : "doc.text") {
-                if model.place == .today || model.place == .trash { model.place = .all }
+                if [.today, .trash, .settings].contains(model.place) { model.place = .all }
                 await model.show(note.path)
             }
         }
@@ -108,7 +109,10 @@ struct Palette: View {
         .background(Color(\.text).opacity(selected ? 0.09 : 0), in: RoundedRectangle(cornerRadius: 10)).contentShape(Rectangle())
     }
 
-    private func close() { model.paletteOpen = false }
+    private func close() {
+        model.paletteOpen = false
+        model.editor.focus()
+    }
 
     private func run(_ items: [Item]) {
         guard items.indices.contains(selected) else { return }
@@ -128,7 +132,7 @@ struct TrashView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 6) {
                 Text(tr("Trash")).font(.system(size: 30, weight: .bold)).tracking(-0.6).padding(.bottom, 14)
-                if model.trash.isEmpty { Text(tr("The Trash is empty.")).font(.system(size: 14)).foregroundStyle(Color(\.secondary)) }
+                if model.trash.isEmpty { EmptyState(symbol: "trash", title: tr("The Trash is empty"), detail: tr("Deleted notes wait here until you remove them for good.")).padding(.top, 60) }
                 ForEach(model.trash, id: \.id) { item in
                     HStack(spacing: 8) {
                         Button { selected = selected == item.id ? nil : item.id } label: {

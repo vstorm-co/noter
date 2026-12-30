@@ -3,6 +3,8 @@ import AppKit
 nonisolated struct FieldLabel: Hashable {
     let symbol: String
     let text: String
+    /// Grey instead of blue: worth knowing, but not a deadline.
+    var quiet = false
 }
 
 nonisolated extension NSAttributedString.Key {
@@ -59,6 +61,7 @@ struct MarkdownStyle {
     private static let inline = pattern(#"(!?\[)([^\[\]\n]*)(\]\()([^()\s]+)(\))"#)
     private static let tag = pattern(#"(?:^|(?<=[\s(]))#[\p{L}\p{N}_][\p{L}\p{N}_/-]*"#)
     private static let repeats = pattern(#"🔁\uFE0F? ?([\p{L}\p{N}](?:[\p{L}\p{N}, ]*[\p{L}\p{N}])?)"#)
+    private static let field = pattern(#" ?([✅❌🛫⌛➕🆔])\uFE0F? ?([\p{L}\p{N}:-]+)"#)
     private static let date = pattern(#"📅 ?(\d{4})-(\d{2})-(\d{2})(?: 🕒 ?(\d{1,2}:\d{2}))?"#)
 
     private static func paragraph(height: CGFloat = lineHeight, first: CGFloat = 0, indent: CGFloat = 0, tail: CGFloat = 0, before: CGFloat = 0, after: CGFloat = 0) -> NSParagraphStyle {
@@ -172,6 +175,7 @@ struct MarkdownStyle {
                     storage.addAttribute(.foregroundColor, value: Theme.secondary, range: global(rest))
                 }
                 widget(done ? .done : .open, found, line: line, storage: storage)
+                taskFields(content, line: line, storage: storage, hide: hide)
             } else if let found = first(Self.bullet) {
                 widget(.bullet, found, line: line, storage: storage)
             }
@@ -194,6 +198,31 @@ struct MarkdownStyle {
         let air: CGFloat = kind == .bullet ? 1 : 3
         storage.addAttribute(.paragraphStyle, value: Self.paragraph(indent: indent, before: air, after: air), range: line)
         storage.addAttributes([.widget: kind.rawValue, .foregroundColor: Theme.secondary], range: marker)
+    }
+
+    /// The less important fields of the Tasks and Planner plugins.
+    private func taskFields(_ content: String, line: NSRange, storage: NSTextStorage, hide: (NSRange) -> Void) {
+        let ns = content as NSString
+        for found in Self.field.matches(in: content, range: NSRange(location: 0, length: ns.length)) {
+            let value = ns.substring(with: found.range(at: 2))
+            let parts = value.split(separator: "-").map(String.init)
+            let day = parts.count == 3 ? Self.dateLabel(year: parts[0], month: parts[1], day: parts[2], time: nil) : nil
+            let label: FieldLabel? = switch ns.substring(with: found.range(at: 1)) {
+            case "✅": day.map { FieldLabel(symbol: "checkmark", text: $0, quiet: true) }
+            case "❌": day.map { FieldLabel(symbol: "xmark", text: $0, quiet: true) }
+            case "🛫": day.map { FieldLabel(symbol: "airplane.departure", text: $0, quiet: true) }
+            case "⌛": FieldLabel(symbol: "hourglass", text: value, quiet: true)
+            default: nil
+            }
+            guard let label else {
+                // The day a task was written and its number are for programs.
+                if "➕🆔".contains(ns.substring(with: found.range(at: 1))) { hide(found.range) }
+                continue
+            }
+            let start = found.range(at: 1).location
+            storage.addAttributes([.date: label, .foregroundColor: Theme.secondary],
+                                  range: NSRange(location: line.location + start, length: NSMaxRange(found.range) - start))
+        }
     }
 
     private func inlineStyles(_ content: String, line: NSRange, storage: NSTextStorage, hide: (NSRange) -> Void) {

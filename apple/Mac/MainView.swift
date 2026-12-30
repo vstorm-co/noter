@@ -43,13 +43,21 @@ struct MainView: View {
         .background(TallTitleBar())
     }
 
-    @ViewBuilder private var content: some View {
-        switch model.place {
-        case .today: TodayView(model: model)
-        case .trash: TrashView(model: model)
-        case .board: BoardPane(model: model)
-        default: NoteView(model: model)
+    private var content: some View {
+        ZStack {
+            Group {
+                switch model.place {
+                case .today: TodayView(model: model)
+                case .trash: TrashView(model: model)
+                case .settings: SettingsView(model: model)
+                case .board: BoardPane(model: model)
+                default: NoteView(model: model)
+                }
+            }
+            // Only the new screen fades in: two at once would show one text over the other.
+            .transition(.asymmetric(insertion: .opacity, removal: .identity))
         }
+        .animation(.easeOut(duration: 0.14), value: model.place)
     }
 
     @ViewBuilder private var toast: some View {
@@ -76,12 +84,18 @@ private struct PaneDivider: View {
     var trailing = false
     var line = true
     @State private var start: Double?
+    @State private var hovered = false
 
     var body: some View {
         Color(\.line).opacity(line ? 1 : 0).frame(width: line ? 1 : 0).frame(maxHeight: .infinity)
             .overlay {
+                Capsule().fill(Color(\.ring)).frame(width: 3, height: 40).opacity(hovered || start != nil ? 1 : 0)
+                    .animation(.easeOut(duration: 0.15), value: hovered)
                 Color.clear.frame(width: 9).contentShape(Rectangle())
-                    .onHover { $0 ? NSCursor.resizeLeftRight.push() : NSCursor.pop() }
+                    .onHover { inside in
+                        hovered = inside
+                        inside ? NSCursor.resizeLeftRight.push() : NSCursor.pop()
+                    }
                     .gesture(DragGesture(coordinateSpace: .global).onChanged { drag in
                         let from = start ?? width
                         start = from
@@ -106,6 +120,40 @@ private struct Welcome: View {
         .frame(maxWidth: .infinity)
         .background(PaneBackground(color: \.content, from: .window))
     }
+}
+
+/// What to show, and do, where there is nothing yet.
+struct EmptyState: View {
+    let symbol: String
+    let title: String
+    var detail: String?
+    var action: (name: String, run: () -> Void)?
+
+    var body: some View {
+        VStack(spacing: 8) {
+            Image(systemName: symbol).font(.system(size: 28, weight: .light)).foregroundStyle(Color(\.ring)).padding(.bottom, 6).accessibilityHidden(true)
+            Text(title).font(.system(size: 14.5, weight: .medium))
+            if let detail { Text(detail).font(.system(size: 13)).foregroundStyle(Color(\.secondary)) }
+            if let action { Button(action.name, action: action.run).buttonStyle(MainButton(quiet: true)).padding(.top, 10) }
+        }
+        .multilineTextAlignment(.center).frame(maxWidth: 320).frame(maxWidth: .infinity)
+    }
+}
+
+private struct HoverSurface: ViewModifier {
+    let selected: Bool
+    @State private var hovered = false
+
+    func body(content: Content) -> some View {
+        content.background(Color(\.text).opacity(selected ? 0.08 : hovered ? 0.04 : 0), in: RoundedRectangle(cornerRadius: 10))
+            .onHover { hovered = $0 }
+            .animation(.easeOut(duration: 0.12), value: hovered)
+    }
+}
+
+extension View {
+    /// The background of a row in a list, darker under the pointer and when chosen.
+    func hoverSurface(selected: Bool) -> some View { modifier(HoverSurface(selected: selected)) }
 }
 
 struct MainButton: ButtonStyle {
@@ -133,31 +181,12 @@ private struct Sidebar: View {
                 VStack(alignment: .leading, spacing: 1) {
                     row(tr("Today"), "sun.max", .today, count: model.tasks.count { ($0.task.due ?? "") <= Day.iso() })
                     row(tr("All Notes"), "doc.text", .all, count: model.allNotes.count)
-                    BoardsSection(model: model, heading: section(tr("Boards"))) { row($0.title, "rectangle.split.3x1", .board($0.path)) }
-                    HStack {
-                        section(tr("Folders"))
-                        Spacer()
-                        Button { newFolder = ""; naming = true } label: { Image(systemName: "plus").font(.system(size: 11, weight: .medium)) }
-                            .buttonStyle(.plain).foregroundStyle(Color(\.secondary)).frame(width: 24, height: 24).contentShape(Rectangle()).padding(.top, 14).padding(.trailing, 2)
-                            .accessibilityLabel(tr("New folder"))
-                    }
-                    ForEach(model.folders.filter { $0 != "attachments" }, id: \.self) { folder in
-                        row(AppModel.title(of: folder), "folder", .folder(folder), count: model.notes.count { !$0.board && $0.path.hasPrefix(folder + "/") }, depth: folder.count { $0 == "/" })
-                            .dropDestination(for: String.self) { paths, _ in
-                                Task { for path in paths { await model.move(path, to: folder) } }
-                                return true
-                            }
-                    }
-                    if newFolder != nil {
-                        TextField(tr("Folder name"), text: Binding(get: { newFolder ?? "" }, set: { newFolder = $0 }))
-                            .textFieldStyle(.plain).font(.system(size: 13)).focused($naming)
-                            .padding(.horizontal, 10).frame(height: 28)
-                            .onSubmit { let name = newFolder ?? ""; newFolder = nil; Task { await model.createFolder(name) } }
-                            .onExitCommand { newFolder = nil }
-                    }
+                    BoardsSection(model: model) { row($0.title, SidebarPart.boards.symbol, .board($0.path)) }
+                    SidebarSection(part: .folders, add: (tr("New folder"), { newFolder = ""; naming = true })) { folders }
                     if !model.tags.isEmpty {
-                        section(tr("Tags"))
-                        ForEach(model.tags, id: \.tag) { row($0.tag, "number", .tag($0.tag), count: Int($0.notes)) }
+                        SidebarSection(part: .tags) {
+                            ForEach(model.tags, id: \.tag) { row($0.tag, SidebarPart.tags.symbol, .tag($0.tag), count: Int($0.notes)) }
+                        }
                     }
                 }
                 .padding(.horizontal, 10).padding(.top, 45).padding(.bottom, 12)
@@ -165,58 +194,98 @@ private struct Sidebar: View {
             .scrollIndicators(.never)
             VStack(alignment: .leading, spacing: 1) {
                 row(tr("Trash"), "trash", .trash, count: model.trash.count)
-                ProfileRow {
-                    syncRow
-                    SettingsLink { Image(systemName: "gearshape").font(.system(size: 13)).frame(width: 28, height: 28).contentShape(Rectangle()) }
-                        .buttonStyle(.plain).foregroundStyle(Color(\.secondary)).accessibilityLabel(tr("Settings"))
-                }
+                row(tr("Settings"), "gearshape", .settings)
+                footer
             }
             .padding(10)
         }
         .sidebarPanel()
     }
 
-    private func section(_ title: String) -> some View {
-        Text(title).font(.system(size: 12, weight: .medium)).foregroundStyle(Color(\.secondary))
-            .padding(.leading, 9).padding(.top, 20).padding(.bottom, 6)
+    @ViewBuilder private var folders: some View {
+        ForEach(model.folders.filter { $0 != "attachments" }, id: \.self) { folder in
+            row(AppModel.title(of: folder), SidebarPart.folders.symbol, .folder(folder), count: model.notes.count { !$0.board && $0.path.hasPrefix(folder + "/") }, depth: folder.count { $0 == "/" })
+                .dropDestination(for: String.self) { paths, _ in
+                    Task { for path in paths { await model.move(path, to: folder) } }
+                    return true
+                }
+        }
+        if newFolder != nil {
+            TextField(tr("Folder name"), text: Binding(get: { newFolder ?? "" }, set: { newFolder = $0 }))
+                .textFieldStyle(.plain).font(.system(size: 13)).focused($naming)
+                .padding(.horizontal, 10).frame(height: 28)
+                .onSubmit { let name = newFolder ?? ""; newFolder = nil; Task { await model.createFolder(name) } }
+                .onExitCommand { newFolder = nil }
+        }
     }
 
     private func row(_ title: String, _ symbol: String, _ place: AppModel.Place, count: Int = 0, depth: Int = 0) -> some View {
-        Button { model.place = place } label: {
+        SidebarRow(title: title, symbol: symbol, count: count, depth: depth, selected: model.place == place) {
+            if place == .settings { model.openSettings() } else { model.place = place }
+        }
+    }
+
+    private var footer: some View {
+        HStack(spacing: 0) {
+            Button { model.openSettings() } label: {
+                HStack(spacing: 8) {
+                    AvatarView(size: 26, profile: .shared)
+                    Text(Profile.shared.displayName).font(.system(size: 13)).lineLimit(1).truncationMode(.tail)
+                    Spacer(minLength: 4)
+                }
+                .padding(.leading, 5).frame(height: 36).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).help(tr("Settings"))
+            .accessibilityLabel(tr("Profile: \(Profile.shared.displayName)")).accessibilityHint(tr("Settings"))
+            sync
+        }
+        .padding(.top, 6)
+    }
+
+    @ViewBuilder private var sync: some View {
+        if let git = model.git, git.connected {
+            if git.conflicts > 0 {
+                IconButton(symbol: "exclamationmark.triangle", label: tr("Conflicts: \(git.conflicts)")) { model.panel = .sync }.foregroundStyle(Color(\.accent))
+            } else if model.syncing {
+                ProgressView().controlSize(.small).frame(width: 34, height: 34).accessibilityLabel(tr("Syncing"))
+            } else {
+                IconButton(symbol: "arrow.triangle.2.circlepath", label: tr("Sync")) { Task { await model.sync() } }.foregroundStyle(Color(\.secondary))
+            }
+        } else {
+            Image(systemName: "internaldrive").font(.system(size: 13)).foregroundStyle(Color(\.secondary)).frame(width: 34, height: 34)
+                .help(tr("Only on this Mac")).accessibilityLabel(tr("Only on this Mac"))
+        }
+    }
+}
+
+private struct SidebarRow: View {
+    let title: String
+    let symbol: String
+    let count: Int
+    let depth: Int
+    let selected: Bool
+    let action: () -> Void
+    @State private var hovered = false
+    @AppStorage(Preference.sidebarCounts) private var counts = true
+
+    var body: some View {
+        Button(action: action) {
             HStack(spacing: 10) {
-                Image(systemName: symbol).font(.system(size: 13)).frame(width: 16).foregroundStyle(Color(model.place == place ? \.text : \.secondary))
+                Image(systemName: symbol).font(.system(size: 13)).frame(width: 16).foregroundStyle(Color(selected ? \.text : \.secondary))
                 Text(title).lineLimit(1)
                 Spacer(minLength: 4)
-                if count > 0 { Text("\(count)").font(.system(size: 12)).foregroundStyle(Color(\.secondary)).monospacedDigit() }
+                if counts, count > 0 { Text("\(count)").font(.system(size: 12)).foregroundStyle(Color(\.secondary)).monospacedDigit().contentTransition(.numericText()) }
             }
-            .font(.system(size: 13.5, weight: model.place == place ? .semibold : .regular))
+            .font(.system(size: 13.5, weight: selected ? .semibold : .regular))
             .padding(.leading, 9 + CGFloat(depth) * 14).padding(.trailing, 9).frame(height: 30)
-            .background(Color(\.text).opacity(model.place == place ? 0.12 : 0), in: RoundedRectangle(cornerRadius: 7))
+            .background(Color(\.text).opacity(selected ? 0.12 : hovered ? 0.06 : 0), in: RoundedRectangle(cornerRadius: 8))
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityAddTraits(model.place == place ? .isSelected : [])
-    }
-
-    @ViewBuilder private var syncRow: some View {
-        if let git = model.git, git.connected {
-            Button { if git.conflicts > 0 { model.panel = .sync } else { Task { await model.sync() } } } label: {
-                HStack(spacing: 8) {
-                    Group {
-                        if model.syncing { ProgressView().controlSize(.mini) } else {
-                            Image(systemName: git.conflicts > 0 ? "exclamationmark.triangle" : "arrow.triangle.2.circlepath").font(.system(size: 12))
-                        }
-                    }.frame(width: 18)
-                    Text(git.conflicts > 0 ? tr("Conflicts: \(git.conflicts)") : model.syncing ? tr("Syncing") : tr("Sync"))
-                    Spacer()
-                }
-                .font(.system(size: 13)).padding(.leading, 9).frame(height: 30).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain).disabled(model.syncing).foregroundStyle(Color(git.conflicts > 0 ? \.accent : \.secondary))
-        } else {
-            Text(tr("Only on this Mac")).font(.system(size: 12)).foregroundStyle(Color(\.secondary)).padding(.leading, 9)
-            Spacer()
-        }
+        .onHover { hovered = $0 }
+        .animation(.easeOut(duration: 0.12), value: hovered)
+        .animation(.easeOut(duration: 0.12), value: count)
+        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
@@ -238,7 +307,7 @@ private struct NoteList: View {
             }
             .padding(.leading, 22).padding(.trailing, 9).frame(height: 53)
             if notes.isEmpty {
-                Text(tr("No notes here yet.")).font(.system(size: 13)).foregroundStyle(Color(\.secondary))
+                EmptyState(symbol: "doc.text", title: tr("No notes here yet."), action: (tr("New Note"), { Task { await model.create() } }))
                     .frame(maxHeight: .infinity)
             } else {
                 ScrollView {
@@ -272,7 +341,7 @@ private struct NoteList: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 12).padding(.vertical, 11)
-            .background(Color(\.block).opacity(selected ? 1 : 0), in: RoundedRectangle(cornerRadius: 9))
+            .hoverSurface(selected: selected)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -340,7 +409,7 @@ private struct NoteView: View {
                 }
                 FloatingGroups { toolbar }
             } else {
-                Text(tr("Choose a note or create a new one.")).font(.system(size: 14)).foregroundStyle(Color(\.secondary))
+                EmptyState(symbol: "square.and.pencil", title: tr("Choose a note or create a new one."), action: (tr("New Note"), { Task { await model.create() } }))
                     .frame(maxHeight: .infinity)
             }
         }

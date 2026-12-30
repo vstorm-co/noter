@@ -19,8 +19,6 @@ struct NoterApp: App {
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1320, height: 860)
         .commands { NoterCommands(model: delegate.model, language: language) }
-
-        Settings { SettingsView(model: delegate.model) }
     }
 }
 
@@ -49,6 +47,9 @@ private struct NoterCommands: Commands {
     let language: String
 
     var body: some Commands {
+        CommandGroup(replacing: .appSettings) {
+            Button(tr("Settings…")) { model.openSettings() }.keyboardShortcut(",").disabled(model.vault == nil)
+        }
         CommandGroup(replacing: .newItem) {
             Button(tr("New Note")) { Task { await model.create() } }.keyboardShortcut("n")
             Menu(tr("New from Template")) {

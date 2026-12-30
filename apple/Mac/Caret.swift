@@ -242,27 +242,7 @@ class CaretTextView: NSTextView {
     }
 }
 
-struct CaretSettings: View {
-    @AppStorage(Preference.caretWidth) private var width = CaretWidth.regular.rawValue
-    @AppStorage(Preference.caretColor) private var color = CaretColor.blue.rawValue
-    @AppStorage(Preference.caretBlinks) private var blinks = true
-
-    var body: some View {
-        Section(tr("Text cursor")) {
-            HStack(spacing: 1) {
-                Text(tr("This is how you write")).font(.system(size: MarkdownStyle.size))
-                CaretPreview().frame(width: CGFloat(width), height: CaretLook.rect(x: 0, baseline: 0, size: MarkdownStyle.size, width: 1).height)
-            }
-            .frame(maxWidth: .infinity, minHeight: 30).accessibilityHidden(true)
-            Picker(tr("Thickness"), selection: $width) { ForEach(CaretWidth.allCases) { Text($0.name).tag($0.rawValue) } }
-            Picker(tr("Color"), selection: $color) { ForEach(CaretColor.allCases) { Text($0.name).tag($0.rawValue) } }
-            Toggle(tr("Blinking"), isOn: $blinks).disabled(CaretLook.systemStopsBlinking)
-            if CaretLook.systemStopsBlinking { Text(tr("The system is set to a cursor that does not blink.")).foregroundStyle(.secondary) }
-        }
-    }
-}
-
-private struct CaretPreview: NSViewRepresentable {
+struct CaretPreview: NSViewRepresentable {
     func makeNSView(context: Context) -> CaretView { CaretView() }
     func updateNSView(_ view: CaretView, context: Context) {}
 }

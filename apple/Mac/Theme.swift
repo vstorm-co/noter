@@ -12,6 +12,8 @@ nonisolated enum Theme {
     static let ring = dynamic(0xB4B7BD, 0x6B6E75)
     static let line = dynamic(0xE8E8EB, 0x2B2C30)
     static let selection = dynamic(0xE9E9EC, 0x2C2D31)
+    /// The chosen part of a switch, above its track.
+    static let raised = dynamic(0xFFFFFF, 0x3D3F45)
     static let accent = dynamic(0x2559D6, 0x8FB0FF)
     static let added = dynamic(0xE4EDFF, 0x20304D)
     static let removed = dynamic(0xF0F0F1, 0x26272A)
@@ -50,6 +52,9 @@ enum Preference {
     static let vault = "vaultPath"
     static let textSize = "textSize"
     static let lineWidth = "lineWidth"
+    static let hiddenParts = "sidebarHidden"
+    static let foldedParts = "sidebarFolded"
+    static let sidebarCounts = "sidebarCounts"
 
     static func colorScheme(_ appearance: String) -> ColorScheme? {
         appearance == "light" ? .light : appearance == "dark" ? .dark : nil

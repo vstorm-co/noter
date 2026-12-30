@@ -44,7 +44,7 @@ struct SaveConflict: Equatable {
 
 @Observable
 final class AppModel {
-    enum Place: Hashable { case all, today, folder(String), tag(String), board(String), trash }
+    enum Place: Hashable { case all, today, folder(String), tag(String), board(String), trash, settings }
     enum Panel: Equatable { case history, terminal, changes, sync }
 
     private(set) var vault: URL?
@@ -147,6 +147,15 @@ final class AppModel {
         do { return try await run(work) } catch { report(error); return nil }
     }
 
+    private var beforeSettings = Place.all
+
+    func openSettings() {
+        guard place != .settings else { return }
+        (beforeSettings, place) = (place, .settings)
+    }
+
+    func closeSettings() { place = beforeSettings }
+
     // MARK: Lists
 
     func reload() async {
@@ -167,7 +176,7 @@ final class AppModel {
 
     var visibleNotes: [NoteSummary] {
         switch place {
-        case .all, .today, .board, .trash: allNotes
+        case .all, .today, .board, .trash, .settings: allNotes
         case .folder(let folder): notes.filter { !$0.board && $0.path.hasPrefix(folder + "/") }
         case .tag(let tag): notes.filter { !$0.board && $0.tags.contains { Self.matches($0, tag) } }
         }

@@ -192,7 +192,7 @@ struct TodayView: View {
                 group(tr("Today"), rows.filter { $0.item.task.due == today })
                 group(tr("Next 7 days"), rows.filter { ($0.item.task.due ?? "") > today })
                 if rows.isEmpty {
-                    Text(tr("Nothing is due in the next 7 days. Add a task above, or a date next to a checkbox in a note.")).font(.system(size: 14)).foregroundStyle(Color(\.secondary))
+                    EmptyState(symbol: "sun.max", title: tr("Nothing is due in the next 7 days"), detail: tr("Add a task above, or a date next to a checkbox in a note.")).padding(.top, 60)
                 }
             }
             .animation(reduceMotion ? .easeOut(duration: 0.15) : .smooth(duration: 0.26), value: rows.map(\.id))
@@ -398,7 +398,7 @@ struct QuickPreview: View {
     }
 }
 
-private struct ReminderProblem: View {
+struct ReminderProblem: View {
     let problem: Reminders.Problem
 
     var body: some View {

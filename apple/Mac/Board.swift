@@ -299,7 +299,7 @@ final class BoardState {
 extension AppModel.Place {
     var hasList: Bool {
         switch self {
-        case .today, .trash, .board: false
+        case .today, .trash, .board, .settings: false
         case .all, .folder, .tag: true
         }
     }
@@ -322,21 +322,17 @@ extension AppModel {
 
 // MARK: Sidebar
 
-struct BoardsSection<Heading: View, Row: View>: View {
+struct BoardsSection<Row: View>: View {
     let model: AppModel
-    let heading: Heading
     @ViewBuilder let row: (NoteSummary) -> Row
     @State private var name: String?
     @FocusState private var naming: Bool
 
     var body: some View {
-        HStack {
-            heading
-            Spacer()
-            Button { name = ""; naming = true } label: { Image(systemName: "plus").font(.system(size: 11, weight: .medium)) }
-                .buttonStyle(.plain).foregroundStyle(Color(\.secondary)).frame(width: 24, height: 24).contentShape(Rectangle()).padding(.top, 14).padding(.trailing, 2)
-                .accessibilityLabel(tr("New board"))
-        }
+        SidebarSection(part: .boards, add: (tr("New board"), { name = ""; naming = true })) { rows }
+    }
+
+    @ViewBuilder private var rows: some View {
         ForEach(model.boards, id: \.path) { board in
             row(board).contextMenu { BoardFileMenu(model: model, path: board.path) }
         }

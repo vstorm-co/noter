@@ -1,6 +1,7 @@
 # Settings
 
-Open **Noter → Settings** (⌘,). Every change works at once.
+Open **Settings** at the bottom of the sidebar, or press ⌘,. It is a page of the main window, so you see each change at once.
+Press Esc to go back to where you were.
 
 ## General
 
@@ -28,6 +29,13 @@ Click your picture at the bottom of the sidebar to open the settings.
 
 Glass is Liquid Glass on macOS 26 and later, and the older system blur before it. If **Reduce transparency** is on in the
 system settings, glass is off.
+
+## Sidebar
+
+- **Show in the sidebar:** turn Boards, Folders and Tags on or off. Hidden sections stay in your notes and in search.
+- **Counts:** the number of notes and tasks next to each name.
+
+Click the name of a section in the sidebar to fold it. Noter remembers it.
 
 ## Editor
 

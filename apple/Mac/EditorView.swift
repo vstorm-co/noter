@@ -356,6 +356,19 @@ final class EditorColumn: NSView {
 
     override var isFlipped: Bool { true }
 
+    /// When the focused view goes away, the focus is lost or lands on the title and selects it, so the next letter typed would
+    /// rename the note. A note that appears lets go of that focus, and leaves any other alone.
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        guard window != nil else { return }
+        DispatchQueue.main.async { [weak self] in self?.releaseTitle() }
+    }
+
+    private func releaseTitle() {
+        guard let window, let focused = window.firstResponder as? NSView, focused.isDescendant(of: header.view) else { return }
+        window.makeFirstResponder(nil)
+    }
+
     func follow(_ clip: NSClipView) {
         clip.postsFrameChangedNotifications = true
         NotificationCenter.default.addObserver(self, selector: #selector(resized), name: NSView.frameDidChangeNotification, object: clip)

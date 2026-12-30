@@ -82,4 +82,15 @@ struct ListTests {
             #expect(abs(x(NSMaxRange(shown)) - x(4) - MarkdownLayoutManager.dateWidth(label)) < 1, "\(label.text)")
         }
     }
+
+    @Test func fieldsForProgramsAreHiddenAndTheOthersAreLabels() throws {
+        let text = "- [x] Raz ⌛ 45m ➕ 2020-01-01 🆔 ab12 ✅ 2020-01-15\n- 🆔 punkt\n"
+        let (view, _) = editor(text, caret: (text as NSString).length)
+        let storage = try #require(view.textStorage)
+        let at = { (part: String) in (text as NSString).range(of: part).location }
+        #expect(storage.attribute(.date, at: at("⌛"), effectiveRange: nil) as? FieldLabel == FieldLabel(symbol: "hourglass", text: "45m", quiet: true))
+        #expect((storage.attribute(.date, at: at("✅"), effectiveRange: nil) as? FieldLabel)?.symbol == "checkmark")
+        for hidden in ["➕", "ab12"] { #expect(storage.attribute(.marker, at: at(hidden), effectiveRange: nil) != nil) }
+        #expect(storage.attribute(.marker, at: at("🆔 punkt"), effectiveRange: nil) == nil)
+    }
 }

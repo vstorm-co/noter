@@ -20,6 +20,8 @@ struct SidePanel: View {
             case .sync: GitConflictsPanel(model: model)
             }
         }
+        // Two panels fading into each other would show their texts one over the other.
+        .transaction(value: panel) { $0.animation = nil }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .background(PaneBackground(color: \.panel, from: .window))
     }

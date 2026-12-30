@@ -43,6 +43,24 @@ import Testing
         }
     }
 
+    /// The next letter typed would rename the note.
+    @Test func leavingTodayDoesNotSelectTheTitleOfTheNote() async throws {
+        try await withVault(["a.md": "tekst\n"]) { model, _ in
+            await model.show("a.md")
+            model.place = .today
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1200, height: 800), styleMask: [.titled], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.contentView = NSHostingView(rootView: MainView(model: model))
+            window.makeKeyAndOrderFront(nil)
+            try await Task.sleep(for: .milliseconds(200))
+            func field(in view: NSView) -> NSTextField? { view as? NSTextField ?? view.subviews.lazy.compactMap(field).first }
+            window.makeFirstResponder(try #require(window.contentView.flatMap(field)))
+            model.place = .all
+            try await Task.sleep(for: .milliseconds(400))
+            #expect(window.firstResponder is MarkdownTextView || window.firstResponder === window, "\(String(describing: window.firstResponder))")
+        }
+    }
+
     @Test func aCompletedTaskLeavesAfterThePause() async throws {
         try await withVault(["a.md": "- [ ] Raz 📅 \(Day.iso())\n"]) { model, _ in
             let tasks = TodayTasks(model: model, pause: .milliseconds(1))

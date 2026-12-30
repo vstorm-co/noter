@@ -79,11 +79,12 @@ nonisolated final class MarkdownLayoutManager: NSLayoutManager {
         let line = lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
         let place = location(forGlyphAt: glyph)
         let (x, baseline) = (origin.x + line.minX + place.x + 6, origin.y + line.minY + place.y)
-        let look = NSImage.SymbolConfiguration(pointSize: 12, weight: .medium).applying(.init(paletteColors: [Theme.accent]))
+        let color = label.quiet ? Theme.secondary : Theme.accent
+        let look = NSImage.SymbolConfiguration(pointSize: 12, weight: .medium).applying(.init(paletteColors: [color]))
         if let icon = NSImage(systemSymbolName: label.symbol, accessibilityDescription: nil)?.withSymbolConfiguration(look) {
             icon.draw(in: NSRect(x: x, y: baseline - 5 - icon.size.height / 2, width: icon.size.width, height: icon.size.height), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
         }
-        (label.text as NSString).draw(at: NSPoint(x: x + 19, y: baseline - Self.dateFont.ascender), withAttributes: [.font: Self.dateFont, .foregroundColor: Theme.accent])
+        (label.text as NSString).draw(at: NSPoint(x: x + 19, y: baseline - Self.dateFont.ascender), withAttributes: [.font: Self.dateFont, .foregroundColor: color])
     }
 
     /// The circle itself, in the container's coordinates.
