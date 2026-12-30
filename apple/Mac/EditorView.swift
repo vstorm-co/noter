@@ -21,6 +21,7 @@ struct EditorView<Header: View, Footer: View>: NSViewRepresentable {
     let onChange: (String) -> Void
     let onOpen: (LinkTarget) -> Void
     let onAttach: (String, Data) -> Void
+    let onRecord: () -> Void
     let picture: (LinkTarget, @escaping @MainActor () -> Void) -> NSImage?
     let completions: (String) -> [String]
     @ViewBuilder let header: () -> Header
@@ -43,6 +44,7 @@ struct EditorView<Header: View, Footer: View>: NSViewRepresentable {
         coordinator.onChange = onChange
         coordinator.textView.onOpen = onOpen
         coordinator.textView.onAttach = onAttach
+        coordinator.textView.onRecord = onRecord
         coordinator.textView.completions = completions
         coordinator.picture = picture
         // Both follow the document on their own; building them again would cost time on every key.

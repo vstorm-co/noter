@@ -21,10 +21,15 @@ struct NoterApp: App {
         .defaultSize(width: 1320, height: 860)
         .commands { NoterCommands(model: delegate.model, capture: delegate.capture, language: language) }
 
-        MenuBarExtra(isInserted: Binding(get: { delegate.capture.isOn }, set: { delegate.capture.turn(on: $0) })) {
+        // A meeting is usually in another app, so a recording always shows next to the clock.
+        MenuBarExtra(isInserted: Binding(get: { delegate.capture.isOn || delegate.model.recorder.isActive }, set: { if !delegate.model.recorder.isActive { delegate.capture.turn(on: $0) } })) {
             StatusMenu(model: delegate.model, capture: delegate.capture).id(language)
         } label: {
-            Image(systemName: "square.and.pencil").accessibilityLabel("Noter")
+            if delegate.model.recorder.isActive {
+                Image(systemName: "record.circle.fill").accessibilityLabel(tr("Recording"))
+            } else {
+                Image(systemName: "square.and.pencil").accessibilityLabel("Noter")
+            }
         }
     }
 }
@@ -38,12 +43,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if NSClassFromString("XCTestCase") == nil { capture.start() }
     }
 
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { !capture.isOn }
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { !capture.isOn && !model.recorder.isActive }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         // A card or title still being typed is kept when its field loses focus, which SwiftUI reports a moment later.
         sender.windows.forEach { $0.makeFirstResponder(nil) }
         RunLoop.main.run(until: .now + 0.05)
+        guard model.isFinishingRecording || [.recording, .paused].contains(model.recorder.state) else { return quit() }
+        Task {
+            await model.finishRecording(transcribing: false)
+            sender.reply(toApplicationShouldTerminate: quit() == .terminateNow)
+        }
+        return .terminateLater
+    }
+
+    private func quit() -> NSApplication.TerminateReply {
         if model.saveBeforeQuitting() {
             model.terminals.forEach { $0.stop() }
             return .terminateNow
@@ -74,6 +88,8 @@ private struct NoterCommands: Commands {
             .disabled(model.templates.isEmpty)
             // Its keys work in every app, so the menu only names them.
             Button(tr("Quick capture") + (capture.isOn ? "   \(capture.shortcut.name)" : "")) { capture.open() }
+            Button(model.recorder.isActive ? tr("Stop recording") : tr("Record a meeting")) { Task { await model.recorder.isActive ? model.finishRecording() : model.record() } }
+                .keyboardShortcut("r", modifiers: [.command, .shift]).disabled(model.vault == nil)
             Divider()
             Button(tr("Open Folder…")) { Task { await model.chooseVault() } }.keyboardShortcut("o")
         }

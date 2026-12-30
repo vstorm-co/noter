@@ -255,6 +255,11 @@ struct StatusMenu: View {
     var body: some View {
         let today = Day.iso()
         let tasks = model.tasks.filter { ($0.task.due ?? "~") <= today }
+        if model.recorder.isActive {
+            Button(tr("Stop recording")) { Task { await model.finishRecording() } }
+            if let notice = model.recorder.notice { Text(notice.text) }
+            Divider()
+        }
         Button("\(tr("Quick capture"))   \(capture.shortcut.name)") { capture.open() }
         Divider()
         Section(tr("Today")) {

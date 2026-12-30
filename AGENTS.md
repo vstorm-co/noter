@@ -21,6 +21,9 @@ Mac app is SwiftUI with an AppKit text view (TextKit 1). iPhone, Windows, Linux 
 | `apple/Mac/MarkdownTextView.swift`, `MarkdownStyle.swift`, `Lists.swift`, `Caret.swift`, `SlashMenu.swift` | the editor |
 | `apple/Mac/Board.swift`, `BoardColumn.swift`, `BoardCard.swift`, `CardFields.swift`, `Today.swift`, `Reminders.swift` | boards and tasks |
 | `apple/Mac/CalendarView.swift`, `CalendarLayout.swift`, `Events.swift` | the calendar: screen, days and overlapping times, events of the Mac |
+| `apple/Mac/Recorder.swift`, `AudioCapture.swift`, `RecordingBar.swift` | recording: states and silence, sound from the microphone and the Mac, the bar |
+| `apple/Mac/Transcriber.swift`, `SpeechPieces.swift`, `LocalSpeech.swift`, `SpeechServices.swift`, `Keychain.swift` | the contract for transcription, its three services and their keys |
+| `apple/Mac/Meetings.swift`, `Transcription.swift`, `Transcript.swift`, `RecordingSettings.swift` | recordings and transcripts in notes, waiting work, Markdown, settings |
 | `apple/Mac/QuickCapture.swift` | global shortcut, capture window, menu bar icon |
 | `apple/Mac/Properties.swift` | properties above a note, with suggestions |
 | `apple/Mac/GraphView.swift`, `GraphCanvas.swift`, `GraphLayout.swift` | the graph: screen, drawing, places of notes |

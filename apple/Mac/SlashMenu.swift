@@ -11,6 +11,8 @@ struct Component: Identifiable {
         case text(String)
         case link
         case file
+        /// Records into the open note.
+        case recording
     }
 
     let title: String
@@ -42,6 +44,7 @@ struct Component: Identifiable {
             Self(title: tr("Due tomorrow"), symbol: "calendar.badge.clock", words: ["tomorrow", "jutro", "termin jutro"], insert: due(1)),
             Self(title: tr("Link to a note"), symbol: "link", words: ["link", "notatka"], insert: .link),
             Self(title: tr("Picture or file"), symbol: "photo", words: ["image", "zdjęcie", "obraz", "plik", "pdf", "file"], insert: .file),
+            Self(title: tr("Recording"), symbol: "record.circle", words: ["record", "nagraj", "nagranie"], insert: .recording),
         ]
     }
 

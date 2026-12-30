@@ -13,11 +13,12 @@ A fast, local-first notebook for the Mac. Your notes are plain Markdown files in
 - **Boards and Today:** kanban boards, dated and repeating tasks, reminders
 - **Connections:** `[[links]]`, backlinks, tags, properties, templates for folders, a graph, fast search
 - **Safety:** version history, trash, merging when another program changes the same note
+- **Meetings:** a calendar, recording of the microphone and the Mac, transcripts on this Mac or with your own key
 - **Git sync:** optional, through your own repository
 - **Agents:** Claude Code, Codex and Gemini CLI next to the note, with review and undo of their changes
 - **Languages:** English and Polish
 
-Planned: a calendar, meeting recording with local transcription, iCloud, an iPhone app, then Windows and Linux.
+Planned: iCloud, an iPhone app, then Windows and Linux.
 
 ## Build
 

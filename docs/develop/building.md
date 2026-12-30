@@ -12,6 +12,7 @@ open build/Build/Products/Release/Noter.app
 ```
 
 `scripts/build-app.sh` writes the full output to `build.log`. The Xcode project is generated from `apple/project.yml`.
+The first build downloads the Swift packages. One of them, FluidAudio, brings a text library of 94 MB that Noter does not use.
 
 ## Try it on a copy
 

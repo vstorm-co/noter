@@ -6,6 +6,10 @@
   double-clicking an hour, drag it to another day, create a note for a meeting
 - Today shows the events of the day
 - Quick capture: ⌃⌥N in any app opens a small window for a note or a task, and Noter stays in the menu bar
+- Recording: the microphone and the sound of the Mac go into the note of a meeting, with a warning when nothing is heard and
+  recovery after a crash
+- Transcripts with times and speakers, on this Mac (Parakeet v3) or with your own OpenAI or ElevenLabs key; optional summary
+  and next steps with OpenAI
 - App icon
 
 ## 0.1.0 (2026-12-30)

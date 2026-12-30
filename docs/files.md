@@ -3,7 +3,7 @@
 ```text
 My notes/
   Projects/Plan.md     notes, in any folders
-  attachments/         pictures and PDFs you add
+  attachments/         pictures and PDFs you add, recordings
   templates/           note templates
   .noter/trash/        deleted notes
 ```
@@ -20,3 +20,4 @@ My notes/
 
 Two databases live outside the folder, in `~/Library/Application Support/Noter`: a search index, which Noter rebuilds
 when needed, and the version history. They are not in your notes folder because syncing would damage them.
+A [recording](recording.md) stays there too until it ends, and the speech model is in `Models`.

@@ -29,7 +29,15 @@ struct Palette: View {
             Item(id: "trash", title: tr("Trash"), detail: "", symbol: "trash") { model.place = .trash },
             Item(id: "settings", title: tr("Settings"), detail: "⌘,", symbol: "gearshape") { model.openSettings() },
         ]
-        if model.document != nil {
+        if model.recorder.isActive {
+            actions.append(Item(id: "record-stop", title: tr("Stop recording"), detail: "⇧⌘R", symbol: "stop.circle") { await model.finishRecording() })
+        } else {
+            actions.append(Item(id: "record", title: tr("Record a meeting"), detail: "⇧⌘R", symbol: "record.circle") { await model.record() })
+        }
+        if let note = model.document?.path {
+            actions += model.recordingsToTranscribe.map { name in
+                Item(id: "transcribe-" + name, title: tr("Transcribe “\(name.replacing(".m4a", with: ""))”"), detail: "", symbol: "text.bubble") { await model.transcribe(name, in: note) }
+            }
             actions.append(Item(id: "history", title: tr("Version history"), detail: "", symbol: "clock.arrow.circlepath") { model.panel = .history })
         }
         if model.git?.connected == true {

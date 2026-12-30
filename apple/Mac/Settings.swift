@@ -3,12 +3,11 @@ import SwiftUI
 
 /// Settings as a page of the main window, so a change shows at once in the app around it.
 struct SettingsView: View {
-    let model: AppModel
-    @State private var part = Part.general
+    @Bindable var model: AppModel
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     enum Part: String, CaseIterable, Identifiable {
-        case general, appearance, sidebar, editor, sync
+        case general, appearance, sidebar, editor, recording, sync
         var id: String { rawValue }
         var name: String {
             switch self {
@@ -16,6 +15,7 @@ struct SettingsView: View {
             case .appearance: tr("Appearance")
             case .sidebar: tr("Sidebar")
             case .editor: tr("Editor")
+            case .recording: tr("Recording")
             case .sync: tr("Synchronization")
             }
         }
@@ -25,13 +25,13 @@ struct SettingsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 Text(tr("Settings")).font(.system(size: 30, weight: .bold)).tracking(-0.6)
-                Choice(label: tr("Settings"), value: $part, options: Part.allCases.map { ($0, $0.name) }, wide: true)
+                Choice(label: tr("Settings"), value: $model.settingsPart, options: Part.allCases.map { ($0, $0.name) }, wide: true)
                 ZStack(alignment: .top) {
-                    VStack(alignment: .leading, spacing: 24) { page }.id(part).transition(.asymmetric(insertion: .opacity, removal: .identity))
+                    VStack(alignment: .leading, spacing: 24) { page }.id(model.settingsPart).transition(.asymmetric(insertion: .opacity, removal: .identity))
                 }
-                .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: part)
+                .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: model.settingsPart)
             }
-            .frame(maxWidth: 580, alignment: .leading).padding(.horizontal, 44).padding(.top, 60).padding(.bottom, 60).frame(maxWidth: .infinity)
+            .frame(maxWidth: 660, alignment: .leading).padding(.horizontal, 44).padding(.top, 60).padding(.bottom, 60).frame(maxWidth: .infinity)
         }
         .tint(Color(\.accent))
         .background(PaneBackground(color: \.content, from: .window))
@@ -42,11 +42,12 @@ struct SettingsView: View {
     }
 
     @ViewBuilder private var page: some View {
-        switch part {
+        switch model.settingsPart {
         case .general: GeneralSettings(model: model)
         case .appearance: AppearanceSettings()
         case .sidebar: SidebarSettings()
         case .editor: EditorSettings()
+        case .recording: RecordingSettings(model: model)
         case .sync: SyncSettings(model: model)
         }
     }
@@ -54,7 +55,7 @@ struct SettingsView: View {
 
 // MARK: Building blocks
 
-private struct Card<Content: View>: View {
+struct Card<Content: View>: View {
     var title: String?
     var note: String?
     @ViewBuilder let content: Content
@@ -69,7 +70,7 @@ private struct Card<Content: View>: View {
     }
 }
 
-private struct SettingRow<Control: View>: View {
+struct SettingRow<Control: View>: View {
     let title: String
     var detail: String?
     @ViewBuilder let control: Control
@@ -87,7 +88,7 @@ private struct SettingRow<Control: View>: View {
     }
 }
 
-private struct SwitchRow: View {
+struct SwitchRow: View {
     let title: String
     var detail: String?
     @Binding var isOn: Bool
@@ -277,7 +278,7 @@ private struct ProfileCard: View {
     }
 }
 
-private extension View {
+extension View {
     func inputSurface() -> some View {
         padding(.horizontal, 12).frame(height: 34).background(Color(\.text).opacity(0.06), in: RoundedRectangle(cornerRadius: 9, style: .continuous))
     }

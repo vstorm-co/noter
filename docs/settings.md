@@ -51,6 +51,15 @@ Click the name of a section in the sidebar to fold it. Noter remembers it.
   in the preview and in the open note. The cursor has the same height in every line, empty or not, and is taller only in
   headings. If the system is set to a cursor that does not blink, it stays steady in Noter too.
 
+## Recording
+
+- **Record the sound of the Mac:** the other people in a call. Without it only your microphone is recorded.
+- **Transcribe with:** this Mac, OpenAI or ElevenLabs, with the model or the key it needs.
+- **Transcribe when a recording ends:** otherwise you start it in the menu of the note.
+- **Summary and next steps:** written by OpenAI with your key. Off at first.
+
+See [Recording](recording.md) for what each choice sends where.
+
 ## Sync
 
 The Git repository for your notes. See [Sync with Git](git-sync.md).

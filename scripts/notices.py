@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Writes THIRD_PARTY_NOTICES.md: the licences of everything the Mac app contains.
 
-Run after changing a dependency and after a Mac build, which downloads SwiftTerm.
+Run after changing a dependency and after a Mac build, which downloads the Swift packages.
 """
 
 import json
@@ -37,8 +37,14 @@ def linked_crates() -> list[dict]:
 
 
 def main() -> None:
-    swiftterm = ROOT / "build/SourcePackages/checkouts/SwiftTerm"
-    entries = [("SwiftTerm", "MIT", "https://github.com/migueldeicaza/SwiftTerm", texts(swiftterm))]
+    packages = ROOT / "build/SourcePackages/checkouts"
+    fastcluster = packages / "FluidAudio/ThirdPartyLicenses/fastcluster-LICENSE.md"
+    entries = [
+        ("SwiftTerm", "MIT", "https://github.com/migueldeicaza/SwiftTerm", texts(packages / "SwiftTerm")),
+        ("FluidAudio", "Apache-2.0", "https://github.com/FluidInference/FluidAudio", texts(packages / "FluidAudio")),
+        # Compiled into FluidAudio.
+        ("fastcluster", "BSD-2-Clause", "https://github.com/fastcluster/fastcluster", [fastcluster.read_text().strip()]),
+    ]
     entries += [
         (f"{p['name']} {p['version']}", p["license"] or "see text", p["repository"] or "", texts(Path(p["manifest_path"]).parent))
         for p in linked_crates()
@@ -53,7 +59,8 @@ def main() -> None:
     out += ["Noter for Mac contains the software below. The Claude Code, Codex and Gemini CLI logos come from",
             "[@lobehub/icons-static-svg](https://github.com/lobehub/lobe-icons) (MIT). They identify the tools, belong to",
             "their owners and imply no affiliation or endorsement. The unmodified source of components under MPL-2.0 is at",
-            "the address in the table; the licence text is at https://www.mozilla.org/MPL/2.0/.", "", "| Component | Licence | Source |", "|---|---|---|"]
+            "the address in the table; the licence text is at https://www.mozilla.org/MPL/2.0/. The speech model Parakeet v3",
+            "by NVIDIA (CC BY 4.0) is not part of the app; the user can download it.", "", "| Component | Licence | Source |", "|---|---|---|"]
     out += [f"| {name} | {licence} | {url} |" for name, licence, url, _ in entries]
     out += ["", "## Licence texts", ""]
     for text, names in users.items():

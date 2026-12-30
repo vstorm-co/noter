@@ -38,7 +38,8 @@ struct MainView: View {
         .foregroundStyle(Color(\.text))
         .frame(minWidth: 900, minHeight: 560)
         .overlay { if model.paletteOpen { Palette(model: model) } }
-        .overlay(alignment: .bottom) { toast }
+        .overlay(alignment: .bottom) { VStack(spacing: 8) { toast; RecordingBar(model: model) }.padding(.bottom, 24) }
+        .recordingReminder(model)
         .ignoresSafeArea(edges: .top)
         .background(TallTitleBar())
     }
@@ -71,7 +72,6 @@ struct MainView: View {
             .padding(.leading, 18).padding(.trailing, 6).padding(.vertical, 5)
             .floating(in: RoundedRectangle(cornerRadius: 22))
             .frame(maxWidth: 560)
-            .padding(.bottom, 24)
             .task(id: message) {
                 try? await Task.sleep(for: .seconds(8))
                 if !Task.isCancelled { model.message = nil }
@@ -433,6 +433,7 @@ private struct NoteView: View {
                         onChange: { model.edited($0) },
                         onOpen: { target in Task { await model.open(target) } },
                         onAttach: { name, data in Task { await model.attach(name, data) } },
+                        onRecord: { Task { await model.record(in: document.path) } },
                         picture: { model.picture($0, ready: $1) },
                         completions: { typed in
                             let names = model.notes.map(\.title)
@@ -492,6 +493,9 @@ private struct NoteView: View {
                 Menu {
                     Button(tr("Add property")) { model.addingProperty = true }
                     Button(tr("Show connections")) { model.showConnections() }
+                    ForEach(model.recordingsToTranscribe, id: \.self) { name in
+                        Button(tr("Transcribe “\(name.replacing(".m4a", with: ""))”")) { if let note = model.document?.path { Task { await model.transcribe(name, in: note) } } }
+                    }
                     Button(tr("Show in Finder")) {
                         if let vault = model.vault, let path = model.document?.path {
                             NSWorkspace.shared.activateFileViewerSelecting([vault.appending(path: path)])

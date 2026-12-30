@@ -43,7 +43,7 @@ Everything in this table belongs to 0.1. The milestone says when it is built.
 | Quick capture | Global shortcut on Mac; share sheet and widget on iPhone | M4, M5 |
 | iPhone app | Today, notes, board, writing, recording | M5 |
 | iCloud | Sync through iCloud Drive | M5 |
-| Recording | Local or own-key transcription, speakers, summary, action items to a board | M6 |
+| Recording | Local or own-key transcription; speakers from the two sides of a call, or from ElevenLabs; optional summary and next steps with an own key | M6 |
 | First run | New folder, existing folder, empty states | M2, M5 |
 
 **0.2:** end-to-end encrypted sync, prepared meeting notes, click a sentence to hear it, interactive widgets and Live Activities, Siri and Shortcuts, review view, MCP server for agents, Apple Notes import.
@@ -76,7 +76,8 @@ SwiftUI views (macOS, iPhone)
 | Editor layout | TextKit 1: its glyph API hides markers without changing the text. TextKit 2 has reported stutter in long documents |
 | Terminal | SwiftTerm |
 | Calendar, reminders | EventKit, local notifications |
-| Local transcription | FluidAudio with Parakeet v3 (Polish supported) |
+| Local transcription | FluidAudio with Parakeet v3 (Polish supported), without its speaker model: that one has an unclear licence |
+| Own-key transcription | OpenAI `gpt-transcribe` (text only, so Noter cuts the recording at pauses to get times), ElevenLabs `scribe_v3` |
 | Windows, Linux later | Tauri 2 and CodeMirror 6 on the same core |
 
 ## 4. Files
@@ -181,7 +182,8 @@ Each milestone ends with a usable build. "Done" is checked, not assumed.
 
 - Name. The licence is Apache-2.0.
 - Today on the Mac: list or day timeline as default (both designed).
-- Which local model writes summaries.
+- Which local model writes summaries. Until then only OpenAI does, with the user's key.
+- Whether action items should also go to a board; now they are tasks in the note.
 - Whether history should sync between devices after 0.1.
 
 ## 12. Sources
