@@ -25,9 +25,9 @@ test("stays quick in 10,000 lines", async ({ app: { page, notes } }, info) => {
     await page.locator(".paper").evaluate((paper) => { paper.scrollTop = paper.scrollHeight / 2; });
     const near = Number(/\d{4}/.exec((await page.locator(".cm-line", { hasText: /line \d{4},/ }).first().textContent())!)![0]);
     await page.locator(".paper").evaluate((paper, by) => { paper.scrollTop += by * 27; }, 5007 - near);
-    await expect(middle).toBeVisible({ timeout: 300 });
+    // The heights settle while the note is still being read, and the line can leave the screen again. Then it is looked for once more.
+    await middle.click({ timeout: 1000 });
   }).toPass();
-  await middle.click();
   await page.keyboard.press("End");
 
   // The time a key press takes until the page is drawn again, measured inside of the page.
