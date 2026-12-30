@@ -76,4 +76,5 @@ nav:
   - Develop:
       - Build from source: develop/building.md
       - Architecture: develop/architecture.md
+      - Encrypted sync (experimental): encrypted-sync.md
       - Releases and signing: develop/releasing.md
