@@ -184,7 +184,7 @@ struct ColumnView: View {
         ForEach(item.card.links, id: \.self) { name in
             Button(tr("Open \(name)")) { Task { await model.open(LinkTarget(name: name, wiki: true), from: state.document.path) } }
         }
-        Button(tr("Create a note from the card")) { Task { await state.createNote(from: item) } }
+        Button(tr("Create a note from the card")) { Task { if let path = await state.createNote(from: item) { await model.show(path) } } }
         Button(tr("Link a note…")) { linking = item.id }
         Divider()
         ForEach(Self.moves, id: \.name) { move in

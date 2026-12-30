@@ -387,8 +387,8 @@ private struct NoteList: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(note.title).font(.system(size: 14, weight: .semibold)).lineLimit(1)
                 HStack(spacing: 7) {
-                    Text(Self.when(note.modifiedMs)).foregroundStyle(Color(\.secondary))
-                    Text(note.readable ? note.preview : tr("Cannot be opened as text")).foregroundStyle(Color(\.secondary)).lineLimit(1)
+                    Text(note.changed).foregroundStyle(Color(\.secondary))
+                    Text(model.preview(of: note)).foregroundStyle(Color(\.secondary)).lineLimit(1)
                 }
                 .font(.system(size: 12.5))
             }
@@ -413,13 +413,6 @@ private struct NoteList: View {
             Button(tr("Move to Trash")) { Task { await model.delete(note.path) } }
         }
     }
-
-    static func when(_ milliseconds: Int64) -> String {
-        let date = Date(timeIntervalSince1970: Double(milliseconds) / 1000)
-        if Calendar.current.isDateInToday(date) { return date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: Language.current.locale)) }
-        if Calendar.current.isDateInYesterday(date) { return tr("yesterday") }
-        return date.formatted(.dateTime.day().month(.abbreviated).locale(Language.current.locale))
-    }
 }
 
 // MARK: Note
@@ -436,8 +429,8 @@ private struct NoteView: View {
                     ScrollView {
                         ConflictEditor(
                             title: tr("This note was changed in two places"),
-                            detail: tr("Choose what stays. Your version is also saved in the history."),
-                            oursName: tr("Yours"), theirsName: tr("From disk"), chunks: conflict.chunks
+                            detail: conflict.detail,
+                            oursName: conflict.names.ours, theirsName: conflict.names.theirs, chunks: conflict.chunks
                         ) { text in Task { await model.resolveConflict(in: document, with: text) } }
                         .frame(maxWidth: 580).padding(.horizontal, 44).padding(.top, 76).padding(.bottom, 40)
                         .frame(maxWidth: .infinity)

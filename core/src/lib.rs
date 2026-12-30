@@ -34,7 +34,10 @@ pub use trash::TrashItem;
 
 use history::History;
 use index::{Index, is_template, relative_link, strip_md};
-use vault::{ATTACHMENTS, Vault, is_note, safe_name, stem};
+use vault::{ATTACHMENTS, Entry, Vault, is_note, safe_name, stem};
+
+/// The time of a note that is not downloaded, so that any real file differs from it.
+const UNKNOWN_TIME: i64 = -1;
 
 uniffi::setup_scaffolding!();
 
@@ -142,6 +145,11 @@ pub fn read_quick_phrase(input: String, today: String) -> Result<Option<QuickPhr
 }
 
 #[uniffi::export]
+pub fn tasks_note() -> String {
+    task::TASKS_NOTE.to_owned()
+}
+
+#[uniffi::export]
 pub fn read_board(text: String) -> Board {
     board::read(&text)
 }
@@ -155,6 +163,8 @@ pub fn edit_board(text: String, edit: BoardEdit) -> Result<String> {
 struct State {
     index: Index,
     history: History,
+    /// Notes whose newest content is not on this device yet, from the last refresh.
+    waiting: Vec<String>,
 }
 
 #[derive(uniffi::Object)]
@@ -176,8 +186,11 @@ impl Noter {
         if vault::canonical(data)?.starts_with(vault.root()) {
             return Err(NoterError::InvalidPath { path: data_folder });
         }
-        let state =
-            State { index: Index::open(&data.join("index.db"))?, history: History::open(&data.join("history.db"))? };
+        let state = State {
+            index: Index::open(&data.join("index.db"))?,
+            history: History::open(&data.join("history.db"))?,
+            waiting: Vec::new(),
+        };
         let noter = Self { vault, state: Mutex::new(state), git: Mutex::new(()) };
         noter.refresh()?;
         Ok(noter)
@@ -186,14 +199,32 @@ impl Noter {
     /// Reads files changed by other programs and returns the notes that differ.
     pub fn refresh(&self) -> Result<Vec<String>> {
         let mut state = self.lock();
-        let State { index, history } = &mut *state;
+        let State { index, history, waiting } = &mut *state;
+        waiting.clear();
         let mut known: HashMap<String, (i64, u64)> =
             index.stamps()?.into_iter().map(|(path, modified, size)| (path, (modified, size))).collect();
         let files = self.vault.files()?;
         index.batch(|index| {
             let mut changed = Vec::new();
             for entry in &files {
-                if known.remove(&entry.path) == Some((entry.modified_ms, entry.size)) {
+                let stamp = known.remove(&entry.path);
+                if stamp == Some((entry.modified_ms, entry.size)) {
+                    continue;
+                }
+                // What is known about the note stays until the new content arrives. It is not a deletion.
+                let mut wait = || -> Result<()> {
+                    if is_note(&entry.path) {
+                        waiting.push(entry.path.clone());
+                    }
+                    match stamp {
+                        Some(_) => Ok(()),
+                        None => {
+                            index.put(&Entry { modified_ms: UNKNOWN_TIME, path: entry.path.clone(), ..*entry }, None)
+                        }
+                    }
+                };
+                if !entry.downloaded {
+                    wait()?;
                     continue;
                 }
                 if !is_note(&entry.path) {
@@ -204,6 +235,10 @@ impl Noter {
                 let now = match self.vault.read(&entry.path) {
                     Ok(text) => Some(text),
                     Err(NoterError::NotText { .. }) => None,
+                    Err(NoterError::NotDownloaded { .. }) => {
+                        wait()?;
+                        continue;
+                    }
                     // Deleted between listing and reading; the next refresh removes it.
                     Err(NoterError::NotFound { .. }) => continue,
                     Err(error) => return Err(error),
@@ -228,6 +263,14 @@ impl Noter {
             changed.sort();
             Ok(changed)
         })
+    }
+
+    /// Notes that a sync service has not downloaded yet, by path, as of the last refresh. The app asks the system for them.
+    pub fn waiting_notes(&self) -> Vec<String> {
+        let mut waiting = self.lock().waiting.clone();
+        // Each file system lists files in its own order.
+        waiting.sort();
+        waiting
     }
 
     pub fn notes(&self) -> Result<Vec<NoteSummary>> {
@@ -333,6 +376,25 @@ impl Noter {
             return Ok(SaveOutcome::Conflict { on_disk, chunks });
         };
         self.replace(&mut state, &path, &on_disk, &merged, VersionReason::BeforeMerge)?;
+        Ok(SaveOutcome::Merged { text: merged })
+    }
+
+    /// Brings a version that a sync service set aside back into the note. The service does not say what both versions
+    /// came from, so only lines that one of them has more are merged. `other` is kept in the history first.
+    pub fn merge_version(&self, path: String, other: String) -> Result<SaveOutcome> {
+        let mut state = self.lock();
+        let on_disk = self.vault.read(&path)?;
+        if other == on_disk {
+            return Ok(SaveOutcome::Saved);
+        }
+        state.history.keep(&path, &other, VersionReason::Unsaved)?;
+        let chunks = merge::two_way(&on_disk, &other);
+        let Some(merged) = merge::clean(&chunks) else {
+            return Ok(SaveOutcome::Conflict { on_disk, chunks });
+        };
+        if merged != on_disk {
+            self.replace(&mut state, &path, &on_disk, &merged, VersionReason::BeforeMerge)?;
+        }
         Ok(SaveOutcome::Merged { text: merged })
     }
 
@@ -451,6 +513,7 @@ impl Noter {
         if target == path {
             return Ok(RenameReport { path, updated_notes: Vec::new(), failed_notes: Vec::new() });
         }
+        self.vault.require_downloaded(&path)?;
         let mut sources: Vec<String> = state.index.backlinks(&path)?.into_iter().map(|b| b.path).collect();
         sources.push(path.clone());
         sources.sort();

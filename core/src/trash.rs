@@ -30,6 +30,8 @@ fn item_folder(vault: &Vault, id: &str) -> Result<PathBuf> {
 
 pub fn delete(vault: &Vault, path: &str) -> Result<TrashItem> {
     let source = vault.resolve(path)?;
+    // A file without content can be moved too, but not one that is only a placeholder.
+    vault.entry(path)?;
     if !source.is_file() {
         return Err(NoterError::NotFound { path: path.to_owned() });
     }

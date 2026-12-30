@@ -77,6 +77,36 @@ pub fn three_way(base: &str, ours: &str, theirs: &str) -> Vec<MergeChunk> {
     chunks
 }
 
+/// Merges two texts whose common origin is not known. Lines that only one side has stay, because leaving them out could
+/// lose writing; lines that differ in the same place are for the user to decide.
+pub fn two_way(ours: &str, theirs: &str) -> Vec<MergeChunk> {
+    let (a, b) = (lines(ours), lines(theirs));
+    let mut agreed: Vec<&str> = Vec::new();
+    let mut chunks = Vec::new();
+    for op in capture_diff_slices(Algorithm::Myers, &a, &b) {
+        match op {
+            DiffOp::Equal { old_index, len, .. } => agreed.extend(&a[old_index..old_index + len]),
+            DiffOp::Delete { old_index, old_len, .. } => agreed.extend(&a[old_index..old_index + old_len]),
+            DiffOp::Insert { new_index, new_len, .. } => agreed.extend(&b[new_index..new_index + new_len]),
+            DiffOp::Replace { old_index, old_len, new_index, new_len } => {
+                if !agreed.is_empty() {
+                    chunks.push(MergeChunk::Agreed { text: agreed.join("\n") });
+                    agreed.clear();
+                }
+                chunks.push(MergeChunk::Conflict {
+                    base: String::new(),
+                    ours: a[old_index..old_index + old_len].join("\n"),
+                    theirs: b[new_index..new_index + new_len].join("\n"),
+                });
+            }
+        }
+    }
+    if !agreed.is_empty() {
+        chunks.push(MergeChunk::Agreed { text: agreed.join("\n") });
+    }
+    chunks
+}
+
 /// The merged text when nothing overlaps.
 pub fn clean(chunks: &[MergeChunk]) -> Option<String> {
     let mut parts = Vec::new();
@@ -148,6 +178,20 @@ mod tests {
             vec![
                 MergeChunk::Agreed { text: "a".into() },
                 MergeChunk::Conflict { base: "b".into(), ours: "ours".into(), theirs: "theirs".into() },
+                MergeChunk::Agreed { text: "c".into() },
+            ]
+        );
+    }
+
+    #[test]
+    fn without_an_origin_nothing_is_left_out() {
+        assert_eq!(clean(&two_way("a\nb\nc\n", "a\nc\nd\n")).as_deref(), Some("a\nb\nc\nd\n"));
+        assert_eq!(clean(&two_way("a\n", "a\n")).as_deref(), Some("a\n"));
+        assert_eq!(
+            two_way("a\nours\nc", "a\ntheirs\nc"),
+            vec![
+                MergeChunk::Agreed { text: "a".into() },
+                MergeChunk::Conflict { base: String::new(), ours: "ours".into(), theirs: "theirs".into() },
                 MergeChunk::Agreed { text: "c".into() },
             ]
         );

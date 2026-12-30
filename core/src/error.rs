@@ -7,6 +7,9 @@ pub enum NoterError {
     NotFound { path: String },
     #[error("already exists: {path}")]
     AlreadyExists { path: String },
+    /// A sync service has the file, but its content is not on this device yet.
+    #[error("not downloaded yet: {path}")]
+    NotDownloaded { path: String },
     #[error("not a readable text note: {path}")]
     NotText { path: String },
     /// A column or card that does not exist, or an empty title or card.

@@ -1,125 +1,5 @@
 import AppKit
 
-/// Draws checkboxes, bullets, blocks and pictures over plain text.
-nonisolated final class MarkdownLayoutManager: NSLayoutManager {
-    /// Widgets whose characters are shown because the caret is inside them.
-    var revealedWidget: NSRange?
-    /// The paragraph with the caret, which shows its Markdown.
-    var active = NSRange(location: NSNotFound, length: 0)
-
-    override func drawBackground(forGlyphRange glyphs: NSRange, at origin: NSPoint) {
-        guard let storage = textStorage, let container = textContainers.first else { return }
-        let characters = characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
-        storage.enumerateAttribute(.block, in: characters) { value, part, _ in
-            guard value != nil else { return }
-            var run = NSRange()
-            storage.attribute(.block, at: part.location, longestEffectiveRange: &run, in: NSRange(location: 0, length: storage.length))
-            let area = blockRect(of: run, width: container.size.width).offsetBy(dx: origin.x, dy: origin.y)
-            Theme.block.setFill()
-            NSBezierPath(roundedRect: area, xRadius: 10, yRadius: 10).fill()
-        }
-        storage.enumerateAttribute(.pill, in: characters) { value, part, _ in
-            guard let color = value as? NSColor else { return }
-            let run = glyphRange(forCharacterRange: part, actualCharacterRange: nil)
-            color.setFill()
-            enumerateEnclosingRects(forGlyphRange: run, withinSelectedGlyphRange: NSRange(location: NSNotFound, length: 0), in: container) { rect, _ in
-                let glyph = self.glyphIndex(for: NSPoint(x: rect.midX, y: rect.midY), in: container)
-                let baseline = self.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil).minY + self.location(forGlyphAt: glyph).y
-                let area = NSRect(x: rect.minX - 2, y: baseline - 16, width: rect.width + 4, height: 21).offsetBy(dx: origin.x, dy: origin.y)
-                NSBezierPath(roundedRect: area, xRadius: 5, yRadius: 5).fill()
-            }
-        }
-        super.drawBackground(forGlyphRange: glyphs, at: origin)
-        storage.enumerateAttribute(.rule, in: characters) { value, part, _ in
-            guard value != nil, active.location == NSNotFound || !active.contains(part.location) else { return }
-            let line = lineFragmentRect(forGlyphAt: glyphIndexForCharacter(at: part.location), effectiveRange: nil)
-            Theme.ring.withAlphaComponent(0.5).setFill()
-            NSRect(x: origin.x, y: origin.y + line.midY.rounded(), width: container.size.width, height: 1).fill()
-        }
-        storage.enumerateAttribute(.picture, in: characters) { value, range, _ in
-            guard let image = value as? NSImage else { return }
-            let last = glyphIndexForCharacter(at: NSMaxRange(range) - 1)
-            let used = lineFragmentUsedRect(forGlyphAt: last, effectiveRange: nil)
-            let size = MarkdownStyle.pictureSize(image, width: container.size.width)
-            let frame = NSRect(origin: NSPoint(x: origin.x, y: origin.y + used.maxY + 6), size: size)
-            NSGraphicsContext.saveGraphicsState()
-            NSBezierPath(roundedRect: frame, xRadius: 8, yRadius: 8).addClip()
-            image.draw(in: frame, from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
-            NSGraphicsContext.restoreGraphicsState()
-        }
-    }
-
-    private func blockRect(of run: NSRange, width: CGFloat) -> NSRect {
-        let first = glyphIndexForCharacter(at: run.location)
-        let last = glyphIndexForCharacter(at: NSMaxRange(run) - 1)
-        let (top, bottom) = (lineFragmentRect(forGlyphAt: first, effectiveRange: nil), lineFragmentRect(forGlyphAt: last, effectiveRange: nil))
-        return NSRect(x: 0, y: top.minY, width: width, height: bottom.maxY - top.minY)
-    }
-
-    override func drawGlyphs(forGlyphRange glyphs: NSRange, at origin: NSPoint) {
-        super.drawGlyphs(forGlyphRange: glyphs, at: origin)
-        guard let storage = textStorage else { return }
-        let characters = characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
-        storage.enumerateAttribute(.widget, in: characters) { value, range, _ in
-            guard let kind = (value as? Int).flatMap(Widget.init), revealedWidget?.location != range.location else { return }
-            draw(kind, in: widgetRect(at: range.location).offsetBy(dx: origin.x, dy: origin.y))
-        }
-        storage.enumerateAttribute(.date, in: characters) { value, range, _ in
-            guard let label = value as? FieldLabel, active.location == NSNotFound || !active.contains(range.location) else { return }
-            draw(label, at: range.location, origin: origin)
-        }
-    }
-
-    static var dateFont: NSFont { .systemFont(ofSize: 14, weight: .medium) }
-
-    static func dateWidth(_ label: FieldLabel) -> CGFloat { label.text.size(withAttributes: [.font: dateFont]).width.rounded(.up) + 25 }
-
-    private func draw(_ label: FieldLabel, at character: Int, origin: NSPoint) {
-        let glyph = glyphIndexForCharacter(at: character)
-        let line = lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
-        let place = location(forGlyphAt: glyph)
-        let (x, baseline) = (origin.x + line.minX + place.x + 6, origin.y + line.minY + place.y)
-        let color = label.quiet ? Theme.secondary : Theme.accent
-        let look = NSImage.SymbolConfiguration(pointSize: 12, weight: .medium).applying(.init(paletteColors: [color]))
-        if let icon = NSImage(systemSymbolName: label.symbol, accessibilityDescription: nil)?.withSymbolConfiguration(look) {
-            icon.draw(in: NSRect(x: x, y: baseline - 5 - icon.size.height / 2, width: icon.size.width, height: icon.size.height), from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
-        }
-        (label.text as NSString).draw(at: NSPoint(x: x + 19, y: baseline - Self.dateFont.ascender), withAttributes: [.font: Self.dateFont, .foregroundColor: color])
-    }
-
-    /// The circle itself, in the container's coordinates.
-    func widgetRect(at character: Int) -> NSRect {
-        let glyph = glyphIndexForCharacter(at: character)
-        let line = lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
-        let place = location(forGlyphAt: glyph)
-        let middle = line.minY + place.y - MarkdownStyle.size * 0.35
-        return NSRect(x: line.minX + place.x, y: middle - 9, width: 18, height: 18)
-    }
-
-    private func draw(_ kind: Widget, in rect: NSRect) {
-        switch kind {
-        case .bullet:
-            Theme.secondary.setFill()
-            NSBezierPath(ovalIn: NSRect(x: rect.minX + 6, y: rect.midY - 2.5, width: 5, height: 5)).fill()
-        case .open:
-            Theme.ring.setStroke()
-            let circle = NSBezierPath(ovalIn: rect.insetBy(dx: 0.75, dy: 0.75))
-            circle.lineWidth = 1.5
-            circle.stroke()
-        case .done:
-            Theme.secondary.setFill()
-            NSBezierPath(ovalIn: rect).fill()
-            Theme.content.setStroke()
-            let tick = NSBezierPath()
-            tick.move(to: NSPoint(x: rect.minX + 4.8, y: rect.midY + 0.3))
-            tick.line(to: NSPoint(x: rect.minX + 7.5, y: rect.midY + 3))
-            tick.line(to: NSPoint(x: rect.maxX - 4.6, y: rect.midY - 3))
-            (tick.lineWidth, tick.lineCapStyle, tick.lineJoinStyle) = (1.7, .round, .round)
-            tick.stroke()
-        }
-    }
-}
-
 final class MarkdownTextView: CaretTextView {
     var onOpen: (LinkTarget) -> Void = { _ in }
     var onAttach: (_ name: String, _ data: Data) -> Void = { _, _ in }
@@ -159,22 +39,14 @@ final class MarkdownTextView: CaretTextView {
     override func insertNewline(_ sender: Any?) {
         if let picked = slash.start.map({ _ in slash.items[slash.selected] }) { return insert(picked) }
         let (caret, line) = (selectedRange(), caretLine)
-        let content = content(of: line)
-        let column = caret.location - line.location
-        let lead = String(content.prefix { $0 == " " || $0 == "\t" })
         guard caret.length == 0 else { return super.insertNewline(sender) }
-        if isCode(line) { return insertText("\n" + (column >= lead.utf16.count ? lead : ""), replacementRange: caret) }
-        if content.hasPrefix(">"), column > 0 {
-            guard content.dropFirst().allSatisfy({ $0 == " " }) else { return insertText("\n> ", replacementRange: caret) }
-            return insertText("", replacementRange: NSRange(location: line.location, length: content.utf16.count))
-        }
-        guard let item = ListItem(content), column >= item.length else { return super.insertNewline(sender) }
-        if content.utf16.count == item.length {
-            // Return on an empty item goes one level up, and in the end leaves the list.
-            if !shiftListItem(right: false) { removeMarker(item, in: line) }
-        } else {
-            let next = item.next(lead: lead)
-            if item.number == nil { insertText("\n" + next, replacementRange: caret) } else { renumberList(adding: next) }
+        switch MarkdownEdit.afterReturn(in: content(of: line), column: caret.location - line.location, isCode: isCode(line)) {
+        case .plain: super.insertNewline(sender)
+        case .insert(let text): insertText(text, replacementRange: caret)
+        case .removeStart(let length): insertText("", replacementRange: NSRange(location: line.location, length: length))
+        // Return on an empty item goes one level up, and in the end leaves the list.
+        case .leaveItem(let item): if !shiftListItem(right: false) { removeMarker(item, in: line) }
+        case .newItem(let next, let isNumbered): if isNumbered { renumberList(adding: next) } else { insertText("\n" + next, replacementRange: caret) }
         }
     }
 
@@ -208,20 +80,9 @@ final class MarkdownTextView: CaretTextView {
 
     /// Moves the item under the text of the item above it, or back to the level of its parent.
     private func shiftListItem(right: Bool) -> Bool {
-        let text = characters
         let line = caretLine
         guard let item = ListItem(content(of: line)), right || item.indent > 0 else { return false }
-        var (indent, at) = (right ? item.indent : 0, line.location)
-        while at > 0 {
-            let above = text.lineRange(for: NSRange(location: at - 1, length: 0))
-            let content = content(of: above)
-            guard !content.isEmpty else { break }
-            if let other = ListItem(content), right ? other.indent <= item.indent : other.indent < item.indent {
-                if !right { indent = other.indent } else if other.indent == item.indent { indent = other.indent + other.bullet.utf16.count }
-                break
-            }
-            at = above.location
-        }
+        let indent = MarkdownEdit.indent(of: item, in: line, of: characters, shifted: right)
         guard indent != item.indent else { return right }
         replace(NSRange(location: line.location, length: item.indent), with: String(repeating: " ", count: indent))
         renumberList()
@@ -234,67 +95,17 @@ final class MarkdownTextView: CaretTextView {
     /// Corrects the numbers of the list around the caret. `added` starts a new item at the caret, in the same change,
     /// because laying the list out once for the new line and again for the numbers takes twice as long.
     private func renumberList(at location: Int? = nil, adding added: String? = nil) {
-        let text = characters
-        let line = text.lineRange(for: NSRange(location: location ?? selectedRange().location, length: 0))
-        /// Nil when the line is not part of the list; an item without a marker continues the one above it.
-        func read(_ line: NSRange) -> (range: NSRange, item: ListItem?)? {
-            var content = text.substring(with: line)
-            // Reading a string of AppKit letter by letter is several times slower.
-            content.makeContiguousUTF8()
-            if let item = ListItem(content) { return (line, item) }
-            return content.first == " " && content.contains { !$0.isWhitespace } ? (line, nil) : nil
-        }
-        guard let start = read(line) else { return }
-        var above: [(range: NSRange, item: ListItem?)] = []
-        var at = line.location
-        while at > 0, let found = read(text.lineRange(for: NSRange(location: at - 1, length: 0))) {
-            above.append(found)
-            at = found.range.location
-        }
-        var lines = above.reversed() + [start]
-        let new = added.flatMap { ListItem($0) }
-        let split = lines.count
-        if new != nil { lines.append((NSRange(location: NSMaxRange(line), length: 0), new)) }
-        at = NSMaxRange(line)
-        while at < text.length, let found = read(text.lineRange(for: NSRange(location: at, length: 0))) {
-            lines.append(found)
-            at = NSMaxRange(found.range)
-        }
-        var (places, texts, moved): ([NSRange], [String], [NSRange]) = ([], [], [])
         let caret = selectedRange()
-        var (shift, caretShift) = (0, 0)
-        for (i, value) in ListItem.renumber(lines.map(\.item)).enumerated() {
-            if i == split, let added, let new, let number = value ?? new.number {
-                let text = "\n" + added.prefix(new.indent) + new.numbered(number)
-                places.append(caret)
-                texts.append(text)
-                shift += text.utf16.count
-                caretShift += text.utf16.count
-                // Both halves of the split line, up to its new end.
-                moved.append(NSRange(location: caret.location + caretShift - text.utf16.count, length: NSMaxRange(line) - caret.location + text.utf16.count))
-                continue
-            }
-            guard let value, let item = lines[i].item, let old = item.number else { continue }
-            let (new, line) = (String(value), lines[i].range)
-            // Leading zeros stay out of this: "01." is one digit longer than its number.
-            let digits = item.bullet.utf16.count - 2
-            let grown = new.utf16.count - digits
-            places.append(NSRange(location: line.location + item.indent, length: digits))
-            texts.append(new)
-            if String(old).utf16.count != new.utf16.count { moved.append(NSRange(location: line.location + shift, length: line.length + grown)) }
-            shift += grown
-            if line.location < caret.location { caretShift += grown }
-        }
-        guard !places.isEmpty, let storage = textStorage else { return }
+        guard let storage = textStorage, let change = MarkdownEdit.renumber(characters, at: location ?? caret.location, caret: caret, adding: added) else { return }
         keepCaretInUndo(at: caret.location)
-        guard shouldChangeText(inRanges: places.map { NSValue(range: $0) }, replacementStrings: texts) else { return }
-        renumbered = moved
+        guard shouldChangeText(inRanges: change.places.map { NSValue(range: $0) }, replacementStrings: change.texts) else { return }
+        renumbered = change.moved
         storage.beginEditing()
-        for (place, text) in zip(places, texts).reversed() { storage.replaceCharacters(in: place, with: text) }
+        for (place, text) in zip(change.places, change.texts).reversed() { storage.replaceCharacters(in: place, with: text) }
         storage.endEditing()
         renumbered = nil
         didChangeText()
-        setSelectedRange(NSRange(location: caret.location + caretShift, length: 0))
+        setSelectedRange(NSRange(location: caret.location + change.caretShift, length: 0))
         keepCaretInUndo(at: selectedRange().location)
         if added != nil { scrollRangeToVisible(selectedRange()) }
     }
@@ -409,47 +220,15 @@ final class MarkdownTextView: CaretTextView {
     }
 
     func toggleCheckbox(inLineAt location: Int) {
-        let text = characters
-        let line = text.lineRange(for: NSRange(location: min(location, text.length), length: 0))
-        let content = text.substring(with: line)
-        if let found = content.firstMatch(of: #/^[ \t]*[-*+] \[([ xX/-])\] /#) {
-            let mark = NSRange(found.1.startIndex..<found.1.endIndex, in: content)
-            replace(NSRange(location: line.location + mark.location, length: 1), with: found.1 == " " || found.1 == "/" ? "x" : " ")
-        } else {
-            let bullet = content.firstMatch(of: #/^[ \t]*[-*+] /#)
-            let at = line.location + (bullet.map { ($0.0 as Substring).utf16.count } ?? content.prefix { $0 == " " || $0 == "\t" }.utf16.count)
-            replace(NSRange(location: at, length: 0), with: bullet == nil ? "- [ ] " : "[ ] ")
-        }
+        let change = MarkdownEdit.toggleCheckbox(in: characters, at: location)
+        replace(change.range, with: change.text)
     }
 
     /// Adds the mark around the selection or the word at the caret, or takes it away.
     func wrapSelection(in mark: String) {
-        let text = characters
-        let (caret, size) = (selectedRange(), mark.utf16.count)
-        var range = caret
-        if caret.length == 0 {
-            let letters = CharacterSet.alphanumerics
-            func isWord(_ at: Int) -> Bool { UnicodeScalar(text.character(at: at)).map(letters.contains) ?? true }
-            while range.location > 0, isWord(range.location - 1) { range = NSRange(location: range.location - 1, length: range.length + 1) }
-            while NSMaxRange(range) < text.length, isWord(NSMaxRange(range)) { range.length += 1 }
-        }
-        let inside = text.substring(with: range)
-        let outer = NSRange(location: range.location - size, length: range.length + 2 * size)
-        // "*" also touches the inside of "**", which is another mark.
-        func isMarked(_ range: NSRange) -> Bool {
-            guard range.location >= 0, NSMaxRange(range) <= text.length else { return false }
-            let found = text.substring(with: range)
-            return found.hasPrefix(mark) && found.hasSuffix(mark)
-        }
-        let longer = NSRange(location: outer.location - 1, length: outer.length + 2)
-        let isInBold = mark == "*" && isMarked(longer) && !isMarked(NSRange(location: outer.location - 2, length: outer.length + 4))
-        if isMarked(outer), !isInBold {
-            insertText(inside, replacementRange: outer)
-            setSelectedRange(NSRange(location: caret.location - size, length: caret.length))
-        } else {
-            insertText(mark + inside + mark, replacementRange: range)
-            setSelectedRange(NSRange(location: caret.location + size, length: caret.length))
-        }
+        let change = MarkdownEdit.wrap(selectedRange(), of: characters, in: mark)
+        insertText(change.text, replacementRange: change.range)
+        setSelectedRange(change.selection)
     }
 
     /// Keeps the caret where it was, unlike `insertText`.
