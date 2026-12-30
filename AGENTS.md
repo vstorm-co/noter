@@ -6,8 +6,8 @@ take precedence.
 ## What this is
 
 A fast, local-first notebook. Notes are plain `.md` files in a folder the user chooses. A Rust core holds the rules; the
-Mac app is SwiftUI with an AppKit text view (TextKit 1), the iPhone app the same with UIKit. Windows, Linux and Android come
-later. No web app.
+Mac app is SwiftUI with an AppKit text view (TextKit 1), the iPhone app the same with UIKit. The Windows and Linux app
+is Tauri 2 with CodeMirror 6. Android comes later. No web app.
 
 `docs/PLAN.md` is the only planning file: scope, data rules, design, milestones. Read the section you are changing.
 
@@ -17,6 +17,8 @@ later. No web app.
 |---|---|
 | `core/src/lib.rs` | `Noter`, the only entry point to the core; each method is a use case |
 | `core/src/{vault,parse,property,task,board,index,history,trash,merge,git}.rs` | one concern each; they do not use each other's storage |
+| `core/src/sync/` | encrypted sync, experimental; `docs/encrypted-sync.md` is its design, change both together |
+| `core/protocol`, `core/server` | messages between the core and the sync server; the server, which knows no key |
 | `core/src/bin/noter-mcp.rs` | MCP server for agents, built into the app; uses `Noter` like any other client |
 | `core/tests/` | behaviour through the public API, including a real Git remote |
 | `apple/Shared/NotesModel.swift`, `Document.swift` | both apps: the open folder and note, autosave, conflicts |
@@ -25,22 +27,31 @@ later. No web app.
 | `apple/Shared/BoardState.swift`, `Cards.swift`, `Tasks.swift`, `Events.swift`, `Reminders.swift` | both apps: boards, tasks, events, reminders |
 | `apple/iPhone/PhoneModel.swift`, `VaultStore.swift` | the iPhone app: screens on top of each other; the chosen folder and its bookmark |
 | `apple/iPhone/NoteEditor.swift`, `*Screen.swift` | the iPhone app: the editor and the screens |
+| `apple/Group`, `apple/iPhone/Filing.swift` | what the iPhone app and its extensions share: a snapshot for them, an inbox that the app files through the core. Extensions never open the notes |
+| `apple/Share`, `apple/Widgets` | the share menu; widgets and the Live Activity of a recording |
 | `apple/Mac/AppModel.swift` | the Mac app: places, panels, Git, terminal, file watching |
 | `apple/Mac/EditorView.swift`, `MarkdownTextView.swift`, `Caret.swift`, `SlashMenu.swift` | the editor |
 | `apple/Mac/Board.swift`, `BoardColumn.swift`, `BoardCard.swift`, `CardFields.swift`, `Today.swift` | boards and tasks |
-| `apple/Mac/CalendarView.swift`, `CalendarLayout.swift` | the calendar: screen, days and overlapping times |
-| `apple/Mac/Recorder.swift`, `AudioCapture.swift`, `RecordingBar.swift` | recording: states and silence, sound from the microphone and the Mac, the bar |
-| `apple/Mac/Transcriber.swift`, `SpeechPieces.swift`, `LocalSpeech.swift`, `SpeechServices.swift`, `Keychain.swift` | the contract for transcription, its three services and their keys |
-| `apple/Mac/Meetings.swift`, `Transcription.swift`, `Transcript.swift`, `RecordingSettings.swift` | recordings and transcripts in notes, waiting work, Markdown, settings |
+| `apple/Mac/CalendarView.swift`, `apple/Shared/CalendarLayout.swift` | the calendar: screen, days and overlapping times |
+| `apple/Shared/Recorder.swift`, `AudioCapture.swift`, `RecordingParts.swift`; `RecordingBar.swift` of each app | recording: states and silence, sound from the microphone and the Mac, the bar |
+| `apple/Shared/Transcriber.swift`, `SpeechPieces.swift`, `LocalSpeech.swift`, `SpeechServices.swift`, `Keychain.swift` | the contract for transcription, its three services and their keys |
+| `apple/Shared/Meetings.swift`, `Transcription.swift`, `Transcript.swift`; `RecordingSettings.swift` of each app | recordings and transcripts in notes, waiting work, Markdown, settings |
+| `apple/Mac/Files.swift`, `Export.swift` | files in folders and in notes, dropping them; PDF, Markdown and print |
+| `apple/Mac/Press.swift` | how buttons and menus answer to a press, swipes, widths of panes |
+| `apple/Shared/CodeColors.swift` | colours of code blocks |
 | `apple/Mac/QuickCapture.swift` | global shortcut, capture window, menu bar icon |
 | `apple/Mac/Properties.swift` | properties above a note, with suggestions |
-| `apple/Mac/GraphView.swift`, `GraphCanvas.swift`, `GraphLayout.swift` | the graph: screen, drawing, places of notes |
+| `apple/Mac/GraphView.swift`, `GraphCanvas.swift`, `apple/Shared/GraphLayout.swift`, `GraphDrawing.swift` | the graph: screen, drawing, places of notes |
 | `apple/Shared/Playback.swift`, `MeetingNotes.swift` | both apps: listening to recordings, notes made from calendar events |
 | `apple/Shared/Shortcuts.swift` | both apps: actions for Siri, Spotlight and the Shortcuts app |
 | `apple/Shared/Language.swift`, `Resources/pl.lproj` | text for the user |
 | `apple/Shared/Palette.swift`, `apple/Mac/Theme.swift`, `Settings.swift` | colours; glass; the settings page |
 | `apple/Mac/Welcome.swift` | the first screen and the first note |
 | `apple/Mac/MainView.swift`, `SidebarSection.swift` | the window, the sidebar, lists |
+| `desktop/src-tauri/src/commands.rs`, `desk.rs`, `policy.rs`, `windows.rs`, `quick.rs` | Windows and Linux: thin commands over `Noter`, the open folder, what may open, windows and tray, quick capture |
+| `desktop/src/model/`, `editor/`, `ui/` | Windows and Linux: state and saving, the CodeMirror editor, screens in Preact |
+| `desktop/src/api/contract.gen.ts` | types of the core for TypeScript, written by `cargo test` |
+| `desktop/tests/`, `desktop/e2e/` | logic, and the built pages with the real commands |
 | `apple/project.yml` | source of the Xcode project |
 | `apple/Generated`, `apple/*.xcodeproj`, `build`, `dist` | generated, never edited or committed |
 
@@ -53,7 +64,9 @@ scripts/build-phone.sh test                    # iPhone app in a simulator; DEVI
 CONFIGURATION=Release scripts/build-app.sh     # the app
 (cd core && cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked)
 uvx --with-requirements docs/requirements.txt mkdocs build --strict
-scripts/notices.py                             # after changing a dependency
+scripts/notices.py                             # after changing a dependency; `scripts/notices.py desktop` for desktop/
+(cd desktop && npm run check && npm test && npm run web:build && npm run e2e)
+(cd desktop/src-tauri && cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked)
 ```
 
 Try the app on a copy of notes: `open -n build/Build/Products/Release/Noter.app --args -vaultPath /path/to/copy`.

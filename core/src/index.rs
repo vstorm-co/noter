@@ -1,5 +1,9 @@
 //! A cache of the vault. It can be deleted at any time and is rebuilt from the files.
 
+mod related;
+
+pub use related::Passage;
+
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
     path::Path,
@@ -13,15 +17,16 @@ use crate::{
     parse::{self, Checkbox},
     property::{self, PropertyKind, STANDARD, TEMPLATE_FOR},
     text::fold,
-    vault::{Entry, TEMPLATES, is_note, stem},
+    vault::{ATTACHMENTS, Entry, TEMPLATES, is_note, stem},
 };
 
-const SCHEMA_VERSION: i64 = 6;
+const SCHEMA_VERSION: i64 = 7;
 const PREVIEW_CHARS: usize = 140;
 /// Values of one property worth offering.
 const SUGGESTED_VALUES: usize = 50;
 
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct NoteSummary {
     pub path: String,
     pub title: String,
@@ -34,28 +39,40 @@ pub struct NoteSummary {
     pub board: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct TagCount {
     pub tag: String,
     pub notes: u32,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Backlink {
     pub path: String,
     pub title: String,
     pub sentence: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct DatedTask {
     pub path: String,
     pub title: String,
     pub task: Checkbox,
 }
 
-/// A property that notes use, or that Noter offers before they do.
+/// A file in the vault that is not a note.
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct VaultFile {
+    pub path: String,
+    pub modified_ms: i64,
+    pub size: u64,
+}
+
+/// A property that notes use, or that Noter offers before they do.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct KnownProperty {
     pub name: String,
     pub kind: PropertyKind,
@@ -149,6 +166,13 @@ fn is_attachment(target: &str) -> bool {
         && extension.bytes().all(|b| b.is_ascii_alphanumeric())
 }
 
+/// Files that a note shows instead of only naming them.
+pub fn is_shown(path: &str) -> bool {
+    const SHOWN: [&str; 13] =
+        ["png", "jpg", "jpeg", "gif", "heic", "webp", "tiff", "pdf", "m4a", "mp3", "wav", "aac", "flac"];
+    path.rsplit_once('.').is_some_and(|(_, extension)| SHOWN.iter().any(|s| s.eq_ignore_ascii_case(extension)))
+}
+
 pub fn is_template(path: &str) -> bool {
     path.strip_prefix(TEMPLATES).is_some_and(|rest| rest.starts_with('/'))
 }
@@ -178,6 +202,7 @@ impl Index {
             db.execute_batch(
                 "DROP TABLE IF EXISTS words; DROP TABLE IF EXISTS search; DROP TABLE IF EXISTS tags;
                  DROP TABLE IF EXISTS links; DROP TABLE IF EXISTS tasks; DROP TABLE IF EXISTS properties; DROP TABLE IF EXISTS files;
+                 DROP TABLE IF EXISTS picture_text; DROP TABLE IF EXISTS pictures;
                  CREATE TABLE files(id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE, key TEXT NOT NULL,
                      modified_ms INTEGER NOT NULL, size INTEGER NOT NULL, text TEXT, preview TEXT NOT NULL,
                      board INTEGER NOT NULL);
@@ -197,7 +222,10 @@ impl Index {
                  CREATE INDEX tasks_file ON tasks(file);
                  CREATE TABLE properties(file INTEGER NOT NULL REFERENCES files(id) ON DELETE CASCADE,
                      name TEXT NOT NULL, kind INTEGER NOT NULL, value TEXT);
-                 CREATE INDEX properties_file ON properties(file);",
+                 CREATE INDEX properties_file ON properties(file);
+                 CREATE TABLE pictures(id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE,
+                     modified_ms INTEGER NOT NULL, size INTEGER NOT NULL);
+                 CREATE VIRTUAL TABLE picture_text USING fts5(body, tokenize = 'unicode61 remove_diacritics 0');",
             )?;
             db.pragma_update(None, "user_version", SCHEMA_VERSION)?;
         }
@@ -332,21 +360,33 @@ impl Index {
         self.summaries("SELECT id FROM files WHERE lower(path) LIKE '%.md' ORDER BY modified_ms DESC, path", [])
     }
 
+    pub fn files(&self) -> Result<Vec<VaultFile>> {
+        let mut query = self.db.prepare(
+            "SELECT path, modified_ms, size FROM files WHERE lower(path) NOT LIKE '%.md' AND path NOT LIKE ?1 || '/%'
+             ORDER BY modified_ms DESC, path",
+        )?;
+        let rows = query.query_map([ATTACHMENTS], |r| {
+            Ok(VaultFile { path: r.get(0)?, modified_ms: r.get(1)?, size: r.get::<_, i64>(2)? as u64 })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
     pub fn tags(&self) -> Result<Vec<TagCount>> {
         let mut query = self.db.prepare("SELECT min(tag), count(DISTINCT file) FROM tags GROUP BY key ORDER BY key")?;
         let rows = query.query_map([], |r| Ok(TagCount { tag: r.get(0)?, notes: r.get(1)? }))?;
         Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
-    /// Words match by prefix; `#tag` limits the result to that tag and the ones below it.
+    /// Words match by prefix, in notes and then in their pictures; `#tag` limits the result to that tag and the ones below it.
     pub fn search(&self, input: &str, limit: u32) -> Result<Vec<NoteSummary>> {
-        let (mut groups, mut tags) = (Vec::new(), Vec::new());
+        let (mut groups, mut tags, mut words) = (Vec::new(), Vec::new(), Vec::new());
         for part in input.split_whitespace() {
             match part.strip_prefix('#') {
                 Some(tag) if !tag.is_empty() => tags.push(fold(tag)),
                 _ => {
                     for word in fold(part).split(|c: char| !c.is_alphanumeric()).filter(|w| !w.is_empty()) {
                         groups.push(self.word_group(word)?);
+                        words.push(word.to_owned());
                     }
                 }
             }
@@ -368,7 +408,15 @@ impl Index {
             "SELECT files.id FROM search JOIN files ON files.id = search.rowid
              WHERE search MATCH ?3 AND {HAS_TAGS} ORDER BY bm25(search, 10.0, 1.0), files.modified_ms DESC LIMIT ?2"
         );
-        self.summaries(&sql, params![tags_json, limit, groups.join(" AND ")])
+        let mut found = self.summaries(&sql, params![tags_json, limit, groups.join(" AND ")])?;
+        let room = (limit as usize).saturating_sub(found.len());
+        // A tag belongs to a note, not to what its pictures show.
+        if tags.is_empty() && room > 0 {
+            let shown = self.notes_with_pictures(&words, limit as usize)?;
+            let new: Vec<_> = shown.into_iter().filter(|note| found.iter().all(|f| f.path != note.path)).collect();
+            found.extend(new.into_iter().take(room));
+        }
+        Ok(found)
     }
 
     /// The word itself, or the closest words in the vault when nothing starts with it.
@@ -516,6 +564,13 @@ impl Index {
         let order = |name: &str| STANDARD.iter().position(|(n, _)| *n == name).unwrap_or(STANDARD.len());
         known.sort_by(|a, b| b.notes.cmp(&a.notes).then_with(|| order(&a.name).cmp(&order(&b.name))));
         Ok(known)
+    }
+
+    /// All values of one property.
+    pub fn values_of(&self, name: &str) -> Result<Vec<String>> {
+        let mut query = self.db.prepare("SELECT value FROM properties WHERE name = ?1 AND value IS NOT NULL")?;
+        let rows = query.query_map([name], |r| r.get(0))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
     /// Folder and template, for every folder that has one. The main folder is empty text.

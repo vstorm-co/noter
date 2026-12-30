@@ -47,7 +47,7 @@ private struct PlaybackControls: View {
                     }
                     .pickerStyle(.inline).labelsHidden()
                 } label: { Text(Playback.name(of: playback.rate)).font(.system(size: 13, weight: .medium)).frame(minWidth: 40, minHeight: 34).contentShape(Rectangle()) }
-                    .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).fixedSize().help(tr("Speed")).accessibilityLabel(tr("Speed"))
+                    .menuStyle(.button).buttonStyle(.icon).menuIndicator(.hidden).fixedSize().help(tr("Speed")).accessibilityLabel(tr("Speed"))
                 IconButton(symbol: "xmark", label: tr("Close the recording")) { playback.close() }
             }
         }

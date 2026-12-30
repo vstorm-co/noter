@@ -8,7 +8,7 @@ The calendar shows tasks with a date next to the events from your Mac. Open it f
 | Move between days | ⌘← and ⌘→; ⌘T returns to today |
 | Add a task | Double-click an hour or a day, write, press Return |
 | Choose another day or hour | Write it: "Call Ola tomorrow 9:30" |
-| Move a task to another day | Drag it |
+| Move a task to another day or hour | Drag it. Above the hours it is for the whole day; in the month it keeps its hour |
 | Complete a task | Click its circle; **Undo** appears for a few seconds |
 | Open the note with a task | Click the task |
 

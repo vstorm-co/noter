@@ -41,7 +41,10 @@ extension NoteSummary {
 }
 
 extension Version {
-    var when: String { Date(timeIntervalSince1970: Double(savedAtMs) / 1000).formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: Language.current.locale)) }
+    private var date: Date { Date(timeIntervalSince1970: Double(savedAtMs) / 1000) }
+    var day: Date { Calendar.current.startOfDay(for: date) }
+    var hour: String { date.formatted(Date.FormatStyle(date: .omitted, time: .shortened, locale: Language.current.locale)) }
+    var when: String { date.formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: Language.current.locale)) }
 }
 
 extension VersionReason {

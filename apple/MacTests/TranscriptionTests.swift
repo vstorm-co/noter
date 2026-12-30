@@ -202,7 +202,7 @@ nonisolated private struct FakeEngine: SpeechEngine {
     }
 
     @Test func aSummaryIsReadOnlyWhenItIsComplete() async throws {
-        func summary(_ body: String) -> OpenAISummary { OpenAISummary(key: "sk-test", requests: SpeechRequests(service: .openAI, session: Stub.prepare([.init(body: body)]))) }
+        func summary(_ body: String) -> SummaryWriter { SummaryWriter(model: OpenAILanguage(key: "sk-test", requests: SpeechRequests(service: .openAI, session: Stub.prepare([.init(body: body)])))) }
         let speeches = [Speech(start: 0, end: 1, text: "Hello", speaker: .me)]
         let done = #"{"status":"completed","output":[{"type":"reasoning"},{"type":"message","content":[{"type":"output_text","text":"{\"summary\":\"S\",\"next_steps\":[\"N\"]}"}]}]}"#
         #expect(try await summary(done)(speeches) == MeetingSummary(text: "S", nextSteps: ["N"]))

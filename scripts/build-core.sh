@@ -11,7 +11,7 @@ rm -rf "$out" && mkdir -p "$out/headers"
 set --
 for target in $targets; do
   # Swift links the static library; the dynamic one is only for other systems.
-  cargo rustc --release --lib --crate-type staticlib --target "$target"
+  cargo rustc --release -p noter-core --lib --crate-type staticlib --target "$target"
   library="target/$target/release/libnoter_core.a"
   set -- "$@" -library "$library" -headers "$out/headers"
 done

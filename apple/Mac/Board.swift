@@ -131,6 +131,7 @@ struct BoardView: View {
             }
         }
         .place(.board, in: state, space: Self.space)
+        .onGeometryChange(for: CGPoint.self) { $0.frame(in: .global).origin } action: { state.origin = $0 }
         .coordinateSpace(.named(Self.space))
         .overlay(alignment: .topLeading) { if let drag = state.drag { LiftedView(state: state, drag: drag) } }
         .gesture(dragging)
@@ -165,7 +166,7 @@ struct BoardView: View {
                     Label(tr("Add column"), systemImage: "plus").font(.system(size: 13)).foregroundStyle(Color(\.secondary))
                         .padding(.horizontal, 12).frame(height: 38).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.press)
             }
         }
         .frame(width: 200, alignment: .leading)
@@ -218,11 +219,5 @@ private struct LiftedView: View {
         .shadow(color: .black.opacity(drag.landed ? 0 : 0.18), radius: 14, y: 6)
         .offset(x: drag.start.minX + state.offset.width, y: drag.start.minY + state.offset.height)
         .allowsHitTesting(false).accessibilityHidden(true)
-    }
-}
-
-extension View {
-    func place(_ spot: BoardSpot, in state: BoardState, space: String) -> some View {
-        onGeometryChange(for: CGRect.self) { $0.frame(in: .named(space)) } action: { state.frames[spot] = $0 }
     }
 }

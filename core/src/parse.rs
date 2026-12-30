@@ -6,7 +6,8 @@ use regex::Regex;
 
 use crate::property::{self, Property};
 
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Checkbox {
     pub line: u32,
     pub text: String,

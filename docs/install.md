@@ -31,4 +31,4 @@ There is an [iPhone app](iphone.md), but no download yet. You can [build it](dev
 
 ## Windows and Linux
 
-There are no apps for these systems yet. The shared core is tested on Windows and Linux with every change.
+There is a [first version](desktop.md), but no download yet. You can [build it](develop/building.md#windows-and-linux).

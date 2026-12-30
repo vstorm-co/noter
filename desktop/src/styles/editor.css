@@ -1,0 +1,693 @@
+.paper .column {
+  padding-bottom: 0;
+}
+
+.paper {
+  display: flex;
+  flex-direction: column;
+}
+
+.below {
+  flex: 1 0 30vh;
+  cursor: text;
+}
+
+.title {
+  font-size: calc(30px * var(--scale));
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.02em;
+}
+
+/* Properties */
+
+.properties {
+  margin-top: 14px;
+  font-size: 13px;
+}
+
+.properties.summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  max-width: 100%;
+  padding: 4px 0;
+  border-radius: 8px;
+  color: var(--secondary);
+}
+
+.properties.summary > span:not(.pill) {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.properties.summary > .icon {
+  opacity: 0;
+}
+
+.properties.summary:hover > .icon {
+  opacity: 1;
+}
+
+.properties.open,
+.properties.broken {
+  padding: 8px 8px 8px 14px;
+  border-radius: 12px;
+  background: var(--block);
+}
+
+.properties.broken {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.properties.yaml textarea {
+  padding: 6px 0;
+  font: 13px/1.55 var(--mono);
+}
+
+.property {
+  position: relative;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 30px;
+}
+
+.property-name {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  width: 128px;
+  height: 30px;
+  color: var(--secondary);
+}
+
+.property-name > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.property-name input {
+  width: 100%;
+}
+
+.property-value {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 6px;
+  min-width: 0;
+  min-height: 30px;
+}
+
+.property-value > input {
+  flex: 1;
+  min-width: 70px;
+  height: 26px;
+}
+
+.property-value > input[type="date"] {
+  flex: none;
+  /* Engines leave a space before the first digit. */
+  margin-left: -3px;
+}
+
+.property-value pre {
+  overflow: hidden;
+  color: var(--secondary);
+  font: 12.5px/1.5 var(--mono);
+  white-space: pre-wrap;
+}
+
+.property > .icon-button {
+  margin-top: 2px;
+  opacity: 0;
+}
+
+.property:is(:hover, :focus-within) > .icon-button {
+  opacity: 1;
+}
+
+.value {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+
+.value .icon {
+  opacity: 0.45;
+}
+
+.value:hover .icon {
+  opacity: 1;
+}
+
+.offered {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  width: 100%;
+  padding: 2px 0 6px;
+}
+
+/* Over the page: when the field loses the keyboard, what is below must not move away from under a click. */
+.offered.floating {
+  position: absolute;
+  top: 100%;
+  left: 128px;
+  z-index: 4;
+  width: auto;
+  max-width: calc(100% - 128px);
+  padding: 7px;
+  border-radius: 12px;
+  background: var(--content);
+}
+
+.offered button:hover .pill {
+  background: color-mix(in srgb, var(--text) 13%, transparent);
+  color: var(--text);
+}
+
+.line-of {
+  display: flex;
+  align-items: center;
+  height: 30px;
+}
+
+.line-of input {
+  flex: 1;
+}
+
+.property-actions {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 30px;
+}
+
+.property-actions > button:not(.icon-button) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 26px;
+  padding: 0 8px;
+  border-radius: 8px;
+  color: var(--secondary);
+}
+
+.property-actions > button:first-child {
+  margin-left: -8px;
+}
+
+.property-actions > button:hover {
+  color: var(--text);
+}
+
+/* Notes that link here */
+
+.backlinks {
+  margin-top: 40px;
+  padding-top: 18px;
+  border-top: 1px solid var(--line);
+}
+
+.backlinks h3 {
+  margin-bottom: 6px;
+  color: var(--secondary);
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.backlinks button {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: calc(100% + 20px);
+  margin: 0 -10px;
+  padding: 8px 10px;
+  border-radius: 10px;
+}
+
+.backlinks button:hover {
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+}
+
+.backlinks strong {
+  font-weight: 600;
+}
+
+.backlinks span {
+  color: var(--secondary);
+  overflow-wrap: anywhere;
+}
+
+/* Text of a note. The space of lines is padding, because the editor does not measure margins. */
+
+.editor {
+  margin-top: 14px;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.editor .cm-editor.cm-focused {
+  outline: none;
+}
+
+.editor .cm-scroller {
+  overflow: visible;
+  font-family: var(--font);
+  font-size: calc(16px * var(--scale));
+  line-height: calc(26px * var(--scale));
+}
+
+.editor .cm-content {
+  min-width: 0;
+  padding: 0;
+  caret-color: var(--accent);
+}
+
+.editor .cm-line {
+  padding: 0;
+  overflow-wrap: anywhere;
+}
+
+.editor .cm-content ::selection,
+.editor .cm-line::selection {
+  background: color-mix(in srgb, var(--accent) 24%, transparent);
+}
+
+.editor .md-blank {
+  line-height: calc(14px * var(--scale));
+}
+
+.editor .md-blank.md-active {
+  line-height: calc(26px * var(--scale));
+}
+
+.md-h1,
+.md-h2,
+.md-h3 {
+  font-weight: 600;
+}
+
+.editor .md-h1 {
+  padding: 14px 0 7px;
+  font-size: calc(22px * var(--scale));
+  line-height: calc(30px * var(--scale));
+}
+
+.editor .md-h2 {
+  padding: 14px 0 7px;
+  font-size: calc(18px * var(--scale));
+  line-height: calc(26px * var(--scale));
+}
+
+.editor .md-h3 {
+  padding: 14px 0 7px;
+  font-size: calc(16px * var(--scale));
+  line-height: calc(24px * var(--scale));
+}
+
+.editor .md-apart {
+  padding-bottom: 0;
+}
+
+.editor .cm-line:first-child:is(.md-h1, .md-h2, .md-h3) {
+  padding-top: 4px;
+}
+
+.md-bold {
+  font-weight: 600;
+}
+
+.md-italic {
+  font-style: italic;
+}
+
+.md-strike {
+  text-decoration: line-through;
+}
+
+.md-finished {
+  color: var(--secondary);
+  text-decoration: line-through;
+  text-decoration-color: var(--ring);
+}
+
+.md-sign,
+.md-number {
+  color: var(--secondary);
+}
+
+.md-inline-code {
+  padding: 2px 5px;
+  border-radius: 5px;
+  background: var(--selection);
+  font-family: var(--mono);
+  font-size: 0.86em;
+}
+
+.md-mark {
+  padding: 2px 3px;
+  border-radius: 4px;
+  background: var(--added);
+}
+
+.md-tag,
+.md-link {
+  color: var(--accent);
+}
+
+.md-link {
+  cursor: pointer;
+}
+
+.md-active .md-link {
+  cursor: text;
+}
+
+.md-link:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.md-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--accent);
+  font-size: 0.875em;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.md-label .icon {
+  align-self: center;
+}
+
+.md-field {
+  color: var(--accent);
+}
+
+.quiet:is(.md-label, .md-field) {
+  color: var(--secondary);
+}
+
+/* Lists: the sign hangs before the text, so a wrapped line starts under its first word. */
+
+.editor .md-item {
+  --step: calc(var(--lead) * 0.6em + 29px);
+
+  padding-left: var(--step);
+  text-indent: calc(var(--step) * -1);
+}
+
+.md-item > *,
+.md-item .md-widget {
+  text-indent: 0;
+}
+
+.md-lead {
+  display: inline-block;
+  width: calc(var(--lead) * 0.6em);
+  overflow: hidden;
+  vertical-align: top;
+  white-space: pre;
+}
+
+.md-number {
+  display: inline-block;
+  min-width: 29px;
+  font-variant-numeric: tabular-nums;
+  white-space: pre;
+}
+
+.md-widget {
+  display: inline-block;
+  width: 29px;
+}
+
+.md-widget .tick {
+  vertical-align: -3px;
+  cursor: pointer;
+}
+
+.md-bullet::before {
+  content: "";
+  display: inline-block;
+  width: 5px;
+  height: 5px;
+  margin-left: 6px;
+  border-radius: 50%;
+  background: var(--secondary);
+  vertical-align: 3px;
+}
+
+.md-lead-0 { --lead: 0; }
+.md-lead-1 { --lead: 1; }
+.md-lead-2 { --lead: 2; }
+.md-lead-3 { --lead: 3; }
+.md-lead-4 { --lead: 4; }
+.md-lead-5 { --lead: 5; }
+.md-lead-6 { --lead: 6; }
+.md-lead-7 { --lead: 7; }
+.md-lead-8 { --lead: 8; }
+.md-lead-9 { --lead: 9; }
+.md-lead-10 { --lead: 10; }
+.md-lead-11 { --lead: 11; }
+.md-lead-12 { --lead: 12; }
+.md-lead-13 { --lead: 13; }
+.md-lead-14 { --lead: 14; }
+.md-lead-15 { --lead: 15; }
+.md-lead-16 { --lead: 16; }
+.md-lead-17 { --lead: 17; }
+.md-lead-18 { --lead: 18; }
+.md-lead-19 { --lead: 19; }
+.md-lead-20 { --lead: 20; }
+.md-lead-21 { --lead: 21; }
+.md-lead-22 { --lead: 22; }
+.md-lead-23 { --lead: 23; }
+.md-lead-24 { --lead: 24; }
+
+/* Blocks */
+
+.editor .md-code {
+  padding: 0 16px;
+  background: var(--block);
+  font-family: var(--mono);
+  font-size: calc(13.5px * var(--scale));
+  line-height: calc(22px * var(--scale));
+  white-space: break-spaces;
+  tab-size: 4;
+}
+
+.editor .md-fence-start,
+.editor .md-fence-end {
+  min-height: 13px;
+  line-height: 13px;
+}
+
+.editor .md-fence-start {
+  border-radius: 12px 12px 0 0;
+}
+
+.editor .md-fence-end {
+  border-radius: 0 0 12px 12px;
+}
+
+.editor .md-active:is(.md-fence-start, .md-fence-end) {
+  line-height: calc(22px * var(--scale));
+}
+
+.editor .md-quote {
+  padding: 0 16px;
+  background: var(--block);
+  font-size: calc(15.5px * var(--scale));
+  line-height: calc(24px * var(--scale));
+}
+
+.editor .md-quote-start {
+  padding-top: 13px;
+  border-radius: 12px 12px 0 0;
+}
+
+.editor .md-quote-end {
+  padding-bottom: 13px;
+  border-radius: 0 0 12px 12px;
+}
+
+.editor .md-quote-start.md-quote-end {
+  border-radius: 12px;
+}
+
+.editor .md-table {
+  font-family: var(--mono);
+  font-size: calc(13.5px * var(--scale));
+  line-height: calc(24px * var(--scale));
+}
+
+.editor .md-rule:not(.md-active) {
+  background: linear-gradient(var(--line), var(--line)) center / 100% 1px no-repeat;
+}
+
+.md-picture {
+  display: block;
+  text-indent: 0;
+}
+
+.md-picture img {
+  display: block;
+  max-width: min(100%, 580px);
+  max-height: 460px;
+  margin: 7px 0 14px;
+  border-radius: 12px;
+}
+
+/* Menu after "/" and "[[" */
+
+.cm-tooltip.insert-menu {
+  z-index: 8;
+  width: 290px;
+  max-height: 300px;
+  padding: 6px;
+  overflow-y: auto;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--content);
+  color: var(--text);
+}
+
+:root[data-theme="dark"] .cm-tooltip.insert-menu {
+  border-color: #38393e;
+  background: var(--block);
+}
+
+.insert-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  padding: 0 10px;
+  border-radius: 9px;
+}
+
+.insert-row .icon,
+.insert-row .detail {
+  color: var(--secondary);
+}
+
+.insert-row .title {
+  flex: 1;
+  overflow: hidden;
+  font-size: 13.5px;
+  font-weight: 400;
+  line-height: 1.4;
+  letter-spacing: 0;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.insert-row .detail {
+  font-size: 12px;
+}
+
+.insert-row[aria-selected="true"] {
+  background: color-mix(in srgb, var(--text) 10%, transparent);
+}
+
+/* Find in the note */
+
+.editor .cm-panels {
+  z-index: 2;
+  background: none;
+  color: var(--text);
+}
+
+.editor .cm-panels-top {
+  position: sticky !important;
+  top: 54px !important;
+  border: 0;
+}
+
+.editor .cm-search {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 14px;
+  padding: 8px 38px 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--block);
+  box-shadow: var(--shadow-small);
+  font: 12.5px/1.4 var(--font);
+}
+
+.editor .cm-search br {
+  display: block;
+  flex-basis: 100%;
+}
+
+.editor .cm-search :is(input, button, label) {
+  margin: 0;
+}
+
+.editor .cm-search .cm-textfield {
+  width: 190px;
+  height: 28px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--content);
+  font-size: 13px;
+}
+
+.editor .cm-search .cm-button {
+  height: 26px;
+  padding: 0 9px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--selection);
+  font-size: 12.5px;
+}
+
+.editor .cm-search label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--secondary);
+  font-size: 12px;
+}
+
+.editor .cm-search [name="close"] {
+  position: absolute;
+  top: 9px;
+  right: 10px;
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  color: var(--secondary);
+  font-size: 18px;
+  text-align: center;
+}
+
+.editor .cm-searchMatch {
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+}
+
+.editor .cm-searchMatch-selected {
+  background: color-mix(in srgb, var(--accent) 40%, transparent);
+}

@@ -25,10 +25,12 @@ pattern!(STATUS, r"^(\s*[-*+] \[)[ xX/-]\]");
 pattern!(BLOCK, r"\s+\^[A-Za-z0-9-]+\s*$");
 // What names one line or task and must not appear twice.
 pattern!(IDENTITY, r"\s*(?:🆔|⛔)\u{FE0F}?\s*[A-Za-z0-9_-]+(?:\s*,\s*[A-Za-z0-9_-]+)*");
+pattern!(HOUR, r"\s*🕒\u{FE0F}?\s*\d{1,2}:\d{2}");
 pattern!(TIME, r"^\d{1,2}:\d{2}$");
 
 /// One edit of a note's lines, kept so that it can be undone.
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct TaskChange {
     pub path: String,
     /// First changed line, counted from 0 in the file.
@@ -40,7 +42,8 @@ pub struct TaskChange {
 }
 
 /// A task to be written.
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct QuickTask {
     pub text: String,
     pub due: String,
@@ -48,7 +51,8 @@ pub struct QuickTask {
 }
 
 /// What a typed phrase such as "Send offer tomorrow 15:00" says. The caller decides what a missing date means.
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct QuickPhrase {
     pub text: String,
     pub due: Option<String>,
@@ -75,8 +79,25 @@ pub fn completed(task: &Checkbox, today: Date) -> Result<Vec<String>> {
     Ok(lines)
 }
 
+/// A task without a date gets one.
 pub fn moved(task: &Checkbox, to: Date) -> String {
+    let source = &task.source;
+    if !DUE.is_match(source) {
+        // A name for links has to stay at the end.
+        let end = BLOCK.find(source).map_or(source.trim_end().len(), |id| id.start());
+        return format!("{} 📅 {to}{}", &source[..end], &source[end..]);
+    }
     DUE.replace(&task.source, format!("${{1}}{to}")).into_owned()
+}
+
+/// The task on another day and at another hour, or at none.
+pub fn scheduled(task: &Checkbox, to: Date, time: Option<&str>) -> String {
+    let line = moved(task, to);
+    let line = HOUR.replace_all(&line, "");
+    let Some(time) = time else { return line.into_owned() };
+    // Next to the date, where the format of the plugins has it.
+    let end = DUE.find(&line).map_or(line.len(), |date| date.end());
+    format!("{} 🕒 {time}{}", &line[..end], &line[end..])
 }
 
 pub fn repeat_rule(content: &str) -> Option<String> {
@@ -235,9 +256,9 @@ pub fn line_end(text: &str) -> &'static str {
     if text.contains("\r\n") { "\r\n" } else { "\n" }
 }
 
-/// The dated task on that line, if the line is still what the caller saw.
+/// The task on that line, if the line is still what the caller saw.
 pub fn find(text: &str, line: u32, source: &str) -> Option<Checkbox> {
-    parse::parse(text).tasks.into_iter().find(|t| t.line == line && t.source == source && t.due.is_some())
+    parse::parse(text).tasks.into_iter().find(|t| t.line == line && t.source == source)
 }
 
 #[cfg(test)]
@@ -336,6 +357,21 @@ mod tests {
     fn moving_changes_only_the_due_date() {
         let task = &parse::parse("- [ ] Umowa z 2026-12-01 🛫 2026-12-20 📅 2026-12-29 🕒 15:00").tasks[0];
         assert_eq!(moved(task, day("2027-01-04")), "- [ ] Umowa z 2026-12-01 🛫 2026-12-20 📅 2027-01-04 🕒 15:00");
+    }
+
+    #[test]
+    fn an_hour_is_added_changed_and_taken_away() {
+        let schedule = |line: &str, time| scheduled(&parse::parse(line).tasks[0], day("2027-01-04"), time);
+        assert_eq!(
+            schedule("- [ ] Umowa 📅 2026-12-29 #dom", Some("09:30")),
+            "- [ ] Umowa 📅 2027-01-04 🕒 09:30 #dom"
+        );
+        assert_eq!(
+            schedule("- [ ] Umowa 📅 2026-12-29 🕒 15:00 ➕ 2026-12-01", Some("09:30")),
+            "- [ ] Umowa 📅 2027-01-04 🕒 09:30 ➕ 2026-12-01"
+        );
+        assert_eq!(schedule("- [ ] Umowa ^x", Some("09:30")), "- [ ] Umowa 📅 2027-01-04 🕒 09:30 ^x");
+        assert_eq!(schedule("- [ ] Umowa 🕒 15:00 📅 2026-12-29 ^x", None), "- [ ] Umowa 📅 2027-01-04 ^x");
     }
 
     #[test]

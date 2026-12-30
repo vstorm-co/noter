@@ -50,7 +50,7 @@ struct GraphView: View {
             if let around = model.graphAround {
                 VStack(alignment: .leading, spacing: 1) {
                     Text(AppModel.title(of: around)).font(.system(size: 22, weight: .bold)).tracking(-0.4).lineLimit(1)
-                    Button(tr("Show all notes")) { model.graphAround = nil }.buttonStyle(.plain).font(.system(size: 12.5)).foregroundStyle(Color(\.accent))
+                    Button(tr("Show all notes")) { model.graphAround = nil }.buttonStyle(.press).font(.system(size: 12.5)).foregroundStyle(Color(\.accent))
                 }
             } else {
                 Text(SidebarPart.graph.name).font(.system(size: 22, weight: .bold)).tracking(-0.4)

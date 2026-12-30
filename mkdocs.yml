@@ -61,11 +61,14 @@ nav:
   - Use Noter:
       - Install: install.md
       - iPhone and iCloud: iphone.md
+      - Windows and Linux: desktop.md
       - Write: writing.md
       - Today and tasks: today.md
       - Calendar: calendar.md
       - Recording: recording.md
       - Organise and find: organising.md
+      - Ask and AI: ai.md
+      - Import from Apple Notes: import.md
       - Boards: boards.md
       - History, trash and conflicts: safety.md
       - Sync with Git: git-sync.md
@@ -76,4 +79,5 @@ nav:
   - Develop:
       - Build from source: develop/building.md
       - Architecture: develop/architecture.md
+      - Encrypted sync (experimental): encrypted-sync.md
       - Releases and signing: develop/releasing.md

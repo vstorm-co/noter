@@ -29,7 +29,9 @@ import UIKit
 
     /// Types like the keyboard: the delegate is asked first.
     private func type(_ keys: String, in view: NoteTextView) {
-        for key in keys where view.delegate?.textView?(view, shouldChangeTextIn: view.selectedRange, replacementText: String(key)) != false { view.insertText(String(key)) }
+        for key in keys {
+            if view.delegate?.textView?(view, shouldChangeTextIn: view.selectedRange, replacementText: String(key)) != false { view.insertText(String(key)) }
+        }
     }
 
     private func delete(in view: NoteTextView) {
@@ -64,6 +66,94 @@ import UIKit
         let link = layout.boundingRect(forGlyphRange: glyphs, in: coordinator.engine.container).offsetBy(dx: inset.left, dy: inset.top)
         guard case .link(let target) = view.hit(at: CGPoint(x: link.midX, y: link.midY)) else { Issue.record("no link under the finger"); return }
         #expect(target.name == "Plan" && target.wiki)
+    }
+
+    @Test func aPictureTakesNoMoreRoomThanItIsDrawnIn() throws {
+        let (view, coordinator, window) = try editor("")
+        defer { window.isHidden = true }
+        let image = UIGraphicsImageRenderer(size: CGSize(width: 580, height: 400)).image { $0.fill(CGRect(x: 0, y: 0, width: 580, height: 400)) }
+        coordinator.engine.picture = { _, _ in image }
+        coordinator.show("![[a.png]]\ndalej\n", of: Document(path: "b.md", text: ""))
+        for width in [390.0, 600] {
+            view.frame.size.width = width
+            view.layoutIfNeeded()
+            let layout = coordinator.engine.layout
+            let next = layout.lineFragmentRect(forGlyphAt: layout.glyphIndexForCharacter(at: 12), effectiveRange: nil).minY
+            let shown = MarkdownStyle.pictureSize(image, width: width - 40).height
+            #expect(next > shown && next < shown + 60)
+        }
+    }
+
+    @Test func picturesGetLinesOfTheirOwn() throws {
+        for (start, caret, expected) in [("", 0, "![[a.png]]\n"), ("tekst", 5, "tekst\n![[a.png]]\n"), ("jeden\ndwa", 6, "jeden\n![[a.png]]\ndwa")] {
+            let (view, _, window) = try editor(start)
+            defer { window.isHidden = true }
+            view.selectedRange = NSRange(location: caret, length: 0)
+            view.insert(lines: "![[a.png]]")
+            #expect(view.text == expected)
+        }
+    }
+
+    @Test func aCopiedPictureIsAttachedAndCopiedTextIsNot() throws {
+        let (view, _, window) = try editor("")
+        defer { (window.isHidden, UIPasteboard.general.items) = (true, []) }
+        var attached: [NewPicture] = []
+        view.onAttach = { attached += $0 }
+        let png = UIGraphicsImageRenderer(size: CGSize(width: 4, height: 4)).pngData { $0.fill(CGRect(x: 0, y: 0, width: 4, height: 4)) }
+        UIPasteboard.general.setData(png, forPasteboardType: "public.png")
+        #expect(view.canPerformAction(#selector(NoteTextView.paste(_:)), withSender: nil))
+        view.paste(nil)
+        #expect(attached.map(\.data) == [png] && attached.first?.name.hasSuffix(".png") == true && view.text.isEmpty)
+        UIPasteboard.general.items = [["public.png": png, "public.utf8-plain-text": "tekst"]]
+        view.paste(nil)
+        #expect(attached.count == 1)
+    }
+
+    @Test func slashInsertsComponents() throws {
+        for (start, keys, expected) in [
+            ("", "/h1 Plan", "# Plan"), ("mleko ", "/task ", "- [ ] mleko "), ("## Plan ", "/lista ", "- Plan "), ("", "/cod\n", "```\n\n```"),
+            ("", "a/h1 b", "a/h1 b"), ("```\n", "/h1 b", "```\n/h1 b"), ("", "/zzz ", "/zzz "), ("1. a\n2. b\nc", " /number ", "1. a\n2. b\n3. c "),
+        ] {
+            let (view, coordinator, window) = try editor(start)
+            defer { withExtendedLifetime(coordinator) { window.isHidden = true } }
+            view.selectedRange = NSRange(location: start.utf16.count, length: 0)
+            type(keys, in: view)
+            #expect(view.text == expected, "\(keys)")
+            #expect(view.slash.start == nil, "\(keys)")
+        }
+    }
+
+    @Test func slashAsksForWhatCannotBeTyped() throws {
+        let (view, coordinator, window) = try editor("")
+        defer { withExtendedLifetime(coordinator) { window.isHidden = true } }
+        var asked: [String] = []
+        (view.onLink, view.onRecord, view.onPicture) = ({ asked.append("link") }, { asked.append("record") }, { asked.append($0 == nil ? "picture" : "") })
+        for keys in ["/link ", "/nagraj ", "/pdf "] { type(keys, in: view) }
+        #expect(asked == ["link", "record", "picture"] && view.text.isEmpty)
+    }
+
+    @Test func theMenuStaysBesideTheCaretAndOnScreen() throws {
+        let (view, coordinator, window) = try editor(String(repeating: "wiersz\n", count: 200))
+        defer { withExtendedLifetime(coordinator) { window.isHidden = true } }
+        // At the top, in the middle and at the bottom of the screen.
+        for (place, below) in [(0, 60.0), (700, 400), (1393, 780)] {
+            view.selectedRange = NSRange(location: place, length: 0)
+            view.contentOffset.y = try #require(view.selectedTextRange.map { view.caretRect(for: $0.start).maxY }) - below
+            view.layoutIfNeeded()
+            type("/", in: view)
+            let menu = view.slash.view
+            #expect(menu.superview === view && view.bounds.contains(menu.frame) && !menu.frame.intersects(view.caretRect(for: view.selectedTextRange!.start)))
+            delete(in: view)
+            #expect(menu.superview == nil)
+        }
+    }
+
+    @Test func theButtonChangesTheLineFromAnyPlaceInIt() throws {
+        let (view, _, window) = try editor("- [ ] mleko\nchleb")
+        defer { window.isHidden = true }
+        view.selectedRange = NSRange(location: 2, length: 0)
+        view.insert(try #require(Component.all().first { $0.id == "h2" }))
+        #expect(view.text == "## mleko\nchleb" && view.selectedRange.location == 8)
     }
 
     @Test func returnAndDeleteFollowLists() throws {

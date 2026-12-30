@@ -9,7 +9,16 @@
 - Recording: the microphone and the sound of the Mac go into the note of a meeting, with a warning when nothing is heard and
   recovery after a crash
 - Transcripts with times and speakers, on this Mac (Parakeet v3) or with your own OpenAI or ElevenLabs key; optional summary
-  and next steps with OpenAI
+  and next steps
+- Recording with the microphone of the iPhone, also with a locked screen; it waits during a phone call and goes on after it
+- Photos, the camera, files and copied pictures go into a note on the iPhone
+- The `/` menu on the iPhone, also behind a button above the keyboard
+- Calendar on the iPhone with a day, a week and a month
+- Graph on the iPhone, for all notes or around one
+- Cards can be dragged within a column and to another one on the iPhone
+- Save texts, links and pictures from the share menu of other iPhone apps
+- Widgets for the iPhone: today's tasks, which can be completed there, and buttons for a new task or note
+- A recording shows on the locked screen and in the Dynamic Island of the iPhone, with pause and stop
 - Listen in Noter: click a time in a transcript to hear it, with the spoken paragraph marked, on the Mac and the iPhone
 - A note for a meeting that comes back links to the last one and lists what is still open
 - Lines that an agent or another device writes into the open note are tinted for a moment
@@ -22,8 +31,26 @@
 - Buttons above a note join while you scroll down
 - iPhone app, built from source for now: Today, notes, boards, the same live-preview editor, properties, version history, trash,
   reminders and calendars, in English and Polish
+- Today shows a day or a week, and you can go to earlier and later ones; drag a task to another day, or to an hour in the calendar
+- Files in folders next to notes, with a preview; drop them on a folder, on a list or into a note
+- Export a note to PDF or Markdown, alone or with its files, and print it
+- Colours for code in Swift, Python, JavaScript, TypeScript, Rust, Go, SQL, shell and other languages
+- Version history on a line of time, with what changed shown in place
+- Buttons and rows answer to a press; panes give way to the note in a narrow window
+- Properties above a note are always shown as rows
+- Fixed: buttons at the top of the window and `…` menus that did not take every click, and a frame around the capture window
+- Ask your notes: an answer with the notes it comes from, written by OpenAI with your key or by Ollama on this Mac
+- Summaries of recordings by a model on this Mac, through Ollama
+- Similar notes below a note
+- Search finds text in pictures
+- Import from Apple Notes with folders, dates, pictures and files
+- A card grows into its note beside the board; a bell shows which dates have a reminder
+- First version for Windows and Linux, built from source for now: notes, live-preview editor, search, properties, version history,
+  trash, Today, boards and quick capture, in English and Polish
 - Notes in iCloud Drive: notes that are not downloaded yet are shown and fetched, and a note changed on two devices is merged or
   shown as a conflict
+- End-to-end encrypted sync through a server you run yourself, on the Mac and the iPhone: recovery words, devices added with a code. Experimental and
+  not reviewed by anyone outside the project
 
 ## 0.1.0 (2026-12-30)
 

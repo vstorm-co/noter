@@ -22,7 +22,7 @@ struct CardView: View {
                         .contentTransition(.symbolEffect(.replace))
                         .frame(width: 18, height: 18).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.press)
                 .accessibilityLabel(card.done ? tr("Mark as not done") : tr("Mark as done"))
             }
             VStack(alignment: .leading, spacing: 7) {

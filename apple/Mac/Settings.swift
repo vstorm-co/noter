@@ -7,7 +7,7 @@ struct SettingsView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     enum Part: String, CaseIterable, Identifiable {
-        case general, appearance, sidebar, editor, recording, sync
+        case general, appearance, sidebar, editor, recording, intelligence, sync
         var id: String { rawValue }
         var name: String {
             switch self {
@@ -16,6 +16,7 @@ struct SettingsView: View {
             case .sidebar: tr("Sidebar")
             case .editor: tr("Editor")
             case .recording: tr("Recording")
+            case .intelligence: tr("AI")
             case .sync: tr("Synchronization")
             }
         }
@@ -25,7 +26,10 @@ struct SettingsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 Text(tr("Settings")).font(.system(size: 30, weight: .bold)).tracking(-0.6)
-                Choice(label: tr("Settings"), value: $model.settingsPart, options: Part.allCases.map { ($0, $0.name) }, wide: true)
+                ViewThatFits(in: .horizontal) {
+                    Choice(label: tr("Settings"), value: $model.settingsPart, options: Part.allCases.map { ($0, $0.name) }, wide: true)
+                    Select(label: tr("Settings"), value: $model.settingsPart, options: Part.allCases.map { ($0, $0.name) })
+                }
                 ZStack(alignment: .top) {
                     VStack(alignment: .leading, spacing: 24) { page }.id(model.settingsPart).transition(.asymmetric(insertion: .opacity, removal: .identity))
                 }
@@ -48,6 +52,7 @@ struct SettingsView: View {
         case .sidebar: SidebarSettings()
         case .editor: EditorSettings()
         case .recording: RecordingSettings(model: model)
+        case .intelligence: IntelligenceSettings(model: model)
         case .sync: SyncSettings(model: model)
         }
     }
@@ -108,6 +113,27 @@ private extension View {
     }
 }
 
+/// One of a list that can grow. `Choice` is for two or three that are worth seeing at once.
+struct Select<Value: Hashable>: View {
+    let label: String
+    @Binding var value: Value
+    let options: [(value: Value, name: String)]
+
+    var body: some View {
+        Menu {
+            Picker(label, selection: $value) { ForEach(options, id: \.value) { Text($0.name).tag($0.value) } }.pickerStyle(.inline).labelsHidden()
+        } label: {
+            HStack(spacing: 8) {
+                Text(options.first { $0.value == value }?.name ?? "").font(.system(size: 13, weight: .medium)).lineLimit(1)
+                Image(systemName: "chevron.up.chevron.down").font(.system(size: 9.5, weight: .semibold)).foregroundStyle(Color(\.secondary))
+            }
+            .padding(.leading, 14).padding(.trailing, 11).frame(height: 32).background(Color(\.selection), in: Capsule()).contentShape(Capsule())
+        }
+        .menuStyle(.button).buttonStyle(.press).menuIndicator(.hidden).fixedSize()
+        .accessibilityLabel(label).accessibilityValue(options.first { $0.value == value }?.name ?? "")
+    }
+}
+
 /// A few options side by side, with the chosen one sliding under the pointer.
 struct Choice<Value: Hashable>: View {
     let label: String
@@ -122,7 +148,7 @@ struct Choice<Value: Hashable>: View {
             ForEach(options, id: \.value) { option in
                 let selected = option.value == value
                 Button { value = option.value } label: {
-                    Text(option.name).font(.system(size: 13, weight: selected ? .semibold : .regular)).lineLimit(1)
+                    Text(option.name).font(.system(size: 13, weight: selected ? .semibold : .regular)).lineLimit(1).fixedSize()
                         .foregroundStyle(Color(selected ? \.text : \.secondary))
                         .padding(.horizontal, wide ? 4 : 13).frame(maxWidth: wide ? .infinity : nil).frame(height: 28)
                         .background {
@@ -132,7 +158,7 @@ struct Choice<Value: Hashable>: View {
                         }
                         .contentShape(Capsule())
                 }
-                .buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
+                .buttonStyle(.press).accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
         .padding(3).background(Color(\.text).opacity(0.07), in: Capsule())
@@ -154,7 +180,7 @@ private struct GeneralSettings: View {
         ProfileCard()
         Card(note: tr("System menus change after Noter is opened again.")) {
             SettingRow(title: tr("Language")) {
-                Choice(label: tr("Language"), value: $language, options: Language.allCases.map { ($0.rawValue, $0.name) })
+                Select(label: tr("Language"), value: $language, options: Language.allCases.map { ($0.rawValue, $0.name) })
                     .onChange(of: language) { Language.current.apply() }
             }
         }
@@ -173,7 +199,7 @@ private struct GeneralSettings: View {
         CaptureCard(capture: capture)
         CalendarCard(events: model.events)
         NewNotesCard(model: model)
-        AgentsCard(model: model)
+        ImportCard(model: model)
     }
 }
 
@@ -228,7 +254,7 @@ private struct NewNotesCard: View {
 }
 
 /// Commands that connect agents to the notes. Noter does not change the settings of other tools itself.
-private struct AgentsCard: View {
+struct AgentsCard: View {
     let model: AppModel
     @State private var readOnly = false
     @State private var copied: Tool?
@@ -271,7 +297,7 @@ private struct ProfileCard: View {
         Card(note: problem ?? tr("Your name and picture stay on this Mac.")) {
             HStack(spacing: 16) {
                 Button { choosing = true } label: { AvatarView(size: 64, profile: profile) }
-                    .buttonStyle(.plain).help(tr("Choose Picture…")).accessibilityLabel(tr("Choose Picture…"))
+                    .buttonStyle(.press).help(tr("Choose Picture…")).accessibilityLabel(tr("Choose Picture…"))
                     .overlay { if targeted { Circle().stroke(Color(\.accent), lineWidth: 2) } }
                     .dropDestination(for: URL.self) { files, _ in
                         guard let file = files.first else { return false }
@@ -337,7 +363,7 @@ private struct AppearanceSettings: View {
             HStack(alignment: .top, spacing: 12) {
                 ForEach(GlassLevel.allCases) { choice in
                     Button { level = choice.rawValue } label: { option(choice) }
-                        .buttonStyle(.plain).accessibilityAddTraits(level == choice.rawValue ? .isSelected : [])
+                        .buttonStyle(.press).accessibilityAddTraits(level == choice.rawValue ? .isSelected : [])
                 }
             }
             .padding(16).animation(.easeOut(duration: 0.15), value: level)
@@ -447,6 +473,7 @@ private struct EditorSettings: View {
     @AppStorage(Preference.caretWidth) private var width = CaretWidth.regular.rawValue
     @AppStorage(Preference.caretColor) private var color = CaretColor.blue.rawValue
     @AppStorage(Preference.caretBlinks) private var blinks = true
+    @AppStorage(Preference.similarNotes) private var similar = true
 
     var body: some View {
         Card {
@@ -471,6 +498,9 @@ private struct EditorSettings: View {
             SettingRow(title: tr("Thickness")) { Choice(label: tr("Thickness"), value: $width, options: CaretWidth.allCases.map { ($0.rawValue, $0.name) }) }
             SettingRow(title: tr("Color")) { Choice(label: tr("Color"), value: $color, options: CaretColor.allCases.map { ($0.rawValue, $0.name) }) }
             SwitchRow(title: tr("Blinking"), isOn: $blinks).disabled(CaretLook.systemStopsBlinking)
+        }
+        Card(title: tr("Below a note")) {
+            SwitchRow(title: tr("Similar notes"), detail: tr("Notes about the same things that are not linked yet"), isOn: $similar)
         }
     }
 }
@@ -503,6 +533,7 @@ private struct SyncSettings: View {
             }
         }
         .task { await model.updateGit() }
+        EncryptedSyncSettings(model: model)
     }
 
     private func connect() {

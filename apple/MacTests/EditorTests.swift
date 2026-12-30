@@ -44,7 +44,7 @@ struct EditorTests {
         let (coordinator, _) = editor("raz\n**dwa**\n")
         let view = coordinator.textView
         view.insertText("```\n", replacementRange: NSRange(location: 0, length: 0))
-        #expect(view.textStorage?.attribute(.fence, at: 10, effectiveRange: nil) as? Bool == true)
+        #expect(view.textStorage?.attribute(.fence, at: 10, effectiveRange: nil) as? String == "")
         view.insertText("", replacementRange: NSRange(location: 0, length: 4))
         #expect(view.textStorage?.attribute(.fence, at: 5, effectiveRange: nil) == nil)
     }
@@ -261,7 +261,7 @@ struct EditorTests {
             window.isReleasedWhenClosed = false
             let time = clock.measure {
                 window.contentView = NSHostingView(rootView: EditorView(
-                    document: document, proxy: proxy, onChange: { document.body = $0 }, onOpen: { _ in }, onAttach: { _, _ in }, onRecord: {},
+                    document: document, proxy: proxy, onChange: { document.body = $0 }, onOpen: { _ in }, onAttach: { _, _ in }, onFiles: { _ in }, onRecord: {},
                     picture: { _, _ in nil }, completions: { _ in [] }, header: { Text(document.title) }, footer: { Text("koniec") }))
                 window.layoutIfNeeded()
             }

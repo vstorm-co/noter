@@ -48,8 +48,9 @@ struct SidebarSection<Content: View>: View {
         if !hidden[part] {
             VStack(alignment: .leading, spacing: 1) {
                 header
-                if !folded[part] { VStack(alignment: .leading, spacing: 1) { content }.transition(.opacity) }
+                if !folded[part] { VStack(alignment: .leading, spacing: 1) { content }.transition(.move(edge: .top).combined(with: .opacity)) }
             }
+            .clipped()
             .animation(reduceMotion ? nil : .smooth(duration: 0.2), value: folded.rawValue)
             .padding(.top, 14)
         }
@@ -66,13 +67,13 @@ struct SidebarSection<Content: View>: View {
                 }
                 .padding(.leading, 9).frame(height: 28).contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press)
             .accessibilityLabel(part.name).accessibilityValue(folded[part] ? tr("Collapsed") : tr("Expanded"))
             if let add {
                 Button { folded[part] = false; add.run() } label: {
                     Image(systemName: "plus").font(.system(size: 11, weight: .medium)).frame(width: 28, height: 28).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).help(add.label).accessibilityLabel(add.label)
+                .buttonStyle(.press).help(add.label).accessibilityLabel(add.label)
             }
         }
         .foregroundStyle(Color(\.secondary))

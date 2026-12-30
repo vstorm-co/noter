@@ -6,10 +6,12 @@ mod board;
 mod error;
 mod git;
 mod history;
+mod import;
 mod index;
 mod merge;
 mod parse;
 mod property;
+mod sync;
 mod task;
 mod text;
 mod trash;
@@ -17,7 +19,7 @@ mod vault;
 
 use std::{
     collections::{BTreeMap, HashMap},
-    path::Path,
+    path::{Path, PathBuf},
     sync::{Mutex, MutexGuard, PoisonError},
 };
 
@@ -25,23 +27,32 @@ pub use board::{Board, BoardCard, BoardColumn, BoardEdit};
 pub use error::{NoterError, Result};
 pub use git::{GitConflict, GitOutcome, GitStatus, Side};
 pub use history::{Version, VersionReason};
-pub use index::{Backlink, DatedTask, Graph, GraphKind, GraphLink, GraphNode, KnownProperty, NoteSummary, TagCount};
+pub use import::{ForeignFile, ForeignNote};
+pub use index::{
+    Backlink, DatedTask, Graph, GraphKind, GraphLink, GraphNode, KnownProperty, NoteSummary, Passage, TagCount,
+    VaultFile,
+};
 pub use merge::{DiffLine, LineKind, MergeChunk};
 pub use parse::Checkbox;
 pub use property::{NoteProperties, Property, PropertyEdit, PropertyKind};
+pub use sync::{
+    PairingCode, PairingRequest, SkipReason, SkippedFile, SyncCreated, SyncDevice, SyncOutcome, SyncProblem,
+    SyncReport, SyncState, SyncStatus,
+};
 pub use task::{QuickPhrase, QuickTask, TaskChange};
 pub use trash::TrashItem;
 
 use history::History;
-use index::{Index, is_template, relative_link, strip_md};
-use vault::{ATTACHMENTS, Entry, Vault, is_note, safe_name, stem};
+use index::{Index, is_shown, is_template, relative_link, strip_md};
+use vault::{ATTACHMENTS, Entry, Vault, canonical, file_name, is_note, safe_name, stem};
 
 /// The time of a note that is not downloaded, so that any real file differs from it.
 const UNKNOWN_TIME: i64 = -1;
 
 uniffi::setup_scaffolding!();
 
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum, serde::Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum SaveOutcome {
     Saved,
     /// The file holds more than was sent: other lines changed on disk, or the date of the last change was brought up
@@ -56,14 +67,16 @@ pub enum SaveOutcome {
     },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct NoteInfo {
     pub tags: Vec<String>,
     pub backlinks: Vec<Backlink>,
 }
 
 /// What a new note starts with.
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum, serde::Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum NewNote {
     /// The template of its folder or of the nearest folder above, if there is one.
     OfFolder,
@@ -73,7 +86,8 @@ pub enum NewNote {
     },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct FolderTemplate {
     /// Empty for the main folder, whose template serves every folder without its own.
     pub folder: String,
@@ -81,7 +95,8 @@ pub struct FolderTemplate {
 }
 
 /// A note linked from a card.
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct CardNote {
     /// As written in the link.
     pub target: String,
@@ -90,7 +105,8 @@ pub struct CardNote {
     pub properties: Vec<Property>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct RenameReport {
     pub path: String,
     pub updated_notes: Vec<String>,
@@ -114,7 +130,8 @@ pub struct NoteChange {
 }
 
 /// A note split so that properties can be shown apart from the text. Joining both gives the note.
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct NoteParts {
     pub frontmatter: String,
     pub body: String,
@@ -181,6 +198,7 @@ pub struct Noter {
     state: Mutex<State>,
     /// Network work must not block saving, so Git has its own lock.
     git: Mutex<()>,
+    sync: sync::Sync,
 }
 
 #[uniffi::export]
@@ -199,7 +217,8 @@ impl Noter {
             history: History::open(&data.join("history.db"))?,
             waiting: Vec::new(),
         };
-        let noter = Self { vault, state: Mutex::new(state), git: Mutex::new(()) };
+        let noter =
+            Self { vault, state: Mutex::new(state), git: Mutex::new(()), sync: sync::Sync::new(data.to_owned()) };
         noter.refresh()?;
         Ok(noter)
     }
@@ -315,6 +334,92 @@ impl Noter {
     pub fn move_task(&self, path: String, line: u32, source: String, due: String) -> Result<TaskChange> {
         let due = task::iso_date(&due)?;
         self.change_task(path, line, source, |found| Ok(vec![task::moved(found, due)]))
+    }
+
+    /// Moves a task to a day and an hour. Without `time` it is for the whole day.
+    pub fn schedule_task(
+        &self,
+        path: String,
+        line: u32,
+        source: String,
+        due: String,
+        time: Option<String>,
+    ) -> Result<TaskChange> {
+        let due = task::iso_date(&due)?;
+        let time = time.map(|t| task::clock(&t).ok_or(NoterError::InvalidDate { text: t })).transpose()?;
+        self.change_task(path, line, source, |found| Ok(vec![task::scheduled(found, due, time.as_deref())]))
+    }
+
+    /// Notes about the same things that are not linked with this one.
+    pub fn similar_notes(&self, path: String, limit: u32) -> Result<Vec<NoteSummary>> {
+        self.lock().index.similar(&path, limit)
+    }
+
+    /// Parts of notes that may answer a question.
+    pub fn passages(&self, question: String, limit: u32) -> Result<Vec<Passage>> {
+        self.lock().index.passages(&question, limit)
+    }
+
+    /// Pictures whose text the app has not read yet. What it finds goes to [`Noter::set_picture_text`].
+    pub fn unread_pictures(&self, limit: u32) -> Result<Vec<String>> {
+        self.lock().index.unread_pictures(limit)
+    }
+
+    /// Lets a search find the notes with this picture. The file does not change.
+    pub fn set_picture_text(&self, path: String, text: String) -> Result<()> {
+        self.lock().index.set_picture_text(&path, &text)
+    }
+
+    /// What was imported before, as [`ForeignNote::source`].
+    pub fn imported(&self) -> Result<Vec<String>> {
+        self.lock().index.values_of(import::SOURCE)
+    }
+
+    /// Writes a note from another app with its pictures and files. Returns its path, or None when it is here already.
+    pub fn import_note(&self, note: ForeignNote) -> Result<Option<String>> {
+        if self.imported()?.contains(&note.source) {
+            return Ok(None);
+        }
+        let import::Converted { mut text, pictures } = import::markdown(&note.html, &note.title);
+        let name = safe_name(&note.title);
+        let name = if name.is_empty() { "Untitled" } else { &name };
+        for picture in pictures {
+            let path = self.add_attachment(format!("{name}.{}", picture.extension), picture.data)?;
+            text = text.replace(&picture.mark, &format!("![[{}]]", path.rsplit('/').next().unwrap_or(&path)));
+        }
+        for file in note.files {
+            let path = self.add_attachment(file.name, file.data)?;
+            let gap = if text.is_empty() {
+                ""
+            } else {
+                "
+"
+            };
+            text = format!(
+                "{text}{gap}![[{}]]
+",
+                path.rsplit('/').next().unwrap_or(&path)
+            );
+        }
+        let day = |ms: i64| -> Result<jiff::civil::Date> {
+            let time =
+                jiff::Timestamp::from_millisecond(ms).map_err(|_| NoterError::InvalidDate { text: ms.to_string() })?;
+            Ok(time.to_zoned_datetime(jiff::tz::TimeZone::system()).date())
+        };
+        for (name, value) in [
+            (property::CREATED, day(note.created_ms)?.to_string()),
+            (property::UPDATED, day(note.modified_ms)?.to_string()),
+            (import::SOURCE, note.source),
+        ] {
+            text =
+                property::edit(&text, &PropertyEdit::Set { name: name.to_owned(), values: vec![value], list: false })?;
+        }
+        let folder: Vec<String> = note.folder.split('/').map(safe_name).filter(|part| !part.is_empty()).collect();
+        let path = self.create_file(&folder.join("/"), name, |_| Ok(text))?;
+        let modified = std::time::UNIX_EPOCH + std::time::Duration::from_millis(note.modified_ms.max(0) as u64);
+        self.vault.set_modified(&path, modified)?;
+        self.reindex(&self.lock(), &path)?;
+        Ok(Some(path))
     }
 
     /// Puts the lines back as they were: reopens a task, returns its date, removes the next occurrence.
@@ -500,7 +605,9 @@ impl Noter {
     /// What `[[ ]]` has to hold to mean this note: its name, or its path when the name is not unique.
     pub fn link_target(&self, path: String) -> Result<String> {
         let unique = self.lock().index.name_is_unique(&path)?;
-        Ok(if unique { stem(&path) } else { strip_md(&path) }.to_owned())
+        // `[[photo]]` would be a note.
+        let name = if is_note(&path) { stem(&path) } else { file_name(&path) };
+        Ok(if unique { name } else { strip_md(&path) }.to_owned())
     }
 
     pub fn templates(&self) -> Result<Vec<NoteSummary>> {
@@ -510,20 +617,22 @@ impl Noter {
         Ok(found)
     }
 
-    /// Renames or moves a note and rewrites the links that pointed at it.
+    /// Renames or moves a note or a file and rewrites the links that pointed at it. A file keeps its extension.
     pub fn rename_note(&self, path: String, folder: String, title: String) -> Result<RenameReport> {
         let name = safe_name(&title);
-        if name.is_empty() || !is_note(&path) {
+        if name.is_empty() {
             return Err(NoterError::InvalidPath { path: title });
         }
-        let target = if folder.is_empty() { format!("{name}.md") } else { format!("{folder}/{name}.md") };
+        let name = file_name(&path).strip_prefix(stem(&path)).map_or(name.clone(), |extension| name + extension);
+        let target = if folder.is_empty() { name } else { format!("{folder}/{name}") };
         let mut state = self.lock();
         if target == path {
             return Ok(RenameReport { path, updated_notes: Vec::new(), failed_notes: Vec::new() });
         }
         self.vault.require_downloaded(&path)?;
         let mut sources: Vec<String> = state.index.backlinks(&path)?.into_iter().map(|b| b.path).collect();
-        sources.push(path.clone());
+        // Its own links may be relative to where it is.
+        sources.extend(is_note(&path).then(|| path.clone()));
         sources.sort();
         sources.dedup();
         // Links are resolved while the old name still exists.
@@ -558,7 +667,8 @@ impl Noter {
                     if *meant != path {
                         continue;
                     }
-                    let full = if short && !link.target.contains('/') { stem(to) } else { strip_md(to) };
+                    let bare = if is_note(to) { stem(to) } else { file_name(to) };
+                    let full = if short && !link.target.contains('/') { bare } else { strip_md(to) };
                     if is_note(&link.target) { format!("{full}.md") } else { full.to_owned() }
                 } else if *meant != path && source != path {
                     continue;
@@ -597,6 +707,119 @@ impl Noter {
         self.vault.create(&path, &data)?;
         state.index.put(&self.vault.entry(&path)?, None)?;
         Ok(path)
+    }
+
+    /// Copies a file from the disk into a folder of the vault. Markdown becomes a note. A folder comes with everything
+    /// visible in it. Returns the new paths; nothing is replaced.
+    pub fn add_file(&self, source: String, folder: String) -> Result<Vec<String>> {
+        let source = PathBuf::from(source);
+        let name = safe_name(&source.file_name().unwrap_or_default().to_string_lossy());
+        if name.is_empty() {
+            return Err(NoterError::InvalidPath { path: source.display().to_string() });
+        }
+        let wanted = if folder.is_empty() { name } else { format!("{folder}/{name}") };
+        if source.is_dir() {
+            // Its copy would be copied too, without end.
+            if canonical(&source)?.starts_with(self.vault.root()) || self.vault.root().starts_with(canonical(&source)?)
+            {
+                return Err(NoterError::InvalidPath { path: source.display().to_string() });
+            }
+            let target = self.vault.free_path(&wanted)?;
+            self.vault.create_folder(&target)?;
+            let mut added = Vec::new();
+            for entry in std::fs::read_dir(&source)? {
+                let entry = entry?;
+                if entry.file_type()?.is_symlink() || entry.file_name().to_string_lossy().starts_with('.') {
+                    continue;
+                }
+                added.extend(self.add_file(entry.path().display().to_string(), target.clone())?);
+            }
+            return Ok(added);
+        }
+        let state = self.lock();
+        let path = self.vault.free_path(&wanted)?;
+        self.vault.copy_in(&source, &path)?;
+        self.reindex_any(&state, &path)?;
+        Ok(vec![path])
+    }
+
+    /// Brings a file from the disk to a note and returns the text that shows it there: a picture, a PDF or sound in the note,
+    /// any other file as a link. The same file is not copied twice.
+    pub fn attach_file(&self, source: String, note: String) -> Result<String> {
+        let file = PathBuf::from(&source);
+        let name = safe_name(&file.file_name().unwrap_or_default().to_string_lossy());
+        if !file.is_file() || name.is_empty() {
+            return Err(NoterError::NotFound { path: source });
+        }
+        let place = format!("{ATTACHMENTS}/{name}");
+        let path = if let Some(path) = self.vault.inside(&file) {
+            path
+        } else if is_note(&name) {
+            let folder = note.rsplit_once('/').map_or("", |(folder, _)| folder);
+            self.add_file(source, folder.to_owned())?.remove(0)
+        } else if self.vault.exists(&place) && self.vault.same_content(&place, &file)? {
+            place
+        } else {
+            self.add_file(source, ATTACHMENTS.to_owned())?.remove(0)
+        };
+        self.link_to(path)
+    }
+
+    /// The link that shows a file in a note.
+    pub fn link_to(&self, path: String) -> Result<String> {
+        let shown = is_shown(&path);
+        Ok(format!("{}[[{}]]", if shown { "!" } else { "" }, self.link_target(path)?))
+    }
+
+    /// Files that are not notes, except those that belong to notes, newest first.
+    pub fn files(&self) -> Result<Vec<VaultFile>> {
+        self.lock().index.files()
+    }
+
+    /// Writes a copy of a note into a new folder together with the files it links to, and points its links at them.
+    /// Links to other notes stay as they are. Returns the path of the new folder.
+    pub fn export_note(&self, path: String, to: String) -> Result<String> {
+        let text = self.vault.read(&path)?;
+        let files: Vec<(parse::Link, String)> = {
+            let state = self.lock();
+            let mut found = Vec::new();
+            for link in parse::parse(&text).links {
+                found.extend(state.index.resolve(&path, &link.target, link.wiki)?.map(|file| (link, file)));
+            }
+            found.into_iter().filter(|(_, file)| !is_note(file)).collect()
+        };
+        let place = PathBuf::from(to);
+        let folder = (1..1000)
+            .map(|n| place.join(if n == 1 { stem(&path).to_owned() } else { format!("{} {n}", stem(&path)) }))
+            .find(|folder| !folder.exists())
+            .ok_or_else(|| NoterError::AlreadyExists { path: stem(&path).to_owned() })?;
+        std::fs::create_dir(&folder)?;
+        let copy = Vault::open(&folder)?;
+        let mut names: BTreeMap<String, String> = BTreeMap::new();
+        for (_, file) in &files {
+            if !names.contains_key(file) {
+                let name = copy.free_path(&format!("{ATTACHMENTS}/{}", file_name(file)))?;
+                self.vault.require_downloaded(file)?;
+                copy.copy_in(&self.vault.resolve(file)?, &name)?;
+                names.insert(file.clone(), name);
+            }
+        }
+        let note = file_name(&path);
+        let mut new = text;
+        for (link, file) in files.iter().rev() {
+            let to = &names[file];
+            let text = if link.wiki { file_name(to).to_owned() } else { relative_link(note, to) };
+            if new.get(link.range.clone()).is_some() {
+                new.replace_range(link.range.clone(), &text);
+            }
+        }
+        copy.create(note, new.as_bytes())?;
+        Ok(folder.display().to_string())
+    }
+
+    /// Notes that link to a file.
+    pub fn file_links(&self, path: String) -> Result<Vec<Backlink>> {
+        self.lock().index.backlinks(&path)
     }
 
     pub fn versions(&self, path: String) -> Result<Vec<Version>> {
@@ -735,6 +958,11 @@ impl Noter {
 }
 
 impl Noter {
+    /// Where a file of the vault is on disk, for apps written in Rust. Refuses anything outside the vault.
+    pub fn file(&self, path: &str) -> Result<PathBuf> {
+        self.vault.resolve(path)
+    }
+
     fn lock(&self) -> MutexGuard<'_, State> {
         self.state.lock().unwrap_or_else(PoisonError::into_inner)
     }
@@ -767,6 +995,14 @@ impl Noter {
     fn reindex(&self, state: &State, path: &str) -> Result<()> {
         let text = if is_note(path) { Some(self.vault.read(path)?) } else { None };
         state.index.put(&self.vault.entry(path)?, text.as_deref())
+    }
+
+    /// A file that says it is Markdown may still hold something else.
+    fn reindex_any(&self, state: &State, path: &str) -> Result<()> {
+        match self.reindex(state, path) {
+            Err(NoterError::NotText { .. }) => state.index.put(&self.vault.entry(path)?, None),
+            other => other,
+        }
     }
 
     fn change_task(

@@ -18,6 +18,8 @@ struct SidePanel: View {
             case .terminal: TerminalPanel(model: model)
             case .changes: ChangesPanel(model: model)
             case .sync: GitConflictsPanel(model: model)
+            case .devices: DeviceConflictsPanel(model: model)
+            case .ask: AskPanel(model: model)
             }
         }
         // Two panels fading into each other would show their texts one over the other.
@@ -31,7 +33,8 @@ struct SidePanel: View {
         case .history: tr("Version history")
         case .terminal: "Terminal"
         case .changes: tr("Changes since the terminal opened")
-        case .sync: tr("Sync conflicts")
+        case .sync, .devices: tr("Sync conflicts")
+        case .ask: tr("Ask your notes")
         }
     }
 }
@@ -44,84 +47,151 @@ struct DiffView: View {
             ForEach(Array(DiffRow.folded(lines).enumerated()), id: \.offset) { _, row in
                 switch row {
                 case .gap(let count):
-                    Text(tr("Unchanged lines: \(count)")).font(.system(size: 11.5)).foregroundStyle(Color(\.secondary)).padding(.horizontal, 10).padding(.vertical, 6)
+                    HStack(spacing: 8) {
+                        Image(systemName: "ellipsis").frame(width: 12)
+                        Text(tr("Unchanged lines: \(count)"))
+                    }
+                    .font(.system(size: 11.5)).foregroundStyle(Color(\.secondary)).padding(.horizontal, 10).frame(height: 28)
+                    .frame(maxWidth: .infinity, alignment: .leading).background(Color(\.text).opacity(0.03))
                 case .line(let line):
                     HStack(alignment: .firstTextBaseline, spacing: 8) {
-                        Text(line.kind == .added ? "+" : line.kind == .removed ? "−" : " ").monospaced().accessibilityLabel(
-                            line.kind == .added ? tr("Added") : line.kind == .removed ? tr("Removed") : tr("Unchanged"))
-                        Text(line.text.isEmpty ? " " : line.text).strikethrough(line.kind == .removed)
+                        Text(line.kind == .added ? "+" : line.kind == .removed ? "−" : " ").font(.system(size: 12, weight: .semibold, design: .monospaced)).frame(width: 12)
+                            .foregroundStyle(Color(line.kind == .added ? \.accent : \.secondary))
+                            .accessibilityLabel(line.kind == .added ? tr("Added") : line.kind == .removed ? tr("Removed") : tr("Unchanged"))
+                        Text(line.text.isEmpty ? " " : line.text).strikethrough(line.kind == .removed, color: Color(\.secondary).opacity(0.6))
                             .frame(maxWidth: .infinity, alignment: .leading)
                     }
-                    .font(.system(size: 14)).lineSpacing(4).padding(.horizontal, 10).padding(.vertical, 5)
+                    .font(.system(size: 13)).lineSpacing(3).padding(.horizontal, 10).padding(.vertical, 4)
                     .foregroundStyle(Color(line.kind == .added ? \.text : \.secondary))
                     .background(line.kind == .same ? .clear : Color(line.kind == .added ? \.added : \.removed))
                 }
             }
         }
         .textSelection(.enabled)
+        .background(Color(\.content)).clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(Color(\.line)))
     }
 }
 
+/// The versions on a line of time. The chosen one opens in place and shows what has changed since.
 private struct HistoryPanel: View {
     let model: AppModel
-    @State private var versions: [Version] = []
+    @State private var versions: [Version]?
     @State private var selected: Int64?
-    @State private var lines: [DiffLine] = []
+    /// Which version the lines belong to.
+    @State private var compared: (id: Int64, lines: [DiffLine])?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    private var smooth: Animation? { reduceMotion ? nil : .smooth(duration: 0.26) }
 
     var body: some View {
-        Group {
-            if versions.isEmpty {
-                Text(tr("Earlier versions appear after the first change to this note."))
-                    .font(.system(size: 13)).foregroundStyle(Color(\.secondary)).padding(.horizontal, 20)
-            } else {
-                VStack(spacing: 0) {
-                    ScrollView {
-                        LazyVStack(spacing: 1) {
-                            ForEach(versions, id: \.id) { version in
-                                Button { selected = version.id } label: {
-                                    HStack {
-                                        Text(version.when)
-                                        Spacer()
-                                        Text(version.reason.name).foregroundStyle(Color(\.secondary))
-                                    }
-                                    .font(.system(size: 13.5)).padding(.horizontal, 10).frame(height: 38)
-                                    .background(Color(\.text).opacity(selected == version.id ? 0.08 : 0), in: RoundedRectangle(cornerRadius: 8))
-                                    .contentShape(Rectangle())
-                                }
-                                .buttonStyle(.plain).accessibilityAddTraits(selected == version.id ? .isSelected : [])
-                            }
-                        }
-                        .padding(.horizontal, 10)
-                    }
-                    .frame(maxHeight: 240)
-                    Color(\.line).frame(height: 1).padding(.top, 8)
-                    if let selected {
-                        HStack {
-                            Text(tr("What changed since this version")).font(.system(size: 12)).foregroundStyle(Color(\.secondary))
-                            Spacer()
-                            Button(tr("Restore")) { Task { await model.restore(version: selected); await load() } }
-                                .buttonStyle(MainButton()).disabled(lines.allSatisfy { $0.kind == .same })
-                        }
-                        .padding(.horizontal, 20).padding(.vertical, 10)
-                        ScrollView { DiffView(lines: lines).padding(.horizontal, 10).padding(.bottom, 20) }
+        ScrollView {
+            if let versions, versions.isEmpty {
+                EmptyState(symbol: "clock.arrow.circlepath", title: tr("No earlier versions yet"), detail: tr("Earlier versions appear after the first change to this note.")).padding(.top, 60)
+            } else if let versions {
+                LazyVStack(alignment: .leading, spacing: 0) {
+                    moment(isFirst: true, isLast: false, dot: \.accent) { Text(tr("Now")).font(.system(size: 13.5, weight: .semibold)).frame(height: 36) }
+                    ForEach(Array(versions.enumerated()), id: \.element.id) { index, version in
+                        if index == 0 || versions[index - 1].day != version.day { dayName(version.day) }
+                        moment(isFirst: false, isLast: index == versions.count - 1, dot: selected == version.id ? \.accent : \.ring) { row(version) }
                     }
                 }
+                .padding(.leading, 14).padding(.trailing, 16).padding(.bottom, 24)
             }
         }
         .task(id: model.notes) { await load() }
         .task(id: selected) { await compare() }
     }
 
+    /// A point on the line and what happened there.
+    private func moment(isFirst: Bool, isLast: Bool, dot: KeyPath<Theme.Type, NSColor>, @ViewBuilder _ content: () -> some View) -> some View {
+        HStack(alignment: .top, spacing: 8) {
+            Circle().fill(Color(dot)).frame(width: 8, height: 8).frame(width: 20, height: 36)
+                .background { Circle().fill(Color(\.panel)).frame(width: 14, height: 14) }
+                .frame(maxHeight: .infinity, alignment: .top)
+                .background(alignment: .top) { rail.padding(.top, isFirst ? 18 : 0).frame(maxHeight: isLast ? 18 : .infinity) }
+            content()
+        }
+        .fixedSize(horizontal: false, vertical: true)
+    }
+
+    private var rail: some View { Color(\.line).frame(width: 1.5) }
+
+    private func dayName(_ day: Date) -> some View {
+        HStack(spacing: 8) {
+            rail.frame(width: 20)
+            Text(Self.name(of: day)).font(.system(size: 12, weight: .semibold)).foregroundStyle(Color(\.secondary)).padding(.leading, 8).padding(.top, 10).accessibilityAddTraits(.isHeader)
+        }
+        .frame(height: 34)
+    }
+
+    private func row(_ version: Version) -> some View {
+        let open = selected == version.id
+        return VStack(alignment: .leading, spacing: 0) {
+            Button { withAnimation(smooth) { selected = open ? nil : version.id } } label: {
+                HStack(spacing: 8) {
+                    Text(version.hour).font(.system(size: 13.5, weight: open ? .semibold : .medium)).monospacedDigit()
+                    Text(version.reason.name).font(.system(size: 12.5)).foregroundStyle(Color(\.secondary)).lineLimit(1)
+                    Spacer(minLength: 0)
+                    Image(systemName: "chevron.right").font(.system(size: 9.5, weight: .bold)).foregroundStyle(Color(\.secondary)).rotationEffect(.degrees(open ? 90 : 0))
+                }
+                .padding(.horizontal, 10).frame(height: 36).hoverSurface(selected: open).contentShape(Rectangle())
+            }
+            .buttonStyle(.press).accessibilityAddTraits(open ? .isSelected : [])
+            if open {
+                VStack(alignment: .leading, spacing: 10) {
+                    if let compared, compared.id == version.id { comparison(compared.lines, with: version) }
+                }
+                .padding(.top, 8).padding(.bottom, 14).transition(.opacity)
+            }
+        }
+    }
+
+    @ViewBuilder private func comparison(_ lines: [DiffLine], with version: Version) -> some View {
+        let (added, removed) = (lines.count { $0.kind == .added }, lines.count { $0.kind == .removed })
+        if added + removed == 0 {
+            Text(tr("The same as now")).font(.system(size: 13)).foregroundStyle(Color(\.secondary)).padding(.leading, 10)
+        } else {
+            HStack(spacing: 10) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(tr("What changed since this version")).font(.system(size: 12)).foregroundStyle(Color(\.secondary))
+                    HStack(spacing: 8) {
+                        Text("+\(added)").foregroundStyle(Color(\.accent))
+                        Text("−\(removed)").foregroundStyle(Color(\.secondary))
+                    }
+                    .font(.system(size: 12.5, weight: .semibold)).monospacedDigit()
+                }
+                Spacer(minLength: 0)
+                Button(tr("Restore")) { Task { await model.restore(version: version.id); await load() } }.buttonStyle(MainButton()).fixedSize()
+            }
+            .padding(.leading, 10)
+            DiffView(lines: lines)
+        }
+    }
+
+    private static func name(of day: Date) -> String {
+        let calendar = Calendar.current
+        if calendar.isDateInToday(day) { return tr("Today") }
+        if calendar.isDateInYesterday(day) { return tr("Yesterday") }
+        let style = Date.FormatStyle.dateTime.weekday(.wide).day().month(.wide).locale(Language.current.locale)
+        return day.formatted(calendar.isDate(day, equalTo: .now, toGranularity: .year) ? style : style.year()).capitalizedFirst
+    }
+
     private func load() async {
-        versions = await model.versions()
-        if !versions.contains(where: { $0.id == selected }) { selected = versions.first?.id }
+        let found = await model.versions()
+        guard !Task.isCancelled else { return }
+        let isNew = versions == nil
+        withAnimation(isNew ? nil : smooth) {
+            versions = found
+            if isNew || selected != nil && !found.contains(where: { $0.id == selected }) { selected = found.first?.id }
+        }
         await compare()
     }
 
     private func compare() async {
         guard let selected else { return }
         let found = await model.diff(version: selected)
-        if !Task.isCancelled { lines = found }
+        if !Task.isCancelled { withAnimation(smooth) { compared = (selected, found) } }
     }
 }
 
@@ -137,10 +207,10 @@ private struct TerminalPanel: View {
                         Button { model.terminal = item.id } label: {
                             HStack(spacing: 7) { ToolLogo(tool: item.tool, size: 16); Text(item.tool.name).lineLimit(1) }
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.press)
                         if selected {
                             Button { model.close(item) } label: { Image(systemName: "xmark").font(.system(size: 9, weight: .bold)) }
-                                .buttonStyle(.plain).foregroundStyle(Color(\.secondary)).accessibilityLabel(tr("Close \(item.tool.name)"))
+                                .buttonStyle(.press).foregroundStyle(Color(\.secondary)).accessibilityLabel(tr("Close \(item.tool.name)"))
                         }
                     }
                     .font(.system(size: 13, weight: selected ? .medium : .regular))
@@ -192,6 +262,7 @@ private struct ChangesPanel: View {
     let model: AppModel
     @State private var selected: String?
     @State private var lines: [DiffLine] = []
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -204,21 +275,21 @@ private struct ChangesPanel: View {
                     LazyVStack(alignment: .leading, spacing: 2) {
                         ForEach(model.changes, id: \.path) { change in
                             HStack {
-                                Button { selected = selected == change.path ? nil : change.path } label: {
+                                Button { withAnimation(reduceMotion ? nil : .smooth(duration: 0.24)) { selected = selected == change.path ? nil : change.path } } label: {
                                     HStack {
-                                        Image(systemName: selected == change.path ? "chevron.down" : "chevron.right").font(.system(size: 10, weight: .semibold)).frame(width: 12)
+                                        Image(systemName: "chevron.right").font(.system(size: 10, weight: .semibold)).rotationEffect(.degrees(selected == change.path ? 90 : 0)).frame(width: 12)
                                         Text(AppModel.title(of: change.path)).font(.system(size: 13.5, weight: .medium)).lineLimit(1)
                                         Text(Self.detail(change)).font(.system(size: 12)).foregroundStyle(Color(\.secondary))
                                         Spacer()
                                     }
                                     .contentShape(Rectangle())
                                 }
-                                .buttonStyle(.plain)
+                                .buttonStyle(.press)
                                 Button(tr("Undo")) { Task { await model.undo(change: change.path) } }.buttonStyle(MainButton(quiet: true))
                                     .accessibilityLabel(tr("Undo changes in \(AppModel.title(of: change.path))"))
                             }
                             .padding(.horizontal, 10).frame(height: 44)
-                            if selected == change.path { DiffView(lines: lines).padding(.bottom, 10) }
+                            if selected == change.path { DiffView(lines: lines).padding(.bottom, 10).transition(.opacity) }
                         }
                     }
                     .padding(.horizontal, 10)
@@ -296,9 +367,38 @@ struct ConflictEditor: View {
                 Spacer(minLength: 0)
             }
             .padding(16).background(Color(selected ? \.added : \.block), in: RoundedRectangle(cornerRadius: 10)).contentShape(Rectangle())
+            .animation(.easeOut(duration: 0.16), value: selected)
         }
-        .buttonStyle(.plain).accessibilityAddTraits(selected ? .isSelected : [])
+        .buttonStyle(.press).accessibilityAddTraits(selected ? .isSelected : [])
     }
+}
+
+/// Notes changed in the same lines on two devices. The other notes go on syncing.
+private struct DeviceConflictsPanel: View {
+    let model: AppModel
+    @State private var conflicts: [GitConflict]?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                if let conflict = conflicts?.first {
+                    Text(tr("Files to resolve: \(conflicts?.count ?? 0)")).font(.system(size: 13)).foregroundStyle(Color(\.secondary))
+                    ConflictEditor(title: AppModel.title(of: conflict.path), detail: tr("Choose what stays in each place."),
+                                   oursName: tr("From this Mac"), theirsName: tr("From another device"), chunks: conflict.chunks) { text in
+                        Task { await model.encrypted.resolve(conflict.path, with: text); await load() }
+                    }
+                    .id(conflict.path)
+                } else if conflicts != nil {
+                    Text(tr("All conflicts are resolved.")).font(.system(size: 14))
+                    Button(tr("Sync")) { Task { model.panel = nil; await model.encrypted.sync() } }.buttonStyle(MainButton())
+                }
+            }
+            .padding(.horizontal, 20).padding(.bottom, 24).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .task(id: model.encrypted.conflicts) { await load() }
+    }
+
+    private func load() async { conflicts = await model.encrypted.waitingConflicts() }
 }
 
 private struct GitConflictsPanel: View {

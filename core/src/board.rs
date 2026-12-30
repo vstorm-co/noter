@@ -21,14 +21,16 @@ const SETTINGS: &str = "%% kanban:settings";
 /// The plugin's indent for further lines of a card.
 const INDENT: &str = "\t";
 
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Board {
     pub columns: Vec<BoardColumn>,
     /// Names of what cards show. None means the usual set.
     pub card_fields: Option<Vec<String>>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct BoardColumn {
     pub title: String,
     /// Cards that arrive here become done.
@@ -36,7 +38,8 @@ pub struct BoardColumn {
     pub cards: Vec<BoardCard>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct BoardCard {
     /// Markdown without the checkbox and without the indent of further lines.
     pub text: String,
@@ -62,7 +65,8 @@ pub struct BoardCard {
 }
 
 /// Columns and cards are named by their position in the text the edit is made on.
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum, serde::Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum BoardEdit {
     AddColumn {
         title: String,

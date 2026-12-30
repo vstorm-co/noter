@@ -23,7 +23,8 @@ nonisolated extension NSAttributedString.Key {
     static let rule = Self("noter.rule")
     /// A `FieldLabel` shown instead of a task's date or repeat rule while the caret is elsewhere.
     static let date = Self("noter.date")
-    /// Set on lines inside a code fence, so an edit does not need to read the note from the start.
+    /// The language of the code, empty when none is named. Set on lines after which the block is open, so an edit does not
+    /// need to read the note from the start.
     static let fence = Self("noter.fence")
 }
 
@@ -107,6 +108,8 @@ struct MarkdownStyle {
     var look = MarkdownLook.standard
     /// The note has recordings, so the times in it lead to them. Elsewhere "**10:00**" is only a time.
     var hasSound = false
+    /// Pictures are not drawn wider than the text.
+    var width = CGFloat.infinity
     var picture: (LinkTarget) -> PlatformImage? = { _ in nil }
 
     private static func pattern(_ source: String) -> NSRegularExpression {
@@ -142,8 +145,7 @@ struct MarkdownStyle {
     /// `range` must cover whole lines. Returns the end of what was styled.
     func apply(to storage: NSTextStorage, in range: NSRange) {
         let text = storage.mutableString
-        var fenced = range.location > 0
-            && storage.attribute(.fence, at: range.location - 1, effectiveRange: nil) as? Bool == true
+        var fenced = range.location > 0 ? storage.attribute(.fence, at: range.location - 1, effectiveRange: nil) as? String : nil
         var at = range.location
         while at < NSMaxRange(range) {
             let line = text.lineRange(for: NSRange(location: at, length: 0))
@@ -159,13 +161,13 @@ struct MarkdownStyle {
         #endif
     }
 
-    /// Returns whether the next line is inside a code fence.
-    private func style(_ line: NSRange, of storage: NSTextStorage, text: NSString, fenced: Bool) -> Bool {
+    /// `fenced` is the language of the block that is open before the line. Returns the one that is open after it.
+    private func style(_ line: NSRange, of storage: NSTextStorage, text: NSString, fenced: String?) -> String? {
         storage.setAttributes(look.base, range: line)
         let content = text.substring(with: line)
         let trimmed = content.drop { $0 == " " || $0 == "\t" }
         let isFence = trimmed.hasPrefix("```") || trimmed.hasPrefix("~~~")
-        if fenced || isFence {
+        if fenced != nil || isFence {
             // The fence lines are the padding of the block; their characters return with the caret.
             let style = look.paragraph(height: isFence ? 13 : 22, first: MarkdownLook.blockInset, indent: MarkdownLook.blockInset, tail: MarkdownLook.blockInset)
             storage.addAttributes([.font: look.mono, .paragraphStyle: style, .block: Block.code.rawValue], range: line)
@@ -173,14 +175,18 @@ struct MarkdownStyle {
                 storage.addAttributes([.foregroundColor: Theme.secondary, .font: look.fence], range: line)
                 let shown = content.trimmingCharacters(in: .newlines).utf16.count
                 storage.addAttribute(.marker, value: true, range: NSRange(location: line.location, length: shown))
+            } else if let fenced {
+                for token in CodeColors.tokens(in: content, language: fenced) {
+                    storage.addAttribute(.foregroundColor, value: Theme.code(token.kind), range: NSRange(location: line.location + token.range.location, length: token.range.length))
+                }
             }
-            let open = fenced != isFence
-            storage.addAttribute(.fence, value: open, range: line)
+            let open = isFence ? fenced == nil ? CodeColors.name(after: String(trimmed)) : nil : fenced
+            if let open { storage.addAttribute(.fence, value: open, range: line) }
             return open
         }
         if trimmed.allSatisfy(\.isNewline) {
             storage.addAttribute(.paragraphStyle, value: look.blank, range: line)
-            return false
+            return nil
         }
         func neighbour(_ location: Int) -> String {
             guard location >= 0, location < text.length else { return "" }
@@ -201,7 +207,7 @@ struct MarkdownStyle {
         if signs.count >= 3, let sign = signs.first, "-*_".contains(sign), signs.allSatisfy({ $0 == sign }) {
             storage.addAttribute(.rule, value: true, range: line)
             hide(NSRange(location: 0, length: content.trimmingCharacters(in: .newlines).utf16.count))
-            return false
+            return nil
         }
 
         switch trimmed.first {
@@ -249,7 +255,7 @@ struct MarkdownStyle {
             }
         }
         inlineStyles(content, line: line, storage: storage, hide: hide)
-        return false
+        return nil
     }
 
     private func widget(_ kind: Widget, _ found: NSTextCheckingResult, line: NSRange, storage: NSTextStorage) {
@@ -353,7 +359,8 @@ struct MarkdownStyle {
             let part = { (index: Int) in found.range(at: index).location == NSNotFound ? nil : ns.substring(with: found.range(at: index)) }
             storage.addAttribute(.foregroundColor, value: Theme.accent, range: global(found.range))
             if let label = Self.dateLabel(year: part(2), month: part(3), day: part(4), time: part(5) ?? part(1)) {
-                storage.addAttribute(.date, value: FieldLabel(symbol: "calendar", text: label), range: global(found.range))
+                let rings = (part(5) ?? part(1)) != nil && Reminders.areOn && !ns.contains("[x]")
+                storage.addAttribute(.date, value: FieldLabel(symbol: rings ? "bell" : "calendar", text: label), range: global(found.range))
             }
         }
         for found in all(Self.repeats, when: "🔁") {
@@ -392,7 +399,7 @@ struct MarkdownStyle {
         }
         guard embed, let image = picture(target) else { return }
         // The picture is drawn in the space below the line it is named on.
-        storage.addAttributes([.picture: image, .paragraphStyle: look.paragraph(after: (Self.pictureSize(image).height + 14) / look.scale)], range: line)
+        storage.addAttributes([.picture: image, .paragraphStyle: look.paragraph(after: (Self.pictureSize(image, width: width).height + 14) / look.scale)], range: line)
         if content.trimmingCharacters(in: .whitespacesAndNewlines) == content.substring(with: found.range) {
             storage.addAttribute(.marker, value: true, range: range)
         }

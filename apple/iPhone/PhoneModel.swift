@@ -18,9 +18,9 @@ final class FilePlace: Hashable {
 
 /// What the iPhone app adds to the notes: tabs, screens on top of them, and the folder it may use.
 @Observable
-final class PhoneModel: NotesModel {
-    enum Tab: Hashable { case today, notes, boards }
-    enum Screen: Hashable { case note(FilePlace), board(FilePlace), all, folder(String), tag(String), trash }
+final class PhoneModel: NotesModel, MeetingModel {
+    enum Tab: Hashable { case today, calendar, notes, boards }
+    enum Screen: Hashable { case note(FilePlace), board(FilePlace), all, folder(String), tag(String), trash, graph(around: FilePlace?) }
     enum Phase: Equatable { case starting, welcome, ready }
 
     private(set) var phase = Phase.starting
@@ -28,20 +28,39 @@ final class PhoneModel: NotesModel {
     private(set) var folderProblem: String?
     var tab = Tab.today
     var today: [Screen] = []
+    var calendar: [Screen] = []
     var library: [Screen] = []
     var boardScreens: [Screen] = []
     var showsSettings = false
+    var addsTask = false
+    /// The page of the settings about recording is open.
+    var showsRecordingSettings = false
     /// A file next to the notes, shown by the system.
     var preview: URL?
 
     @ObservationIgnored let store: VaultStore
-    @ObservationIgnored private var pauseTask = UIBackgroundTaskIdentifier.invalid
+    @ObservationIgnored let recorder: Recorder
+    @ObservationIgnored let speech: SpeechSettings
+    @ObservationIgnored let transcription: Transcription
+    var recordingWish: RecordingWish?
+    /// Shared with the extensions. Tests and copies without the App Group have none.
+    @ObservationIgnored let group: AppGroup?
+    @ObservationIgnored var isFiling = false
+    @ObservationIgnored var finishingRecording: Task<Void, Never>?
 
     @ObservationIgnored private let versions: any VersionSource
 
-    init(store: VaultStore = VaultStore(), versions: any VersionSource = SystemVersions(), events: Events = Events(source: SystemEventSource())) {
-        (self.store, self.versions) = (store, versions)
+    init(store: VaultStore = VaultStore(), versions: any VersionSource = SystemVersions(), events: Events = Events(source: SystemEventSource()),
+         recorder: Recorder = Recorder(capture: SystemAudioCapture()), speech: SpeechSettings = SpeechSettings(), services: Transcription.Services? = nil, group: AppGroup? = nil) {
+        self.group = group
+        (self.store, self.versions, self.recorder, self.speech) = (store, versions, recorder, speech)
+        transcription = Transcription(services: services ?? Transcription.Services(transcriber: speech.transcriber, summariser: {
+            guard speech.summarises else { return nil }
+            let writer = SummaryWriter(model: OpenAILanguage(key: try speech.key(for: .openAI)))
+            return { try await writer($0) }
+        }))
         super.init(events: events)
+        transcription.change = { [weak self] note, edit in await self?.change(note, edit) ?? false }
     }
 
     // MARK: The folder
@@ -64,13 +83,21 @@ final class PhoneModel: NotesModel {
         do {
             found = try find()
             guard let found else { return phase = .welcome }
+            // Both belong to notes of the folder that is about to close.
+            await finishRecording(transcribing: false)
+            await transcription.cancelAll()
+            await saveNow()
             let access = FileAccess(folder: found.url, coordinates: true, versions: versions) { [weak self] in Task { await self?.refresh() } }
             try await connect(to: found.url, data: found.data, access: access)
             store.keep(found)
-            (today, library, boardScreens, folderProblem, message) = ([], [], [], nil, nil)
+            (today, calendar, library, boardScreens, folderProblem, message) = ([], [], [], [], nil, nil)
             phase = .ready
             await reload()
             await followSync()
+            await encrypted.start()
+            await recoverRecordings()
+            await fileInbox()
+            await publish()
         } catch {
             found.map(store.giveBack)
             if vault != nil { return message = Self.explain(error) }
@@ -92,26 +119,90 @@ final class PhoneModel: NotesModel {
 
     /// A presenter of a suspended app would make other apps wait, so it is only there while Noter is on screen.
     func pause() async {
-        endPause()
-        pauseTask = UIApplication.shared.beginBackgroundTask { [weak self] in MainActor.assumeIsolated { self?.endPause() } }
-        await saveNow()
-        // Back on screen before the save was done.
-        if UIApplication.shared.applicationState == .background { access?.stop() }
-        endPause()
+        encrypted.rest()
+        await withMoreTime {
+            await saveNow()
+            await publish()
+            // Back on screen before the save was done.
+            if UIApplication.shared.applicationState == .background { access?.stop() }
+        }
     }
 
-    private func endPause() {
-        guard pauseTask != .invalid else { return }
-        UIApplication.shared.endBackgroundTask(pauseTask)
-        pauseTask = .invalid
+    /// Asks iOS not to stop Noter in the background before the work is done. It gives about half a minute.
+    private func withMoreTime(_ work: () async -> Void) async {
+        let time = BackgroundTime()
+        await work()
+        time.end()
     }
 
     func resume() async {
         guard phase == .ready else { return }
         access?.start()
         await refresh()
+        await fileInbox()
+        encrypted.wake()
         if reminders.problem != nil { await updateReminders() }
         if events.isOn { events.refresh() }
+    }
+
+    /// From a widget, which may also start the app.
+    func start(_ thing: QuickStart) async {
+        await prepare()
+        guard phase == .ready else { return }
+        showsSettings = false
+        switch thing {
+        case .task: (tab, addsTask) = (.today, true)
+        case .note:
+            (tab, library) = (.notes, [])
+            await create()
+        }
+    }
+
+    func control(_ action: RecordingAction) async {
+        switch action {
+        case .pause: await recorder.pause()
+        case .resume: await recorder.resume()
+        case .stop: await stopRecording()
+        }
+    }
+
+    // MARK: Recording
+
+    func showMeeting(_ path: String) async { push(path) }
+
+    func stopRecording() async {
+        await withMoreTime {
+            await finishRecording()
+            await transcription.finish()
+        }
+    }
+
+    override func reload() async {
+        await super.reload()
+        // A shortcut changes notes while no screen is open.
+        if UIApplication.shared.applicationState == .background { await publish() }
+    }
+
+    override func updateInfo() async {
+        await super.updateInfo()
+        await updateRecordings()
+    }
+
+    /// Playing would take the sound away from the microphone.
+    override func attemptPlayback(_ action: (Playback) throws -> Void) {
+        guard !recorder.isActive else { return message = tr("You can listen when the recording has ended.") }
+        super.attemptPlayback(action)
+    }
+
+    func openRecordingSettings() { (showsRecordingSettings, showsSettings) = (true, true) }
+
+    // MARK: Pictures
+
+    /// Copies pictures into the notes and returns the lines that show them, or nil when none could be copied.
+    func attach(_ pictures: [NewPicture]) async -> String? {
+        var lines: [String] = []
+        for picture in pictures { if let line = await addAttachment(picture.name, picture.data) { lines.append(line) } }
+        return lines.isEmpty ? nil : lines.joined(separator: "\n")
     }
 
     // MARK: Screens
@@ -123,8 +214,8 @@ final class PhoneModel: NotesModel {
     }
 
     var screens: [Screen] {
-        get { switch tab { case .today: today; case .notes: library; case .boards: boardScreens } }
-        set { switch tab { case .today: today = newValue; case .notes: library = newValue; case .boards: boardScreens = newValue } }
+        get { switch tab { case .today: today; case .calendar: calendar; case .notes: library; case .boards: boardScreens } }
+        set { switch tab { case .today: today = newValue; case .calendar: calendar = newValue; case .notes: library = newValue; case .boards: boardScreens = newValue } }
     }
 
     func push(_ path: String, isNew: Bool = false) {
@@ -133,8 +224,14 @@ final class PhoneModel: NotesModel {
     }
 
     override func moved(_ path: String, to new: String) {
-        for case .note(let place) in today + library + boardScreens where place.path == path { place.path = new }
-        for case .board(let place) in today + library + boardScreens where place.path == path { place.path = new }
+        recorder.noteMoved(from: path, to: new)
+        transcription.noteMoved(from: path, to: new)
+        for screen in today + calendar + library + boardScreens {
+            switch screen {
+            case .note(let place), .board(let place), .graph(let place?): if place.path == path { place.path = new }
+            case .all, .folder, .tag, .trash, .graph(nil): break
+            }
+        }
     }
 
     func openBoard(_ path: String) async {
@@ -184,4 +281,16 @@ final class PhoneModel: NotesModel {
 
     /// Notes with a tag or one below it.
     func notes(tagged tag: String) -> [NoteSummary] { notes.filter { !$0.board && $0.has(tag: tag) } }
+}
+
+private final class BackgroundTime {
+    private var task = UIBackgroundTaskIdentifier.invalid
+
+    init() { task = UIApplication.shared.beginBackgroundTask { [weak self] in MainActor.assumeIsolated { self?.end() } } }
+
+    func end() {
+        guard task != .invalid else { return }
+        UIApplication.shared.endBackgroundTask(task)
+        task = .invalid
+    }
 }

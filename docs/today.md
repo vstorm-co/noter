@@ -11,6 +11,17 @@ A task is one line of Markdown, in the format of the Obsidian Tasks and Planner 
 - [x] Call Ola 📅 2026-12-29 ✅ 2026-12-29
 ```
 
+## A day or a week
+
+**Day** shows what is late, the tasks and events of the day, and the next 7 days. **Week** shows the seven days one below
+another.
+
+- The arrows, ⌘← and ⌘→, or a swipe with two fingers go to the earlier or later day or week. **Today** and ⌘T come back.
+- In a week, drag a task to another day to move it there. Click the name of a day to see only that day.
+- A task added without a date goes to the day on the screen.
+
+The hours of a day are in the [calendar](calendar.md).
+
 ## Work with tasks
 
 - **Click the circle** to complete a task. Noter adds `✅` and the date. The row leaves after a moment; click it again or
@@ -53,6 +64,8 @@ the next occurrence is written from Today.
 
 Turn on **Remind me about tasks with a time** in the `…` menu of Today. macOS then asks for permission to show
 notifications. If you refused it, allow Noter in **System Settings › Notifications**.
+
+A bell next to a date shows that Noter will remind you of it.
 
 Reminders work when Noter is closed, for the 64 nearest tasks. Changes made by other programs count from the next time
 Noter is open.

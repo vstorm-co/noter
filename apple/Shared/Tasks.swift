@@ -2,25 +2,7 @@ import Foundation
 import NoterCore
 import Observation
 
-/// Days as ISO text in the user's time zone, the form used in notes and by the core.
-enum Day {
-    private static let calendar = Calendar(identifier: .gregorian)
-
-    static func iso(_ date: Date = .now, adding days: Int = 0) -> String {
-        let day = calendar.dateComponents([.year, .month, .day], from: calendar.date(byAdding: .day, value: days, to: date) ?? date)
-        return String(format: "%04d-%02d-%02d", day.year ?? 0, day.month ?? 0, day.day ?? 0)
-    }
-
-    static func nextMonday(after date: Date = .now) -> String {
-        iso(calendar.nextDate(after: date, matching: DateComponents(weekday: 2), matchingPolicy: .nextTime) ?? date)
-    }
-
-    static func date(_ iso: String?) -> Date {
-        let parts = (iso ?? "").split(separator: "-").compactMap { Int($0) }
-        guard parts.count == 3 else { return .now }
-        return calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2])) ?? .now
-    }
-
+extension Day {
     /// "today 15:00", "Friday" or "12 Jan".
     static func label(_ iso: String, time: String? = nil) -> String {
         let parts = iso.split(separator: "-").map(String.init)
@@ -63,12 +45,29 @@ final class TodayTasks {
     /// Missing while the file is being changed.
     private var changes: [UUID: TaskChange] = [:]
     var notice: Notice?
+    /// Open tasks until a later day than the model keeps.
+    private var later: [DatedTask]?
+    @ObservationIgnored private var until: String?
     @ObservationIgnored private var queue: Task<Void, Never>?
 
     init(model: NotesModel, pause: Duration = .seconds(1.4)) { (self.model, self.pause) = (model, pause) }
 
+    private var tasks: [DatedTask] { later ?? model.tasks }
+
+    /// The model keeps late tasks and those of the next seven days. Later days are read when they are shown.
+    func show(until day: String) async {
+        until = day > Day.iso(adding: 7) ? day : nil
+        await load()
+    }
+
+    private func load() async {
+        guard let until else { return later = nil }
+        let found = await model.attempt { try $0.datedTasks(until: until) }
+        if let found, self.until == until { later = found }
+    }
+
     var rows: [Row] {
-        var open = model.tasks
+        var open = tasks
         for row in leaving where changes[row.id] == nil {
             if let at = Self.index(of: row.item, in: open) { open.remove(at: at) }
         }
@@ -95,12 +94,13 @@ final class TodayTasks {
         if let finished = row.finished { undo(finished) } else { complete(row.item) }
     }
 
-    private func complete(_ item: DatedTask) {
+    func complete(_ item: DatedTask) {
         let id = UUID()
         leaving.append(Leaving(id: id, item: item))
         enqueue { [self] in
             guard let change = await model.complete(current(item)) else { return leaving.removeAll { $0.id == id } }
             record(change, as: id, text: tr("Completed: \(item.task.text)"))
+            await load()
             Task {
                 try? await Task.sleep(for: pause)
                 leaving.removeAll { $0.id == id }
@@ -112,6 +112,7 @@ final class TodayTasks {
         enqueue { [self] in
             guard let change = await model.move(current(item), to: due) else { return }
             record(change, as: UUID(), text: "\(item.task.text) · \(Day.label(due))")
+            await load()
         }
     }
 
@@ -119,6 +120,7 @@ final class TodayTasks {
         enqueue { [self] in
             guard let change = changes.removeValue(forKey: id) else { return }
             if await model.undo(change) { shift(below: change, by: -Int(change.addedLines)) }
+            await load()
             leaving.removeAll { $0.id == id }
             if notice?.id == id { notice = nil }
         }
@@ -136,7 +138,7 @@ final class TodayTasks {
     func settle() async { await queue?.value }
 
     private func current(_ item: DatedTask) -> DatedTask {
-        Self.index(of: item, in: model.tasks).map { model.tasks[$0] } ?? item
+        Self.index(of: item, in: tasks).map { tasks[$0] } ?? item
     }
 
     private func record(_ change: TaskChange, as id: UUID, text: String) {

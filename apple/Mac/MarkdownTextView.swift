@@ -3,6 +3,9 @@ import AppKit
 final class MarkdownTextView: CaretTextView {
     var onOpen: (LinkTarget) -> Void = { _ in }
     var onAttach: (_ name: String, _ data: Data) -> Void = { _, _ in }
+    var onFiles: ([URL]) -> Void = { _ in }
+    /// Files that exist only until this returns.
+    var onPromised: ([URL]) async -> Void = { _ in }
     var onRecord: () -> Void = {}
     var completions: (String) -> [String] = { _ in [] }
     var target: (Int) -> LinkTarget? = { _ in nil }
@@ -185,44 +188,23 @@ final class MarkdownTextView: CaretTextView {
         guard let start = slash.start else { return }
         slash.close()
         let typed = NSRange(location: start, length: selectedRange().location - start)
-        switch component.insert {
-        case .line(let prefix):
-            let line = caretLine
-            let old = content(of: line)
-            let item = ListItem(old)
-            let heading = old.prefix { $0 == "#" }.count
-            let known = item?.length ?? (old.hasPrefix("> ") ? 2 : (1...6).contains(heading) && old.dropFirst(heading).first == " " ? heading + 1 : 0)
-            let length = min(known, start - line.location)
-            let lead = item.map { String(old.prefix($0.indent)) } ?? ""
-            let kept = characters.substring(with: NSRange(location: line.location + length, length: start - line.location - length))
-            let keepsLead = ListItem(prefix) != nil
-            let new = (keepsLead ? lead : "") + prefix + kept
-            insertText(new, replacementRange: NSRange(location: line.location, length: NSMaxRange(typed) - line.location))
-            if ListItem(prefix)?.number != nil { renumberList() }
-        case .block(let block, let select):
-            let line = caretLine
-            let before = start == line.location ? "" : "\n"
-            let rest = NSRange(location: NSMaxRange(typed), length: line.location + content(of: line).utf16.count - NSMaxRange(typed))
-            insertText(before + block + (rest.length > 0 && !block.hasSuffix("\n") ? "\n" : ""), replacementRange: typed)
-            setSelectedRange(NSRange(location: start + before.utf16.count + select.location, length: select.length))
-        case .text(let text): insertText(text, replacementRange: typed)
-        case .link:
-            insertText("[[", replacementRange: typed)
-        case .file:
-            insertText("", replacementRange: typed)
-            chooseFiles()
-        case .recording:
-            insertText("", replacementRange: typed)
-            onRecord()
+        if let edit = component.edit(characters, typed: typed, line: caretLine) {
+            insertText(edit.text, replacementRange: edit.range)
+            setSelectedRange(edit.select)
+            if case .line(let prefix) = component.insert, ListItem(prefix)?.number != nil { renumberList() }
+            return
         }
+        if case .link = component.insert { return insertText("[[", replacementRange: typed) }
+        insertText("", replacementRange: typed)
+        if case .file = component.insert { chooseFiles() } else { onRecord() }
     }
 
-    private func chooseFiles() {
+    func chooseFiles() {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
         guard panel.runModal() == .OK else { return }
-        attach(panel.urls)
+        onFiles(panel.urls)
     }
 
     func toggleCheckbox(inLineAt location: Int) {
@@ -297,28 +279,51 @@ final class MarkdownTextView: CaretTextView {
 
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
         let point = convert(sender.draggingLocation, from: nil)
-        if sender.draggingPasteboard.canReadObject(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) {
+        let board = sender.draggingPasteboard
+        if board.canReadObject(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) {
             setSelectedRange(NSRange(location: characterIndexForInsertion(at: point), length: 0))
-            return attach(from: sender.draggingPasteboard)
+            return attach(from: board)
+        }
+        if let promises = board.readObjects(forClasses: [NSFilePromiseReceiver.self]) as? [NSFilePromiseReceiver], !promises.isEmpty {
+            setSelectedRange(NSRange(location: characterIndexForInsertion(at: point), length: 0))
+            receive(promises)
+            return true
         }
         return super.performDragOperation(sender)
     }
 
-    @discardableResult
-    private func attach(_ files: [URL]) -> Bool {
-        let readable = files.compactMap { file in (try? Data(contentsOf: file)).map { (file.lastPathComponent, $0) } }
-        readable.forEach(onAttach)
-        return !readable.isEmpty
+    override var acceptableDragTypes: [NSPasteboard.PasteboardType] {
+        super.acceptableDragTypes + NSFilePromiseReceiver.readableDraggedTypes.map { NSPasteboard.PasteboardType($0) } + [.png, .tiff]
+    }
+
+    /// Photos and Mail drag a promise and write the file only when it is dropped.
+    private func receive(_ promises: [NSFilePromiseReceiver]) {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "noter-drop-\(UUID().uuidString)")
+        let queue = OperationQueue()
+        Task {
+            defer { try? FileManager.default.removeItem(at: folder) }
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            var files: [URL] = []
+            for promise in promises {
+                let file = await withCheckedContinuation { done in
+                    promise.receivePromisedFiles(atDestination: folder, options: [:], operationQueue: queue) { @Sendable url, error in done.resume(returning: error == nil ? url : nil) }
+                }
+                file.map { files.append($0) }
+            }
+            await onPromised(files)
+        }
     }
 
     private func attach(from board: NSPasteboard) -> Bool {
         let files = board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
-        if !files.isEmpty { return attach(files) }
+        if !files.isEmpty {
+            onFiles(files)
+            return true
+        }
         guard board.string(forType: .string) == nil,
               let image = NSImage(pasteboard: board), let tiff = image.tiffRepresentation,
               let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else { return false }
-        let stamp = Date.now.formatted(.verbatim("\(year: .defaultDigits)-\(month: .twoDigits)-\(day: .twoDigits) \(hour: .twoDigits(clock: .twentyFourHour, hourCycle: .zeroBased)).\(minute: .twoDigits).\(second: .twoDigits)", timeZone: .current, calendar: .current))
-        onAttach(tr("Image \(stamp).png"), png)
+        onAttach(NotesModel.pictureName("png"), png)
         return true
     }
 

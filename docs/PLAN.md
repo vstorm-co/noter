@@ -1,10 +1,10 @@
 # Noter: application plan
 
-Status: 2026-12-29. "Noter" is a working name. This is the only planning file; it replaces `foundation.md` and `feature-proposals.md`.
+Status: 2026-12-30. "Noter" is a working name. This is the only planning file; it replaces `foundation.md` and `feature-proposals.md`.
 
 ## 1. Product
 
-A fast, local-first notebook for macOS and iPhone, later Windows, Linux and Android. No web app. Open source.
+A fast, local-first notebook for macOS and iPhone, with a first version for Windows and Linux. Android comes later. No web app. Open source.
 
 - Notes are plain `.md` files in a folder the user chooses. Other editors and agents may change them at any time.
 - Notes never execute code. Extra blocks stay readable as text.
@@ -22,7 +22,7 @@ Everything in this table belongs to 0.1. The milestone says when it is built.
 | Smart lists and `/` menu | Return continues and renumbers lists; `/task`, `/table` and others insert Markdown | M2 |
 | Profile | Name and picture, kept on the Mac; no account | M2 |
 | Languages | English by default, Polish in Settings; `/` commands work in both | M2 |
-| Frontmatter | YAML properties shown above the note, edited one by one or as text; standard names (`created`, `updated`, `tags`) and suggestions; a broken block is reported, never rewritten | M1, M2 |
+| Frontmatter | YAML properties shown above the note, edited one by one, always as rows; standard names (`created`, `updated`, `tags`) and suggestions; a broken block is reported, never rewritten | M1, M2 |
 | Tags and hashtags | `#tag`, `#parent/child` in text and `tags:` in frontmatter are one list | M1, M2 |
 | Links and backlinks | `[[Note]]`, `[[Note#Heading\|text]]`, Markdown links; "Linked here" with the sentence; rename updates links | M1, M2 |
 | Search | Ignores case, Polish diacritics and small typos; `#tag` filter | M1, M2 |
@@ -37,17 +37,18 @@ Everything in this table belongs to 0.1. The milestone says when it is built.
 | Command palette | ⌘K for notes and actions | M2 |
 | Appearance | Light and dark, glass level and transparency | M2 |
 | Boards | Columns, cards, card and note side by side; each board chooses what its cards show | M4 |
-| Today and tasks | Dated cards, dated checkboxes, quick tasks, calendar; list and day timeline; repeating tasks | M4 |
+| Today and tasks | Dated cards, dated checkboxes, quick tasks; a day or a week; repeating tasks | M4 |
 | Calendar | Day, week and month with tasks and events; meeting notes. Events are only read | M4 |
 | Reminders | "jutro 15:00" becomes a local notification | M4 |
 | Quick capture | Global shortcut on Mac; share sheet and widget on iPhone | M4, M5 |
-| iPhone app | Today, notes, boards, writing (built); recording | M5 |
+| iPhone app | Today, calendar, notes, boards, graph, writing, pictures, recording, share menu, widgets, Live Activity. Built; the last five need a check on a real iPhone | M5 |
 | iCloud | Sync through iCloud Drive | M5 |
 | Recording | Local or own-key transcription; speakers from the two sides of a call, or from ElevenLabs; optional summary and next steps with an own key | M6 |
 | First run | New folder, existing folder, empty states | M2, M5 |
 
-**0.2:** end-to-end encrypted sync, interactive widgets and Live Activities, review view, Apple Notes import. Built: MCP server for agents, Siri and Shortcuts, meeting notes prepared from the last meeting, click a time to hear it.
-**Later:** Windows, Linux, Android; questions about notes with a local model; similar notes; text search in images; handwriting on iPad; shared folders.
+**0.2, built:** MCP server for agents, Siri and Shortcuts, meeting notes prepared from the last meeting, click a time to hear it, questions about notes, local models through Ollama, similar notes, text search in images, Apple Notes import, files in folders, export to PDF and Markdown, encrypted sync (experimental), the first Windows and Linux app.
+**Next:** a check on a real iPhone, a trial on Windows and Linux with a signing certificate, an outside review of encrypted sync.
+**Later:** Android; recording, calendar, graph and terminal on Windows and Linux; handwriting on iPad; shared folders.
 **Not planned:** plugin marketplace, database tables, chat as the home screen.
 
 ## 3. Architecture
@@ -61,11 +62,13 @@ SwiftUI views (macOS, iPhone)
         |
   noter-core (Rust): Noter facade = use cases
         |
-  vault   parse   index   history   trash   merge   git   templates
+  vault   parse   index   history   trash   merge   git   templates   sync
 ```
 
 - Rules live in the Rust core once. Swift owns presentation, system permissions and timing.
 - The facade is the only entry point. Modules below it do not call each other's storage.
+- `core/protocol` and `core/server` are the wire format and the server for encrypted sync.
+- Extensions of the iPhone app never open the notes folder. They leave an item in the App Group, and the app files it through the core.
 - Provider boundaries (transcription, calendar, encrypted sync) get a small contract when they are built, not before.
 
 | Layer | Choice |
@@ -78,7 +81,7 @@ SwiftUI views (macOS, iPhone)
 | Calendar, reminders | EventKit, local notifications |
 | Local transcription | FluidAudio with Parakeet v3 (Polish supported), without its speaker model: that one has an unclear licence |
 | Own-key transcription | OpenAI `gpt-transcribe` (text only, so Noter cuts the recording at pauses to get times), ElevenLabs `scribe_v3` |
-| Windows, Linux later | Tauri 2 and CodeMirror 6 on the same core |
+| Windows, Linux | Tauri 2, Preact and CodeMirror 6 on the same core |
 
 ## 4. Files
 
@@ -125,7 +128,7 @@ One method per vault: none, iCloud, Git, or encrypted sync (0.2).
 - Index and history stay on each device.
 - Without Advanced Data Protection Apple holds the keys, so the app must not call it end-to-end encrypted.
 
-**Encrypted sync:** encrypted snapshots, merged on the device; server stores ciphertext and can be self-hosted. Use audited primitives and get an external review before advertising it. Pairing and recovery need a tested design first: Quiet removed this feature in 0.2.14 for those reasons.
+**Encrypted sync:** encrypted snapshots, merged on the device; the server stores ciphertext and is run by the user. The design is in [Encrypted sync](encrypted-sync.md). It is experimental and off by default, and it is not advertised before an external review. Open: the review, keys that are safe from quantum computers, a screen on Windows and Linux.
 
 ## 7. Terminal and agents (Mac)
 
@@ -189,8 +192,6 @@ Each milestone ends with a usable build. "Done" is checked, not assumed.
 ## 11. Open questions
 
 - Name. The licence is Apache-2.0.
-- Today on the Mac: list or day timeline as default (both designed).
-- Which local model writes summaries. Until then only OpenAI does, with the user's key.
 - Whether action items should also go to a board; now they are tasks in the note.
 - Whether history should sync between devices after 0.1.
 

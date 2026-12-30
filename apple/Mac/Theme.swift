@@ -22,6 +22,7 @@ extension Preference {
     static let columnWidth = "columnWidth"
     static let hiddenParts = "sidebarHidden"
     static let foldedParts = "sidebarFolded"
+    static let similarNotes = "similarNotes"
     static let sidebarShown = "sidebarShown"
     static let sidebarCounts = "sidebarCounts"
 }
@@ -152,7 +153,22 @@ private struct FloatingSurface<S: Shape>: ViewModifier {
     }
 }
 
+/// For a small window over other apps. Glass only shows what is inside its own window, so here it would be dull grey.
+private struct OverWindows<S: InsettableShape>: ViewModifier {
+    let shape: S
+    private var glass = GlassSettings()
+
+    init(shape: S) { self.shape = shape }
+
+    func body(content: Content) -> some View {
+        content.background { if glass.covers(.buttons) { ZStack { Blur(material: .popover); Color(\.content).opacity(0.55) } } else { Color(\.content) } }
+            .clipShape(shape).overlay(shape.strokeBorder(Color(\.text).opacity(0.12)))
+            .background { shape.fill(.black.opacity(0.001)).shadow(color: .black.opacity(0.28), radius: 18, y: 8) }
+    }
+}
+
 extension View {
+    func overWindows(in shape: some InsettableShape) -> some View { modifier(OverWindows(shape: shape)) }
     func floating(in shape: some Shape = Capsule()) -> some View { modifier(FloatingSurface(shape: shape)) }
     func sidebarPanel() -> some View { modifier(SidebarPanel()) }
 }
@@ -169,26 +185,63 @@ struct FloatingGroups<Content: View>: View {
     }
 }
 
-/// An empty toolbar: it makes the title bar tall enough for the window buttons to sit inside the sidebar panel.
+/// Moves the window buttons down, so that they sit inside the sidebar panel.
+///
+/// An empty toolbar would do the same, but on macOS 26 it puts a layer of the system over the top of every list, and that
+/// layer takes the clicks from the buttons drawn there.
 struct TallTitleBar: NSViewRepresentable {
+    static let height: CGFloat = 52
+    static let leading: CGFloat = 19
+
     func makeNSView(context: Context) -> NSView { Probe() }
     func updateNSView(_ view: NSView, context: Context) {}
 
     private final class Probe: NSView {
+        private var placing = false
+        private var waiting = false
+
         override func viewDidMoveToWindow() {
             super.viewDidMoveToWindow()
             NotificationCenter.default.removeObserver(self)
-            guard let window else { return }
-            window.toolbar = NSToolbar()
-            window.toolbarStyle = .unified
+            guard let window, let close = window.standardWindowButton(.closeButton), let bar = close.superview?.superview else { return }
             window.titlebarSeparatorStyle = .none
-            // In full screen it would be an empty bar over the notes.
-            NotificationCenter.default.addObserver(self, selector: #selector(hide), name: NSWindow.willEnterFullScreenNotification, object: window)
-            NotificationCenter.default.addObserver(self, selector: #selector(show), name: NSWindow.willExitFullScreenNotification, object: window)
+            // The system puts them back when the window changes its size, title or screen.
+            for view in [close, bar] {
+                view.postsFrameChangedNotifications = true
+                NotificationCenter.default.addObserver(self, selector: #selector(moved), name: NSView.frameDidChangeNotification, object: view)
+            }
+            NotificationCenter.default.addObserver(self, selector: #selector(moved), name: NSWindow.didExitFullScreenNotification, object: window)
+            moved()
         }
 
-        @objc private func hide() { window?.toolbar?.isVisible = false }
-        @objc private func show() { window?.toolbar?.isVisible = true }
+        /// The system may be in the middle of its own layout and finish it after this, so they are placed once more
+        /// before the window is drawn.
+        @objc private func moved() {
+            guard !placing else { return }
+            place()
+            guard !waiting else { return }
+            waiting = true
+            RunLoop.main.perform(inModes: [.common]) { [weak self] in
+                MainActor.assumeIsolated {
+                    self?.waiting = false
+                    self?.place()
+                }
+            }
+        }
+
+        private func place() {
+            // In full screen the bar belongs to the system and slides in from the top.
+            guard let window, !window.styleMask.contains(.fullScreen),
+                  let close = window.standardWindowButton(.closeButton), let bar = close.superview?.superview, let frame = bar.superview else { return }
+            placing = true
+            defer { placing = false }
+            bar.frame = NSRect(x: 0, y: frame.bounds.height - TallTitleBar.height, width: frame.bounds.width, height: TallTitleBar.height)
+            let buttons = [NSWindow.ButtonType.closeButton, .miniaturizeButton, .zoomButton].compactMap(window.standardWindowButton)
+            let step = buttons.count > 1 ? buttons[1].frame.minX - buttons[0].frame.minX : 0
+            for (index, button) in buttons.enumerated() {
+                button.setFrameOrigin(NSPoint(x: TallTitleBar.leading + CGFloat(index) * step, y: ((TallTitleBar.height - button.frame.height) / 2).rounded()))
+            }
+        }
     }
 }
 
@@ -197,19 +250,12 @@ struct IconButton: View {
     let label: String
     var active = false
     let action: () -> Void
-    @State private var hovered = false
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: symbol)
-                .font(.system(size: 14.5, weight: .regular))
-                .frame(width: 34, height: 34)
-                .background(Color(\.text).opacity(active ? 0.13 : hovered ? 0.07 : 0), in: Circle())
-                .contentShape(Circle())
+            Image(systemName: symbol).font(.system(size: 14.5)).frame(width: 34, height: 34).contentTransition(.symbolEffect(.replace))
         }
-        .buttonStyle(.plain)
-        .onHover { hovered = $0 }
-        .animation(.easeOut(duration: 0.12), value: hovered)
+        .buttonStyle(IconStyle(active: active))
         .help(label)
         .accessibilityLabel(label)
         .accessibilityAddTraits(active ? .isSelected : [])

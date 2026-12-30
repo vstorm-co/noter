@@ -13,7 +13,7 @@ UniFFI bindings (generated)                apple/Generated
         |
 Noter: the only entry point                core/src/lib.rs
         |
-vault  parse  task  board  index  history  trash  merge  git
+vault  parse  task  board  index  history  trash  merge  git  sync
 ```
 
 - **Rules live in the core.** Files, links, search, history, merging and Git are written once in Rust, for every
@@ -30,6 +30,18 @@ vault  parse  task  board  index  history  trash  merge  git
 `apple/Shared` has what both apps use: the model of the open folder, saving, the look and edits of Markdown, boards, tasks, events and
 reminders. Code that only one app needs stays in its folder. Git and the terminal are only on the Mac, because iOS has no `git` program.
 
+## The Windows and Linux app
+
+`desktop` is a Tauri 2 app. Its Rust side has one short command for each use case of `Noter`, and adds only what belongs to a window: the
+open folder, dialogs, the tray, the shortcut, watching files. The screens are TypeScript with Preact, which adds 5 kB, and the editor is
+CodeMirror 6.
+
+- **Types come from Rust.** A test writes the TypeScript types of the core, so both sides cannot drift apart.
+- **The page is not trusted.** The content policy allows only files of the app, notes never become HTML, each window may call only the
+  commands it needs, and the core checks every path. The capture window can add and not delete.
+- **Only what is visible is styled.** The one thing known about the whole note is where blocks of code begin, and it is updated only
+  around an edit.
+
 ## Synced folders
 
 - On the iPhone, and on the Mac when the folder is in iCloud Drive, every read and write goes through `NSFileCoordinator`, and an
@@ -40,6 +52,11 @@ reminders. Code that only one app needs stays in its folder. Git and the termina
   version has stay, and lines that differ become a conflict. A version is marked as resolved only after its text is in the note or the
   user has chosen, and it is in the history before that.
 - The iPhone keeps a security-scoped bookmark of the chosen folder. Its index and history are in Application Support, under an id.
+
+## Encrypted sync
+
+`core/src/sync` encrypts, merges and talks to a server through one trait, `SyncServer`. The server in `core/server` shares only the message
+types in `core/protocol`, and no key. It is experimental and off; see [Encrypted sync](../encrypted-sync.md).
 
 ## Recording
 

@@ -5,13 +5,16 @@ import SwiftUI
 @main
 struct NoterPhoneApp: App {
     @State private var model: PhoneModel
+    private let activity: RecordingActivity
 
     init() {
-        let model = PhoneModel()
+        let model = PhoneModel(group: .shared)
         self.model = model
         // A shortcut may start the app without a screen.
         let notes: NotesModel = model
         AppDependencyManager.shared.add(dependency: notes)
+        AppDependencyManager.shared.add(dependency: AppActions(start: { await model.start($0) }, record: { await model.control($0) }))
+        activity = RecordingActivity(recorder: model.recorder, display: SystemRecordingDisplay())
     }
 
     var body: some Scene {
@@ -40,6 +43,7 @@ struct RootView: View {
         .preferredColorScheme(Preference.colorScheme(appearance))
         .quickLookPreview($model.preview)
         .task { await model.prepare() }
+        .onOpenURL { if $0 == TodayLink.url { model.tab = .today } }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .background: Task { await model.pause() }
@@ -57,10 +61,13 @@ struct MainTabs: View {
     var body: some View {
         TabView(selection: $model.tab) {
             Tab(tr("Today"), systemImage: "checkmark.circle", value: PhoneModel.Tab.today) { stack($model.today) { TodayScreen(model: model) } }
+            Tab(tr("Calendar"), systemImage: "calendar", value: PhoneModel.Tab.calendar) { stack($model.calendar) { CalendarScreen(model: model) } }
             Tab(tr("Notes"), systemImage: "doc.text", value: PhoneModel.Tab.notes) { stack($model.library) { NotesScreen(model: model) } }
             Tab(tr("Boards"), systemImage: "rectangle.split.3x1", value: PhoneModel.Tab.boards) { stack($model.boardScreens) { BoardsScreen(model: model) } }
         }
         .sheet(isPresented: $model.showsSettings) { SettingsScreen(model: model) }
+        .sheet(isPresented: $model.addsTask) { NewTaskSheet(model: model, entry: .init(day: .now), today: Day.iso()) }
+        .recordingReminder(model)
         .animation(.smooth(duration: 0.25), value: model.message)
     }
 
@@ -74,10 +81,16 @@ struct MainTabs: View {
                 case .folder(let folder): NoteList(model: model, title: PhoneModel.title(of: folder), notes: model.notes.filter { !$0.board && $0.path.hasPrefix(folder + "/") })
                 case .tag(let tag): NoteList(model: model, title: "#" + tag, notes: model.notes(tagged: tag))
                 case .trash: TrashScreen(model: model)
+                case .graph(let place): GraphScreen(model: model, around: place)
                 }
             }
         }
-        .safeAreaInset(edge: .bottom) { if let message = model.message { Notice(text: message) { model.message = nil } } }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            VStack(spacing: 0) {
+                if let message = model.message { Notice(text: message) { model.message = nil } }
+                RecordingBar(model: model)
+            }
+        }
     }
 }
 

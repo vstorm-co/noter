@@ -33,6 +33,7 @@ final class EditorProxy {
     }
     func wrap(_ mark: String) { textView?.wrapSelection(in: mark) }
     func insert(_ text: String) { textView?.insertText(text, replacementRange: textView?.selectedRange() ?? NSRange()) }
+    func chooseFiles() { textView?.chooseFiles() }
     func focus() { textView.map { _ = $0.window?.makeFirstResponder($0) } }
 }
 
@@ -42,6 +43,7 @@ struct EditorView<Header: View, Footer: View>: NSViewRepresentable {
     let onChange: (String) -> Void
     let onOpen: (LinkTarget) -> Void
     let onAttach: (String, Data) -> Void
+    let onFiles: ([URL]) async -> Void
     let onRecord: () -> Void
     let picture: (LinkTarget, @escaping @MainActor () -> Void) -> NSImage?
     let completions: (String) -> [String]
@@ -68,6 +70,8 @@ struct EditorView<Header: View, Footer: View>: NSViewRepresentable {
         coordinator.onChange = onChange
         coordinator.textView.onOpen = onOpen
         coordinator.textView.onAttach = onAttach
+        coordinator.textView.onFiles = { files in Task { await onFiles(files) } }
+        coordinator.textView.onPromised = onFiles
         coordinator.textView.onRecord = onRecord
         coordinator.textView.completions = completions
         coordinator.engine.picture = picture

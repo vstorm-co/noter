@@ -9,6 +9,7 @@ final class MarkdownEngine: NSObject, @preconcurrency NSLayoutManagerDelegate, @
     /// While the whole text is being put in, and not written.
     var replacing = false
     private var hasSound = false
+    private var width = CGFloat.infinity
     /// Lines that are new while a list gets new numbers. Everything else keeps its look.
     var renumbered: () -> [NSRange]? = { nil }
     var picture: (LinkTarget, @escaping @MainActor () -> Void) -> PlatformImage? = { _, _ in nil }
@@ -132,7 +133,7 @@ final class MarkdownEngine: NSObject, @preconcurrency NSLayoutManagerDelegate, @
     // MARK: Styling
 
     private var style: MarkdownStyle {
-        MarkdownStyle(look: look, hasSound: hasSound) { [weak self] target in
+        MarkdownStyle(look: look, hasSound: hasSound, width: width) { [weak self] target in
             guard let self else { return nil }
             return picture(target) { [weak self] in self?.restyleLines(naming: target) }
         }
@@ -152,7 +153,7 @@ final class MarkdownEngine: NSObject, @preconcurrency NSLayoutManagerDelegate, @
         let whole = NSRange(location: 0, length: text.length)
         // A changed fence decides how everything below it looks.
         let after = NSMaxRange(lines)
-        let wasFenced = after < text.length && fenced(before: after, in: text)
+        let before = after < text.length ? fence(before: after, in: text) : nil
         style.apply(to: storage, in: lines)
         // The line being written has its full height from the start, so the first letter does not move anything.
         if NSMaxRange(range) < text.length {
@@ -161,27 +162,41 @@ final class MarkdownEngine: NSObject, @preconcurrency NSLayoutManagerDelegate, @
                 storage.addAttribute(.paragraphStyle, value: look.plain, range: line)
             }
         }
-        let now = storage.attribute(.fence, at: NSMaxRange(lines) - 1, effectiveRange: nil) as? Bool == true
-        if after < text.length, wasFenced != now {
+        let now = storage.attribute(.fence, at: NSMaxRange(lines) - 1, effectiveRange: nil) as? String
+        if let before, before.open != (now != nil) || before.language != nil && before.language != now {
             style.apply(to: storage, in: NSRange(location: after, length: whole.length - after))
         }
     }
 
     /// How the first line after the edit was styled, before this edit.
-    private func fenced(before location: Int, in text: NSString) -> Bool {
+    ///
+    /// When that line closes a block, the language is not known, and nothing below depends on it.
+    private func fence(before location: Int, in text: NSString) -> (open: Bool, language: String?) {
         let line = text.lineRange(for: NSRange(location: location, length: 0))
         let content = text.substring(with: line).drop { $0 == " " || $0 == "\t" }
-        let state = storage.attribute(.fence, at: line.location, effectiveRange: nil) as? Bool == true
-        return content.hasPrefix("```") || content.hasPrefix("~~~") ? !state : state
+        let language = storage.attribute(.fence, at: line.location, effectiveRange: nil) as? String
+        return content.hasPrefix("```") || content.hasPrefix("~~~") ? (language == nil, nil) : (language != nil, language)
+    }
+
+    /// Gives pictures the room they need when the text is this wide.
+    func fitPictures(in width: CGFloat) {
+        guard self.width != width else { return }
+        self.width = width
+        restyleLines(with: .picture) { _ in true }
     }
 
     private func restyleLines(naming target: LinkTarget) {
+        restyleLines(with: .target) { ($0 as? LinkTarget)?.name == target.name }
+    }
+
+    private func restyleLines(with name: NSAttributedString.Key, where isAffected: (Any) -> Bool) {
         var lines: [NSRange] = []
         let text = storage.mutableString
-        storage.enumerateAttribute(.target, in: NSRange(location: 0, length: storage.length)) { value, range, _ in
-            guard let found = value as? LinkTarget, found.name == target.name else { return }
+        storage.enumerateAttribute(name, in: NSRange(location: 0, length: storage.length)) { value, range, _ in
+            guard let value, isAffected(value) else { return }
             lines.append(text.lineRange(for: range))
         }
+        guard !lines.isEmpty else { return }
         storage.beginEditing()
         lines.forEach { style.apply(to: storage, in: $0) }
         storage.endEditing()

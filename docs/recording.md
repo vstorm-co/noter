@@ -35,6 +35,22 @@ from the start, or the Mac for 15 seconds. Permissions are in System Settings �
 Quitting ends the recording and saves it in the note. After a crash or a power failure, Noter puts what was recorded into the note
 when you open the same folder again. At most the last moment is missing. If the note is gone, the recording gets a new one.
 
+### On the iPhone
+
+A recording starts with the microphone above a note, in **Today**, or in a meeting of your calendar. The bar with the time, pause
+and stop stays on every screen, and recording goes on while the iPhone is locked or you use another app.
+The locked screen and the Dynamic Island show it too, with buttons to pause and end it, unless you turn off Live Activities for Noter.
+
+- **Only the microphone is recorded.** iOS does not let any app record phone calls or the sound of other apps. For a call on
+  speaker, record with a second device.
+- **A phone call or another app can take the microphone.** Noter stops for that time and goes on when the microphone is free. iOS
+  does not always give it back in the background, so open Noter after the call to be sure. The time of the call is not in the
+  recording.
+- **Closing Noter in the app switcher** works like a crash: the recording is put into the note when you open Noter again.
+- **Keep Noter open for a long transcript.** iOS gives an app in the background about half a minute after a recording ends. A
+  transcript that was not finished can be started again from the **…** menu of the note.
+- You cannot listen to a recording while another one is being made.
+
 ## Transcribe
 
 Choose the service in Settings › Recording.
@@ -47,10 +63,10 @@ Choose the service in Settings › Recording.
 | Who speaks into one microphone | not told apart | not told apart | Speaker 1, Speaker 2… |
 | Model | Parakeet v3 | `gpt-transcribe` | `scribe_v3` |
 
-- **On this Mac:** press **Download** in the settings. Nothing is downloaded before that. The model comes from
+- **On this Mac** or **On this iPhone:** press **Download** in the settings. Nothing is downloaded before that. The model comes from
   huggingface.co and can be deleted in the same place. It was made by NVIDIA, is licensed under
   [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and knows 25 European languages, with English and Polish.
-- **Your own key:** the service charges your account. The key is kept only in the keychain of your Mac. macOS may ask you to
+- **Your own key:** the service charges your account. The key is kept only in the keychain of the device you typed it on. macOS may ask you to
   allow Noter to read it, also after an update.
 
 A transcript is written when the recording ends. To do it yourself, turn that off and use **Transcribe** in the `⋯` menu of
@@ -62,8 +78,14 @@ what it already received.
 
 ## Summary and next steps
 
-**Summary and next steps** is off at first. When it is on, the text of the transcript goes to OpenAI (`gpt-6-luna`) with your
-key, also when the transcript was made on this Mac. The summary goes under the recording, and what somebody promised to do
+**Summary and next steps** is off at first. Who writes it is set in Settings › AI, see [Ask and AI](ai.md):
+
+- **OpenAI:** the text of the transcript goes to OpenAI (`gpt-6-luna`) with your key, also when the transcript was made on this
+  Mac.
+- **Ollama:** a model on this Mac. Nothing is sent. A model can read about two hours of talking at once; for a longer
+  transcript Noter tells you that it is too long.
+
+The summary goes under the recording, and what somebody promised to do
 becomes tasks under **Next steps**. Check both: a model can be wrong.
 
 ## Listen

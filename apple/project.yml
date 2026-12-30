@@ -18,6 +18,16 @@ settings:
   base:
     SWIFT_VERSION: "6.0"
     ARCHS: arm64
+settingGroups:
+  # An extension has to have the version of its app.
+  iPhone:
+    SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
+    TARGETED_DEVICE_FAMILY: "1"
+    GENERATE_INFOPLIST_FILE: YES
+    INFOPLIST_KEY_CFBundleDisplayName: Noter
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_ENTITLEMENTS: Group/Group.entitlements
 targets:
   NoterCore:
     type: library.static
@@ -60,6 +70,7 @@ targets:
         # The hardened runtime blocks calendars and the microphone without this file, so signing for a release has to pass it too.
         CODE_SIGN_ENTITLEMENTS: Noter.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        INFOPLIST_KEY_NSAppleEventsUsageDescription: Noter reads your notes from Apple Notes when you import them. It never changes them.
         INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: Noter shows your events next to your tasks. It never changes them.
         INFOPLIST_KEY_NSMicrophoneUsageDescription: Noter records meetings into your notes when you start a recording.
         # Xcode ignores this one key as a setting, so it comes from a file that is merged with the others.
@@ -81,23 +92,30 @@ targets:
     type: application
     platform: iOS
     sources:
-      - iPhone
+      - path: iPhone
+        excludes: [Info.plist]
       - Shared
+      - Group
       - path: ../THIRD_PARTY_NOTICES.md
         buildPhase: resources
     dependencies:
       - target: NoterCore
       - framework: Generated/NoterCoreFFI.xcframework
         embed: false
+      - package: FluidAudio
+      - target: NoterShare
+      - target: NoterWidgets
     settings:
+      groups: [iPhone]
       base:
         PRODUCT_BUNDLE_IDENTIFIER: co.vstorm.noter.ios
-        SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
-        TARGETED_DEVICE_FAMILY: "1"
-        GENERATE_INFOPLIST_FILE: YES
+        # Recording goes on in the background. Xcode has no setting for a list, so it comes from a file.
+        INFOPLIST_FILE: iPhone/Info.plist
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: Noter records meetings into your notes when you start a recording.
+        INFOPLIST_KEY_NSCameraUsageDescription: Photos that you take go into the note you are writing.
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        INFOPLIST_KEY_CFBundleDisplayName: Noter
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
+        INFOPLIST_KEY_NSSupportsLiveActivities: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight
         # Notes kept on the iPhone are the user's files, so they show in the Files app.
@@ -105,8 +123,41 @@ targets:
         INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace: YES
         INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription: Noter shows your events next to your tasks. It never changes them.
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.productivity
-        MARKETING_VERSION: "0.1.0"
-        CURRENT_PROJECT_VERSION: "1"
+  NoterShare:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Share
+        excludes: [Info.plist]
+      - Group
+      - Shared/Language.swift
+      - Shared/Palette.swift
+      - Shared/CodeColors.swift
+      - path: Shared/Resources
+        excludes: [AppIcon.icon, "**/AppShortcuts.strings"]
+    settings:
+      groups: [iPhone]
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: co.vstorm.noter.ios.share
+        INFOPLIST_FILE: Share/Info.plist
+  NoterWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: Widgets
+        excludes: [Info.plist]
+      - Group
+      - Shared/Language.swift
+      - Shared/Palette.swift
+      - Shared/CodeColors.swift
+      - Shared/Time.swift
+      - path: Shared/Resources
+        excludes: [AppIcon.icon, "**/AppShortcuts.strings"]
+    settings:
+      groups: [iPhone]
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: co.vstorm.noter.ios.widgets
+        INFOPLIST_FILE: Widgets/Info.plist
   NoterPhoneTests:
     type: bundle.unit-test
     platform: iOS
@@ -132,6 +183,8 @@ schemes:
       targets: { Noter: all, NoterTests: [test] }
     test:
       targets: [NoterTests]
+      # The tests run inside the app, which would otherwise use the language chosen in the installed one.
+      commandLineArguments: { "-language en": true }
   NoterPhone:
     build:
       targets: { NoterPhone: all, NoterPhoneTests: [test], NoterPhoneUITests: [test] }

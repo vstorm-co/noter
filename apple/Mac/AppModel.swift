@@ -5,9 +5,9 @@ import Observation
 import UniformTypeIdentifiers
 
 @Observable
-final class AppModel: NotesModel {
+final class AppModel: NotesModel, MeetingModel {
     enum Place: Hashable { case all, today, calendar, graph, folder(String), tag(String), board(String), trash, settings }
-    enum Panel: Equatable { case history, terminal, changes, sync }
+    enum Panel: Equatable { case history, terminal, changes, sync, devices, ask }
 
     private(set) var git: GitStatus?
     private(set) var syncing = false
@@ -18,21 +18,28 @@ final class AppModel: NotesModel {
     var place = Place.all {
         didSet {
             if case .board(let path) = place { Task { await openBoard(path) } } else { noteBeside = false }
+            growsFrom = nil
             if place == .graph { graphAround = nil }
         }
     }
     /// The open note is shown next to the board.
     var noteBeside = false
+    /// Where on the window the note beside grew from, and where it goes back to.
+    var growsFrom: CGRect?
     /// The graph shows only what is linked to this note.
     var graphAround: String?
     var panel: Panel?
+    /// The path of a file shown in place of a note.
+    var file: String?
     var paletteOpen = false
 
     @ObservationIgnored let editor = EditorProxy()
     @ObservationIgnored let recorder: Recorder
     @ObservationIgnored let speech: SpeechSettings
+    @ObservationIgnored let language: LanguageSettings
     @ObservationIgnored let transcription: Transcription
-    /// A recording that waits until the user has read the reminder.
+    @ObservationIgnored let question = NotesQuestion()
+    @ObservationIgnored let appleNotes = NotesImport()
     var recordingWish: RecordingWish?
     @ObservationIgnored var finishingRecording: Task<Void, Never>?
     var isFinishingRecording: Bool { finishingRecording != nil }
@@ -40,12 +47,18 @@ final class AppModel: NotesModel {
     @ObservationIgnored private(set) var session: Int64?
 
     init(events: Events = Events(source: SystemEventSource()), recorder: Recorder = Recorder(capture: SystemAudioCapture()),
-         speech: SpeechSettings = SpeechSettings(), services: Transcription.Services? = nil) {
-        (self.recorder, self.speech) = (recorder, speech)
-        transcription = Transcription(services: services ?? Transcription.Services(transcriber: speech.transcriber, summariser: speech.summariser))
+         speech: SpeechSettings = SpeechSettings(), language: LanguageSettings = LanguageSettings(), services: Transcription.Services? = nil) {
+        (self.recorder, self.speech, self.language) = (recorder, speech, language)
+        transcription = Transcription(services: services ?? Transcription.Services(transcriber: speech.transcriber, summariser: {
+            guard speech.summarises else { return nil }
+            let writer = SummaryWriter(model: try language.languageModel { try speech.key(for: .openAI) })
+            return { try await writer($0) }
+        }))
         super.init(events: events)
         transcription.change = { [weak self] note, edit in await self?.change(note, edit) ?? false }
     }
+
+    func languageModel() throws -> any LanguageModel { try language.languageModel { try speech.key(for: .openAI) } }
 
     // MARK: Opening a folder
 
@@ -82,6 +95,7 @@ final class AppModel: NotesModel {
             await followSync()
             if let first = allNotes.first(where: \.readable) { await show(first.path) }
             await updateGit()
+            await encrypted.start()
             await recoverRecordings()
         } catch {
             report(error)
@@ -120,11 +134,18 @@ final class AppModel: NotesModel {
         await show(path)
     }
 
+    func showMeeting(_ path: String) async { await show(path) }
+
     // MARK: The open note
 
     override func show(_ path: String) async {
         if notes.contains(where: { $0.path == path && $0.board }) { return place = .board(path) }
-        if place.showsNotesBeside { (noteBeside, panel) = (true, nil) }
+        if place.showsNotesBeside {
+            // Another note in the same panel did not come from that card.
+            if noteBeside { growsFrom = nil }
+            (noteBeside, panel) = (true, nil)
+        }
+        file = nil
         await super.show(path)
         if document?.path != path, waiting.contains(path) { message = tr("“\(Self.title(of: path))” is being downloaded. Open it again in a moment.") }
     }
@@ -163,17 +184,14 @@ final class AppModel: NotesModel {
 
     override func moved(_ path: String, to new: String) {
         if place == .board(path) { place = .board(new) }
+        if file == path { file = new }
         recorder.noteMoved(from: path, to: new)
         transcription.noteMoved(from: path, to: new)
     }
 
     override func updateInfo() async {
         await super.updateInfo()
-        guard let document else { return }
-        let (path, text) = (document.path, document.base)
-        let recordings = await Task.detached { RecordingText.withoutTranscript(in: text) }.value
-        // The menu shows them, and it must not be drawn again after every save.
-        if document.path == path, document.recordings != recordings { document.recordings = recordings }
+        await updateRecordings()
     }
 
     override func refresh() async {
@@ -244,8 +262,7 @@ final class AppModel: NotesModel {
     // MARK: Pictures
 
     func attach(_ name: String, _ data: Data) async {
-        guard let path = await attempt(.writing(["attachments"]), { try $0.addAttachment(fileName: name, data: data) }) else { return }
-        editor.insert("![[\(path.split(separator: "/").last ?? "")]]\n")
+        if let link = await addAttachment(name, data) { editor.insert(link + "\n") }
     }
 
     func restore(_ item: TrashItem) async {
@@ -276,6 +293,14 @@ final class AppModel: NotesModel {
         if case .conflicts = outcome { panel = .sync }
     }
 
+    /// Whether the notes leave this Mac in a way that Noter runs itself.
+    var syncs: Bool { git?.connected == true || encrypted.isOn }
+
+    func syncEverything() async {
+        if git?.connected == true { await sync() }
+        await encrypted.sync()
+    }
+
     func gitConflicts() async -> [GitConflict] { await attempt { try $0.gitConflicts() } ?? [] }
 
     func resolveGit(_ path: String, with text: String) async {
@@ -294,8 +319,7 @@ final class AppModel: NotesModel {
     }
 
     private func afterGit() async {
-        for document in openDocuments { await reloadDocument(document) }
-        await reload()
+        await reloadAll()
         await updateGit()
     }
 
