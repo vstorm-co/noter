@@ -4,7 +4,7 @@
 
 use std::{fs, path::Path, sync::Arc};
 
-use noter_core::{ChangeKind, Noter, NoterError, SaveOutcome, VersionReason};
+use noter_core::{ChangeKind, GraphKind, NewNote, Noter, NoterError, PropertyKind, SaveOutcome, VersionReason};
 use tempfile::TempDir;
 
 struct Setup {
@@ -258,11 +258,14 @@ fn trash_returns_the_note_without_overwriting() {
 fn templates_and_names() {
     let s = Setup::new(&[("templates/Spotkanie.md", "# {{title}}\nData: {{date}}\n")]);
     let template = s.noter.templates().unwrap()[0].path.clone();
-    let path = s.noter.create_note("Praca".into(), "Rozmowa: Ola/Jan".into(), Some(template)).unwrap();
+    let path = s
+        .noter
+        .create_note("Praca".into(), "Rozmowa: Ola/Jan".into(), NewNote::FromTemplate { path: template }, false)
+        .unwrap();
     assert_eq!(path, "Praca/Rozmowa OlaJan.md");
     assert!(s.disk(&path).starts_with("# Rozmowa OlaJan\nData: 20"));
-    assert_eq!(s.noter.create_note(String::new(), "x".into(), None).unwrap(), "x.md");
-    assert_eq!(s.noter.create_note(String::new(), "x".into(), None).unwrap(), "x 2.md");
+    assert_eq!(s.noter.create_note(String::new(), "x".into(), NewNote::Empty, false).unwrap(), "x.md");
+    assert_eq!(s.noter.create_note(String::new(), "x".into(), NewNote::Empty, false).unwrap(), "x 2.md");
 }
 
 #[test]
@@ -309,4 +312,107 @@ fn the_index_can_be_deleted_without_losing_history() {
     assert_eq!(noter.versions("a.md".into()).unwrap().len(), 1);
     assert_eq!(noter.dated_tasks("2026-12-30".into()).unwrap()[0].task.text, "Zadanie");
     assert!(noter.dated_tasks("2026-12-29".into()).unwrap().is_empty());
+}
+
+fn today() -> String {
+    jiff::ZonedDateTime::now().date().to_string()
+}
+
+#[test]
+fn a_new_note_gets_the_template_of_the_nearest_folder() {
+    let s = Setup::new(&[
+        ("templates/Spotkanie.md", "---\ntype: spotkanie\ncreated: {{date}}\n---\n# {{title}}\n"),
+        ("templates/Inne.md", "inne\n"),
+    ]);
+    s.noter.create_folder("Praca".into()).unwrap();
+    let set = |folder: &str, template: Option<&str>| {
+        s.noter.set_folder_template(folder.into(), template.map(|t| format!("templates/{t}.md"))).unwrap();
+    };
+    set("Praca", Some("Spotkanie"));
+    set("", Some("Inne"));
+    let new =
+        |folder: &str| s.disk(&s.noter.create_note(folder.into(), "Ola".into(), NewNote::OfFolder, true).unwrap());
+    let day = today();
+    assert_eq!(
+        new("Praca/2026"),
+        format!("---\ntype: spotkanie\ncreated: {day}\nupdated: {day}\ntags: []\n---\n# Ola\n")
+    );
+    assert_eq!(new("Dom"), format!("---\ncreated: {day}\nupdated: {day}\ntags: []\n---\ninne\n"));
+
+    // Another template for the folder replaces the first, and the folder of a renamed template follows it.
+    set("Praca", Some("Inne"));
+    s.noter.rename_note("templates/Inne.md".into(), "templates".into(), "Nowe".into()).unwrap();
+    let folders: Vec<_> = s.noter.folder_templates().unwrap().into_iter().map(|f| (f.folder, f.template)).collect();
+    assert_eq!(folders, [("".into(), "templates/Nowe.md".into()), ("Praca".into(), "templates/Nowe.md".into())]);
+    set("Praca", None);
+    s.noter.set_folder_template(String::new(), None).unwrap();
+    assert!(s.noter.folder_templates().unwrap().is_empty());
+    assert_eq!(s.disk("templates/Nowe.md"), "inne\n");
+    assert_eq!(s.disk("templates/Spotkanie.md"), "---\ntype: spotkanie\ncreated: {{date}}\n---\n# {{title}}\n");
+}
+
+#[test]
+fn saving_brings_the_date_of_the_last_change_up_to_today() {
+    let old = "---\nupdated: 2020-01-01\n---\na\n";
+    let s = Setup::new(&[("n.md", old), ("templates/t.md", old)]);
+    let new = old.replace("\na\n", "\nb\n");
+    let want = new.replace("2020-01-01", &today());
+    let saved = s.noter.save("n.md".into(), old.into(), new.clone()).unwrap();
+    assert_eq!((saved, s.disk("n.md")), (SaveOutcome::Merged { text: want.clone() }, want.clone()));
+    // Letters typed while the first save was running are merged, not in conflict.
+    let typed = new.replace("\nb\n", "\nbc\n");
+    s.noter.save("n.md".into(), new.clone(), typed).unwrap();
+    assert_eq!(s.disk("n.md"), want.replace("\nb\n", "\nbc\n"));
+    assert_eq!(s.noter.save("templates/t.md".into(), old.into(), new).unwrap(), SaveOutcome::Saved);
+}
+
+#[test]
+fn properties_in_use_are_offered_with_their_values() {
+    let s = Setup::new(&[
+        ("a.md", "---\nstatus: szkic\nklient: Ola\ncreated: 2026-12-01\n---\n#dom"),
+        ("b.md", "---\nstatus: gotowe\ncreatedAt: 2026-12-02\n---\n"),
+        ("c.md", "---\nstatus: gotowe\nocena: 5\n---\n"),
+        ("templates/t.md", "---\nukryte: x\n---\n"),
+        ("Tablica.md", "---\nkanban-plugin: board\n---\n"),
+    ]);
+    let known = s.noter.known_properties().unwrap();
+    assert_eq!((known[0].name.as_str(), known[0].notes), ("status", 3));
+    assert_eq!(known[0].values, ["gotowe", "szkic"]);
+    let find = |name: &str| known.iter().find(|p| p.name == name);
+    assert_eq!(find("tags").unwrap().values, ["dom"]);
+    assert_eq!(find("ocena").unwrap().kind, PropertyKind::Number);
+    assert_eq!((find("updated").unwrap().kind, find("updated").unwrap().notes), (PropertyKind::Date, 0));
+    assert_eq!(find("created").unwrap().notes, 2);
+    assert!(find("createdAt").is_none());
+    assert!(find("ukryte").is_none() && find("kanban-plugin").is_none());
+    assert_eq!(s.noter.first_value("a.md".into(), "created".into()).unwrap(), [today()]);
+}
+
+#[test]
+fn the_graph_has_notes_boards_and_what_is_not_written_yet() {
+    let s = Setup::new(&[
+        ("a.md", "[[b]] [[b|raz jeszcze]] [[a]] [[Nowa]] ![[foto.png]] [x](p/c.md) #tag"),
+        ("b.md", "[[nowa]]"),
+        ("p/c.md", ""),
+        ("Tablica.md", "---\nkanban-plugin: board\n---\n## A\n- [ ] [[c]]\n"),
+        ("templates/t.md", "[[a]]"),
+    ]);
+    let graph = s.noter.graph().unwrap();
+    let title = |at: u32| graph.nodes[at as usize].title.as_str();
+    let mut links: Vec<_> = graph.links.iter().map(|l| (title(l.from), title(l.to))).collect();
+    links.sort();
+    assert_eq!(links, [("Tablica", "c"), ("a", "Nowa"), ("a", "b"), ("a", "c"), ("b", "Nowa")]);
+    let kinds: Vec<_> = graph.nodes.iter().map(|n| (n.title.as_str(), n.kind)).collect();
+    assert_eq!(kinds.len(), 5);
+    assert!(kinds.contains(&("Tablica", GraphKind::Board)) && kinds.contains(&("Nowa", GraphKind::Missing)));
+    assert_eq!(graph.nodes.iter().find(|n| n.title == "a").unwrap().tags, ["tag"]);
+}
+
+#[test]
+fn cards_know_the_notes_they_link_to() {
+    let s = Setup::new(&[("Plan.md", "---\nstatus: szkic\n---\n# Plan\nPierwsza wersja\n"), ("x/B.md", "")]);
+    let notes = s.noter.card_notes("x/B.md".into(), vec!["plan".into(), "Nie ma".into()]).unwrap();
+    assert_eq!(notes.len(), 1);
+    assert_eq!((notes[0].target.as_str(), notes[0].path.as_str()), ("plan", "Plan.md"));
+    assert_eq!((notes[0].preview.as_str(), notes[0].properties[0].values[0].as_str()), ("Pierwsza wersja", "szkic"));
 }

@@ -9,6 +9,11 @@ Press Esc to go back to where you were.
   open Noter again.
 - **Notes folder:** the folder Noter has open. **Change…** opens another one; the files stay where they are.
 
+### New notes
+
+- **Standard properties:** new notes get `created`, `updated` and `tags`. See [Properties](organising.md#properties).
+- Folders with their own [template](organising.md#templates) are listed here.
+
 ### Profile
 
 There is no account. Your name and picture only show who uses Noter on this Mac.
@@ -32,7 +37,7 @@ system settings, glass is off.
 
 ## Sidebar
 
-- **Show in the sidebar:** turn Boards, Folders and Tags on or off. Hidden sections stay in your notes and in search.
+- **Show in the sidebar:** turn Boards, Folders, Tags and the Graph on or off. Hidden sections stay in your notes and in search.
 - **Counts:** the number of notes and tasks next to each name.
 
 Click the name of a section in the sidebar to fold it. Noter remembers it.

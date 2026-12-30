@@ -48,6 +48,7 @@ struct MainView: View {
             Group {
                 switch model.place {
                 case .today: TodayView(model: model)
+                case .graph: GraphView(model: model)
                 case .trash: TrashView(model: model)
                 case .settings: SettingsView(model: model)
                 case .board: BoardPane(model: model)
@@ -174,6 +175,7 @@ private struct Sidebar: View {
     @Bindable var model: AppModel
     @State private var newFolder: String?
     @FocusState private var naming: Bool
+    @AppStorage(Preference.hiddenParts) private var hidden = SidebarParts()
 
     var body: some View {
         VStack(spacing: 0) {
@@ -181,6 +183,11 @@ private struct Sidebar: View {
                 VStack(alignment: .leading, spacing: 1) {
                     row(tr("Today"), "sun.max", .today, count: model.tasks.count { ($0.task.due ?? "") <= Day.iso() })
                     row(tr("All Notes"), "doc.text", .all, count: model.allNotes.count)
+                        .contextMenu { TemplateMenu(model: model, folder: "") }
+                    if !hidden[.graph] {
+                        row(SidebarPart.graph.name, SidebarPart.graph.symbol, .graph)
+                            .contextMenu { Button(tr("Hide “\(SidebarPart.graph.name)”")) { hidden[.graph] = true } }
+                    }
                     BoardsSection(model: model) { row($0.title, SidebarPart.boards.symbol, .board($0.path)) }
                     SidebarSection(part: .folders, add: (tr("New folder"), { newFolder = ""; naming = true })) { folders }
                     if !model.tags.isEmpty {
@@ -208,6 +215,14 @@ private struct Sidebar: View {
                 .dropDestination(for: String.self) { paths, _ in
                     Task { for path in paths { await model.move(path, to: folder) } }
                     return true
+                }
+                .contextMenu {
+                    Button(tr("New Note")) { model.place = .folder(folder); Task { await model.create() } }
+                    if folder != "templates" { TemplateMenu(model: model, folder: folder) }
+                    Divider()
+                    Button(tr("Show in Finder")) {
+                        if let vault = model.vault { NSWorkspace.shared.activateFileViewerSelecting([vault.appending(path: folder)]) }
+                    }
                 }
         }
         if newFolder != nil {
@@ -254,6 +269,25 @@ private struct Sidebar: View {
         } else {
             Image(systemName: "internaldrive").font(.system(size: 13)).foregroundStyle(Color(\.secondary)).frame(width: 34, height: 34)
                 .help(tr("Only on this Mac")).accessibilityLabel(tr("Only on this Mac"))
+        }
+    }
+}
+
+/// Chooses what new notes in a folder start with.
+private struct TemplateMenu: View {
+    let model: AppModel
+    let folder: String
+
+    var body: some View {
+        let chosen = model.folderTemplates.first { $0.folder == folder }?.template
+        Menu(folder.isEmpty ? tr("Template for all new notes") : tr("Template for new notes")) {
+            Picker(tr("Template"), selection: Binding(get: { chosen }, set: { template in Task { await model.setTemplate(template, of: folder) } })) {
+                Text(tr("None")).tag(String?.none)
+                ForEach(model.templates, id: \.path) { Text($0.title).tag(String?.some($0.path)) }
+            }
+            .pickerStyle(.inline).labelsHidden()
+            Divider()
+            Button(tr("New template…")) { Task { await model.createTemplate(for: folder) } }
         }
     }
 }
@@ -422,7 +456,7 @@ private struct NoteView: View {
             if model.noteBeside {
                 HStack(spacing: 0) {
                     IconButton(symbol: "xmark", label: tr("Close note")) { model.noteBeside = false }
-                    IconButton(symbol: "arrow.up.left.and.arrow.down.right", label: tr("Show without the board")) { model.place = .all }
+                    IconButton(symbol: "arrow.up.left.and.arrow.down.right", label: tr("Show on its own")) { model.place = .all }
                 }
                 .padding(3).floating()
             }
@@ -450,9 +484,8 @@ private struct NoteView: View {
                     if model.panel == .terminal { model.panel = nil } else { Task { await model.openTerminalPanel() } }
                 }
                 Menu {
-                    if model.document?.frontmatter.isEmpty == true {
-                        Button(tr("Add properties")) { model.edited(frontmatter: "tags: []") }
-                    }
+                    Button(tr("Add property")) { model.addingProperty = true }
+                    Button(tr("Show connections")) { model.showConnections() }
                     Button(tr("Show in Finder")) {
                         if let vault = model.vault, let path = model.document?.path {
                             NSWorkspace.shared.activateFileViewerSelecting([vault.appending(path: path)])
@@ -475,7 +508,6 @@ private struct NoteHeader: View {
     let model: AppModel
     let document: Document
     @State private var title = ""
-    @State private var draft: String?
     @FocusState private var focused: Bool
 
     var body: some View {
@@ -485,55 +517,17 @@ private struct NoteHeader: View {
                 .onSubmit { commit(); model.editor.focus() }
                 .onChange(of: title) { if title.contains("\n") { title = title.replacing("\n", with: ""); commit(); model.editor.focus() } }
                 .onChange(of: focused) { if !focused { commit() } }
-            if !document.frontmatter.isEmpty { properties }
+            PropertiesView(model: model, document: document)
         }
         .foregroundStyle(Color(\.text))
         .onAppear { title = document.title }
-        .onChange(of: document.path) { title = document.title; draft = nil }
+        .onChange(of: document.path) { title = document.title }
     }
 
     private func commit() {
         let name = title.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !name.isEmpty, name != document.title else { title = document.title; return }
         Task { await model.rename(to: name); title = document.title }
-    }
-
-    @ViewBuilder private var properties: some View {
-        if let text = draft {
-            VStack(alignment: .leading, spacing: 8) {
-                TextEditor(text: Binding(get: { text }, set: { draft = $0 }))
-                    .font(.system(size: 13, design: .monospaced)).scrollContentBackground(.hidden)
-                    .frame(height: CGFloat(max(3, text.count { $0 == "\n" } + 2)) * 17)
-                    .accessibilityLabel(tr("Properties in YAML"))
-                HStack {
-                    Button(tr("Save")) { model.edited(frontmatter: text); draft = nil }.buttonStyle(MainButton())
-                    Button(tr("Cancel")) { draft = nil }.buttonStyle(MainButton(quiet: true))
-                }
-            }
-            .padding(12).background(Color(\.block), in: RoundedRectangle(cornerRadius: 10))
-        } else {
-            Button { draft = yaml } label: {
-                VStack(alignment: .leading, spacing: 8) {
-                    if let error = document.info?.frontmatterError {
-                        Label(tr("These properties cannot be read: \(error)"), systemImage: "exclamationmark.triangle").font(.system(size: 13))
-                    }
-                    ForEach(Array((document.info?.properties ?? []).enumerated()), id: \.offset) { _, property in
-                        HStack(alignment: .firstTextBaseline, spacing: 12) {
-                            Text(property.name).foregroundStyle(Color(\.secondary)).frame(width: 96, alignment: .leading).lineLimit(1)
-                            Text(property.values.isEmpty ? tr("empty") : property.values.joined(separator: ", "))
-                                .foregroundStyle(Color(property.values.isEmpty ? \.secondary : \.text)).lineLimit(2)
-                        }
-                    }
-                }
-                .font(.system(size: 13.5)).frame(maxWidth: .infinity, alignment: .leading).padding(.bottom, 4).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain).help(tr("Edit properties"))
-        }
-    }
-
-    private var yaml: String {
-        document.frontmatter.split(separator: "\n", omittingEmptySubsequences: false).dropFirst()
-            .prefix { $0 != "---" && $0 != "..." }.joined(separator: "\n")
     }
 }
 

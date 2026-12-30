@@ -13,6 +13,7 @@ struct ColumnItem: Identifiable, Equatable {
     let id: String
     let index: Int
     let title: String
+    var completes = false
     var cards: [CardItem]
 }
 
@@ -44,6 +45,9 @@ struct BoardDrag {
 final class BoardState {
     let document: Document
     private(set) var columns: [ColumnItem] = []
+    private(set) var details = CardDetails()
+    /// Cards without these words are dimmed.
+    var query = ""
     private(set) var field: BoardField?
     var draft = ""
     private(set) var drag: BoardDrag?
@@ -73,13 +77,32 @@ final class BoardState {
             seen[name, default: 0] += 1
             return "\(name)#\(seen[name] ?? 0)"
         }
-        columns = readBoard(text: text).columns.enumerated().map { at, column in
-            ColumnItem(id: id("column " + column.title), index: at, title: column.title, cards: column.cards.enumerated().map {
+        let board = readBoard(text: text)
+        details.fields = board.cardFields.map { Set($0.compactMap(CardField.init)) } ?? CardField.usual
+        columns = board.columns.enumerated().map { at, column in
+            ColumnItem(id: id("column " + column.title), index: at, title: column.title, completes: column.completes, cards: column.cards.enumerated().map {
                 CardItem(id: id("card " + $1.text), column: at, index: $0, card: $1)
             })
         }
         // The card being written was changed elsewhere: the words stay on screen as a new card.
         if case .card(let id) = field, card(id) == nil { field = columns.first.map { .newCard($0.id) } }
+    }
+
+    /// Targets of all links on the board.
+    var links: [String] { Set(columns.flatMap(\.cards).flatMap(\.card.links)).sorted() }
+
+    /// Reads what cards show from the notes they link to.
+    func readNotes() async {
+        let (path, targets) = (document.path, links)
+        guard let found = await model.attempt({ try $0.cardNotes(from: path, targets: targets) }) else { return }
+        let notes = Dictionary(found.map { ($0.target, $0) }, uniquingKeysWith: { first, _ in first })
+        if notes != details.notes { details.notes = notes }
+    }
+
+    func show(_ fields: Set<CardField>) { apply(.showFields(fields: fields == CardField.usual ? nil : fields.map(\.id).sorted())) }
+
+    func matches(_ item: CardItem) -> Bool {
+        query.split(separator: " ").allSatisfy { item.card.text.localizedStandardContains($0) }
     }
 
     func card(_ id: String) -> CardItem? { columns.lazy.flatMap(\.cards).first { $0.id == id } }
@@ -196,8 +219,8 @@ final class BoardState {
     }
 
     func createNote(from item: CardItem) async {
-        let (folder, title) = (document.folder, item.card.title.isEmpty ? tr("Untitled") : item.card.title)
-        guard let path = await model.attempt({ try $0.createNote(folder: folder, title: title, template: nil) }) else { return }
+        let (folder, title, standard) = (document.folder, item.card.title.isEmpty ? tr("Untitled") : item.card.title, AppModel.addsStandardProperties)
+        guard let path = await model.attempt({ try $0.createNote(folder: folder, title: title, start: .ofFolder, standard: standard) }) else { return }
         await link(item, to: path)
         await model.reload()
         await model.show(path)
@@ -299,8 +322,16 @@ final class BoardState {
 extension AppModel.Place {
     var hasList: Bool {
         switch self {
-        case .today, .trash, .board, .settings: false
+        case .today, .graph, .trash, .board, .settings: false
         case .all, .folder, .tag: true
+        }
+    }
+
+    /// A note opens next to it instead of taking its place.
+    var showsNotesBeside: Bool {
+        switch self {
+        case .board, .graph: true
+        default: false
         }
     }
 }
@@ -388,7 +419,7 @@ struct BoardPane: View {
 }
 
 struct BoardView: View {
-    static let columnWidth: CGFloat = 270
+    static let columnWidth = 270.0
     private static let space = "board"
 
     let model: AppModel
@@ -432,6 +463,7 @@ struct BoardView: View {
         .gesture(dragging)
         .onChange(of: held) { if !held { land() } }
         .onChange(of: state.document.text) { state.readText() }
+        .task(id: NotesKey(links: state.links, changed: model.notes.map(\.modifiedMs))) { await state.readNotes() }
         .onChange(of: undoManager, initial: true) { state.undoManager = undoManager }
         .onChange(of: focus) { old, _ in if case .field(let field) = old, field == state.field { state.finish() } }
         .onDisappear {
@@ -441,6 +473,12 @@ struct BoardView: View {
         .confirmationDialog(tr("Delete this column and its cards?"), isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }), presenting: deleting) { column in
             Button(tr("Delete"), role: .destructive) { state.deleteColumn(column) }
         } message: { Text(tr("“\($0.title)” has cards: \($0.cards.count).")) }
+    }
+
+    /// The notes on cards are read again when a link or a note changes.
+    private struct NotesKey: Equatable {
+        let links: [String]
+        let changed: [Int64]
     }
 
     @ViewBuilder private var newColumn: some View {
@@ -498,8 +536,8 @@ private struct LiftedView: View {
     var body: some View {
         Group {
             switch drag.lifted {
-            case .card(let item): CardView(item: item) {}
-            case .column(let item): LiftedColumn(column: item).frame(height: drag.start.height, alignment: .top).clipped()
+            case .card(let item): CardView(item: item, details: state.details) {}
+            case .column(let item): LiftedColumn(column: item, details: state.details).frame(height: drag.start.height, alignment: .top).clipped()
             }
         }
         .frame(width: drag.start.width)

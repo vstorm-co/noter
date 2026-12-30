@@ -22,11 +22,12 @@ Everything in this table belongs to 0.1. The milestone says when it is built.
 | Smart lists and `/` menu | Return continues and renumbers lists; `/task`, `/table` and others insert Markdown | M2 |
 | Profile | Name and picture, kept on the Mac; no account | M2 |
 | Languages | English by default, Polish in Settings; `/` commands work in both | M2 |
-| Frontmatter | YAML properties shown above the note, edited as text; a broken block is reported, never rewritten | M1, M2 |
+| Frontmatter | YAML properties shown above the note, edited one by one or as text; standard names (`created`, `updated`, `tags`) and suggestions; a broken block is reported, never rewritten | M1, M2 |
 | Tags and hashtags | `#tag`, `#parent/child` in text and `tags:` in frontmatter are one list | M1, M2 |
 | Links and backlinks | `[[Note]]`, `[[Note#Heading\|text]]`, Markdown links; "Linked here" with the sentence; rename updates links | M1, M2 |
 | Search | Ignores case, Polish diacritics and small typos; `#tag` filter | M1, M2 |
-| Templates | Files in `templates/` with `{{title}}`, `{{date}}`, `{{time}}` | M1, M2 |
+| Graph | Notes and links, whole or around one note; drawn with Core Graphics | M2 |
+| Templates | Files in `templates/` with `{{title}}`, `{{date}}`, `{{time}}`; a folder can have its own, kept in the template as `template-for` | M1, M2 |
 | Images and PDFs | Paste or drag; copied to `attachments/`; image and first PDF page shown in the note | M1, M2 |
 | Version history | Automatic versions, comparison, restore | M1, M2 |
 | Trash | Delete with recovery; permanent delete only on request | M1, M2 |
@@ -35,7 +36,7 @@ Everything in this table belongs to 0.1. The milestone says when it is built.
 | Terminal and agents | Detects Claude Code, Codex, Gemini CLI; opens them in the note folder; shows and reverts their changes | M3 |
 | Command palette | ⌘K for notes and actions | M2 |
 | Appearance | Light and dark, glass level and transparency | M2 |
-| Boards | Columns, cards, card and note side by side | M4 |
+| Boards | Columns, cards, card and note side by side; each board chooses what its cards show | M4 |
 | Today and tasks | Dated cards, dated checkboxes, quick tasks, calendar; list and day timeline; repeating tasks | M4 |
 | Reminders | "jutro 15:00" becomes a local notification | M4 |
 | Quick capture | Global shortcut on Mac; share sheet and widget on iPhone | M4, M5 |
@@ -46,7 +47,7 @@ Everything in this table belongs to 0.1. The milestone says when it is built.
 
 **0.2:** end-to-end encrypted sync, prepared meeting notes, click a sentence to hear it, interactive widgets and Live Activities, Siri and Shortcuts, review view, MCP server for agents, Apple Notes import.
 **Later:** Windows, Linux, Android; questions about notes with a local model; similar notes; text search in images; handwriting on iPad; shared folders.
-**Not planned:** graph as a main screen, plugin marketplace, database tables, chat as the home screen.
+**Not planned:** plugin marketplace, database tables, chat as the home screen.
 
 ## 3. Architecture
 

@@ -19,12 +19,50 @@ Renaming a note updates the links to it.
 ⌘K searches titles and text. It ignores letter case, accents and small typos. Add `#tag` to search within a tag.
 The same window runs commands, such as opening a terminal.
 
+## Graph
+
+**Graph** in the sidebar, or ⌃⌘G, shows notes as points and links as lines. The more links a note has, the larger it is.
+Boards are squares. A hollow circle is a note that a link names but nobody has written yet; click it to write it.
+
+- Point at a note to see only what it is linked to. Click it to open it next to the graph.
+- Drag to move around, pinch or turn the mouse wheel to zoom, double-click an empty place to see everything.
+- Drag a note to pull it out of a crowd.
+- The options add tags, or leave out notes without links and notes not written yet.
+
+**Show connections** in the **…** menu of a note opens the graph around that note, up to three links away.
+
 ## Templates
 
 Every note in `templates/` is a template. `{{title}}`, `{{date}}` and `{{time}}` are filled in when you use it from
 **File → New from Template** or ⌘K.
 
+A folder can have its own template. Right-click the folder in the sidebar and choose one under **Template for new notes**,
+or make a new one there. Every new note in the folder then starts with it. A folder without a template uses the one of the
+folder above it. Right-click **All Notes** to choose a template for everything else.
+
+The choice is saved in the template, so it is synced with your notes:
+
+```yaml
+template-for: [Work, Work/Meetings]
+```
+
 ## Properties
 
-YAML between `---` lines at the top of a file is shown above the note and can be edited there. If it cannot be read,
-Noter says so and leaves it as it is.
+YAML between `---` lines at the top of a file is shown above the note as one line. Click it to edit the properties one by
+one, or use **Edit as text** for the YAML itself. ⌘; adds a property.
+
+Noter suggests names and values you already use; Tab takes the first suggestion. If the properties cannot be read, Noter
+says so and leaves them as they are.
+
+These names are the standard ones:
+
+| Name | Holds |
+|---|---|
+| `created` | the day the note was made |
+| `updated` | the day of the last change |
+| `tags` | a list of tags |
+| `status`, `type`, `source`, `summary` | text of your choice |
+
+- New notes get `created`, `updated` and `tags`. You can turn this off in [Settings](settings.md).
+- `updated` follows your edits in every note that has it, at most once a day. Notes without it are left alone.
+- Other spellings, such as `createdAt` or `modified`, work the same way. The menu of the property offers the standard name.

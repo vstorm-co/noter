@@ -7,17 +7,18 @@ enum CardText {
     private static let dateLink = "noter-date"
 
     /// With a calendar before each date, so that a date next to a link does not read as one.
-    static func text(_ content: String) -> Text {
-        let shown = attributed(content)
+    /// A description can begin with a list; the name of a card does not.
+    static func text(_ content: String, isDescription: Bool = false) -> Text {
+        let shown = attributed(content, isDescription: isDescription)
         return shown.runs.reduce(Text(verbatim: "")) { text, run in
             let part = Text(AttributedString(shown[run.range]))
             return run.foregroundColor == nil ? text + part : text + Text(Image(systemName: "calendar")).font(.system(size: 11.5)).foregroundColor(Color(\.accent)) + Text(verbatim: "\u{A0}") + part
         }
     }
 
-    static func attributed(_ text: String, now: Date = .now, language: Language = .current) -> AttributedString {
+    static func attributed(_ text: String, isDescription: Bool = false, now: Date = .now, language: Language = .current) -> AttributedString {
         let lines = text.replacing("<br>", with: "\n").split(separator: "\n", omittingEmptySubsequences: false).enumerated().map { index, line in
-            index == 0 ? String(line) : item(String(line))
+            index == 0 && !isDescription ? String(line) : item(String(line))
         }
         var markdown = lines.joined(separator: "\n")
         markdown.replace(#/!?\[\[([^\[\]|#\n]+)(#[^\[\]|\n]*)?(?:\|([^\[\]\n]*))?\]\]/#) { found in
@@ -59,33 +60,6 @@ enum CardText {
     }
 }
 
-struct CardView: View {
-    let item: CardItem
-    var focused = false
-    let onComplete: () -> Void
-    @State private var hovered = false
-
-    var body: some View {
-        HStack(alignment: .top, spacing: 9) {
-            Button(action: onComplete) {
-                Image(systemName: item.card.done ? "checkmark.circle.fill" : "circle")
-                    .font(.system(size: 14.5))
-                    .foregroundStyle(Color(item.card.done ? \.secondary : \.ring))
-                    .contentTransition(.symbolEffect(.replace))
-                    .frame(width: 18, height: 18).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(item.card.done ? tr("Mark as not done") : tr("Mark as done"))
-            CardText.text(item.card.text)
-                .font(.system(size: 13.5)).lineSpacing(3).tint(Color(\.accent))
-                .opacity(item.card.done ? 0.55 : 1)
-                .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .cardSurface(outline: focused ? \.accent : hovered ? \.ring : \.line)
-        .onHover { hovered = $0 }
-    }
-}
-
 extension View {
     func cardSurface(outline: KeyPath<Theme.Type, NSColor> = \.line) -> some View { modifier(CardSurface(outline: outline)) }
 }
@@ -100,6 +74,7 @@ private struct CardSurface: ViewModifier {
             // On a dark board a card is lighter than its column, on a light one it is white.
             .background(Color(scheme == .dark ? \.selection : \.content), in: shape)
             .overlay(shape.strokeBorder(Color(outline).opacity(0.8)))
+            .shadow(color: .black.opacity(scheme == .dark ? 0 : 0.05), radius: 2, y: 1)
             .contentShape(shape)
     }
 }

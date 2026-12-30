@@ -44,7 +44,7 @@ struct SaveConflict: Equatable {
 
 @Observable
 final class AppModel {
-    enum Place: Hashable { case all, today, folder(String), tag(String), board(String), trash, settings }
+    enum Place: Hashable { case all, today, graph, folder(String), tag(String), board(String), trash, settings }
     enum Panel: Equatable { case history, terminal, changes, sync }
 
     private(set) var vault: URL?
@@ -52,6 +52,10 @@ final class AppModel {
     private(set) var folders: [String] = []
     private(set) var tags: [TagCount] = []
     private(set) var templates: [NoteSummary] = []
+    private(set) var folderTemplates: [FolderTemplate] = []
+    private(set) var knownProperties: [KnownProperty] = []
+    /// The name of a new property is being written above the note.
+    var addingProperty = false
     /// Notes without boards and the templates they are made from.
     var allNotes: [NoteSummary] { notes.filter { !$0.path.hasPrefix("templates/") && !$0.board } }
     private(set) var trash: [TrashItem] = []
@@ -69,10 +73,13 @@ final class AppModel {
     var place = Place.all {
         didSet {
             if case .board(let path) = place { Task { await openBoard(path) } } else { noteBeside = false }
+            if place == .graph { graphAround = nil }
         }
     }
     /// The open note is shown next to the board.
     var noteBeside = false
+    /// The graph shows only what is linked to this note.
+    var graphAround: String?
     var panel: Panel?
     var paletteOpen = false
     var message: String?
@@ -120,7 +127,7 @@ final class AppModel {
             UserDefaults.standard.set(path, forKey: Preference.vault)
             watcher = FolderWatcher(folder: path) { [weak self] in Task { await self?.refresh() } }
             await reload()
-            if let first = notes.first(where: { $0.readable && !$0.board }) { await show(first.path) }
+            if let first = allNotes.first(where: \.readable) { await show(first.path) }
             await updateGit()
         } catch {
             report(error)
@@ -161,9 +168,10 @@ final class AppModel {
     func reload() async {
         let nextWeek = Day.iso(adding: 7)
         guard let all = await attempt({ core in
-            (try core.notes(), try core.folders(), try core.tags(), try core.templates(), try core.trash(), try core.datedTasks(until: nextWeek))
+            (try core.notes(), try core.folders(), try core.tags(), try core.templates(), try core.trash(), try core.datedTasks(until: nextWeek),
+             try core.folderTemplates(), try core.knownProperties())
         }) else { return }
-        (notes, folders, tags, templates, trash, tasks) = all
+        (notes, folders, tags, templates, trash, tasks, folderTemplates, knownProperties) = all
         await updateInfo()
         await updateReminders()
     }
@@ -176,7 +184,7 @@ final class AppModel {
 
     var visibleNotes: [NoteSummary] {
         switch place {
-        case .all, .today, .board, .trash, .settings: allNotes
+        case .all, .today, .graph, .board, .trash, .settings: allNotes
         case .folder(let folder): notes.filter { !$0.board && $0.path.hasPrefix(folder + "/") }
         case .tag(let tag): notes.filter { !$0.board && $0.tags.contains { Self.matches($0, tag) } }
         }
@@ -226,12 +234,13 @@ final class AppModel {
 
     func show(_ path: String) async {
         if notes.contains(where: { $0.path == path && $0.board }) { return place = .board(path) }
-        if case .board = place { (noteBeside, panel) = (true, nil) }
+        if place.showsNotesBeside { (noteBeside, panel) = (true, nil) }
         guard document?.path != path else { return }
         await saveNow()
         guard document?.conflict == nil else { return report(tr("Resolve the conflict in this note first.")) }
         guard let text = await attempt({ try $0.read(path: path) }) else { return }
         document = Document(path: path, text: text)
+        addingProperty = false
         await updateInfo()
     }
 
@@ -265,9 +274,13 @@ final class AppModel {
     }
 
     func edited(frontmatter: String) {
-        guard let document else { return }
         let lines = frontmatter.trimmingCharacters(in: .whitespacesAndNewlines)
-        document.frontmatter = lines.isEmpty ? "" : "---\n\(lines)\n---\n"
+        edited(properties: lines.isEmpty ? "" : "---\n\(lines)\n---\n")
+    }
+
+    /// `block` is the whole frontmatter with its `---` lines.
+    func edited(properties block: String) {
+        document?.frontmatter = block
         scheduleSave()
     }
 
@@ -334,11 +347,39 @@ final class AppModel {
         await saveNow()
     }
 
+    /// A new note in the chosen folder, from the template of the folder when none is named.
     func create(title: String = tr("Untitled"), template: String? = nil) async {
         let folder = if case .folder(let folder) = place { folder } else { "" }
-        guard let path = await attempt({ try $0.createNote(folder: folder, title: title, template: template) }) else { return }
-        if place == .trash || place == .today { place = .all }
+        let (start, standard) = (template.map { NewNote.fromTemplate(path: $0) } ?? .ofFolder, Self.addsStandardProperties)
+        guard let path = await attempt({ try $0.createNote(folder: folder, title: title, start: start, standard: standard) }) else { return }
+        if !place.hasList, !place.showsNotesBeside { place = .all }
         await reload()
+        await show(path)
+        editor.focus()
+    }
+
+    /// The graph around the open note, with the note next to it.
+    func showConnections() {
+        guard let path = document?.path else { return }
+        place = .graph
+        (graphAround, noteBeside, panel) = (path, true, nil)
+    }
+
+    static var addsStandardProperties: Bool { UserDefaults.standard.object(forKey: Preference.standardProperties) as? Bool ?? true }
+
+    func setTemplate(_ template: String?, of folder: String) async {
+        await saveNow()
+        await attempt { try $0.setFolderTemplate(folder: folder, template: template) }
+        for document in openDocuments { await reloadDocument(document) }
+        await reload()
+    }
+
+    /// Makes a template for a folder and opens it.
+    func createTemplate(for folder: String) async {
+        let title = folder.isEmpty ? tr("New note") : Self.title(of: folder)
+        guard let path = await attempt({ try $0.createNote(folder: "templates", title: title, start: .empty, standard: false) }) else { return }
+        await setTemplate(path, of: folder)
+        place = .folder("templates")
         await show(path)
         editor.focus()
     }
@@ -595,6 +636,7 @@ final class AppModel {
         switch error {
         case is CancellationError: break
         case NoterError.InvalidPath: report(tr("This name cannot be used."))
+        case NoterError.InvalidEdit: report(tr("This change does not fit the file. Nothing was edited."))
         case NoterError.NotFound(let path): report(tr("Not found: \(path)"))
         case NoterError.AlreadyExists(let path): report(tr("This name already exists: \(Self.title(of: path))"))
         case NoterError.NotText: report(tr("This file cannot be opened as text. It was not changed."))

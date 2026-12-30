@@ -3,13 +3,8 @@
 use std::{ops::Range, sync::LazyLock};
 
 use regex::Regex;
-use serde_yaml_ng::Value;
 
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
-pub struct Property {
-    pub name: String,
-    pub values: Vec<String>,
-}
+use crate::property::{self, Property};
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
 pub struct Checkbox {
@@ -65,7 +60,7 @@ pattern!(CODE, r"`[^`\n]+`");
 pattern!(LEAD, r"^\s*(?:#{1,6}\s+|>\s?(?:\[!\w+\][+-]?\s*)?|[-*+]\s+(?:\[[ xX/-]\]\s*)?)");
 
 /// Bytes of the YAML between the `---` lines and the start of the body.
-fn frontmatter(text: &str) -> Option<(Range<usize>, usize)> {
+pub fn frontmatter(text: &str) -> Option<(Range<usize>, usize)> {
     let first = text.split_inclusive('\n').next()?;
     if first.trim_end() != "---" {
         return None;
@@ -82,32 +77,6 @@ fn frontmatter(text: &str) -> Option<(Range<usize>, usize)> {
 
 pub fn body_start(text: &str) -> usize {
     frontmatter(text).map_or(0, |(_, body)| body)
-}
-
-fn scalar(value: &Value) -> String {
-    match value {
-        Value::Null => String::new(),
-        Value::String(s) => s.clone(),
-        other => serde_yaml_ng::to_string(other).unwrap_or_default().trim_end().to_owned(),
-    }
-}
-
-fn properties(yaml: &str) -> std::result::Result<Vec<Property>, String> {
-    match serde_yaml_ng::from_str::<Value>(yaml).map_err(|e| e.to_string())? {
-        Value::Null => Ok(Vec::new()),
-        Value::Mapping(map) => Ok(map
-            .iter()
-            .map(|(key, value)| Property {
-                name: scalar(key),
-                values: match value {
-                    Value::Sequence(items) => items.iter().map(scalar).collect(),
-                    Value::Null => Vec::new(),
-                    one => vec![scalar(one)],
-                },
-            })
-            .collect()),
-        _ => Err("frontmatter must be a list of `name: value` lines".to_owned()),
-    }
 }
 
 fn is_tag(tag: &str) -> bool {
@@ -128,13 +97,13 @@ pub fn parse(text: &str) -> Parsed {
     let mut start = 0;
     if let Some((yaml, body)) = frontmatter(text) {
         start = body;
-        match properties(&text[yaml]) {
+        match property::parse_yaml(&text[yaml]) {
             Ok(found) => out.properties = found,
             Err(error) => out.frontmatter_error = Some(error),
         }
     }
     for property in &out.properties {
-        if matches!(property.name.to_lowercase().as_str(), "tags" | "tag") {
+        if property.standard.as_deref() == Some(property::TAGS) {
             let split = property.values.iter().flat_map(|v| v.split([',', ' ']));
             out.tags.extend(split.map(|t| t.trim_start_matches('#').to_owned()).filter(|t| is_tag(t)));
         }
@@ -265,7 +234,10 @@ mod tests {
             parse("---\ntags: [praca, Dom]\nstatus: szkic\n---\n# Plan\nTo jest #dom i #projekt/noter, nie #123.\n");
         assert_eq!(note.heading.as_deref(), Some("Plan"));
         assert_eq!(note.tags, ["praca", "Dom", "projekt/noter"]);
-        assert_eq!(note.properties[1], Property { name: "status".into(), values: vec!["szkic".into()] });
+        assert_eq!(
+            (note.properties[1].name.as_str(), note.properties[1].values.as_slice()),
+            ("status", ["szkic".to_owned()].as_slice())
+        );
     }
 
     #[test]

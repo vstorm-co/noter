@@ -167,6 +167,24 @@ private struct GeneralSettings: View {
             }))
             if let problem = model.reminders.problem { ReminderProblem(problem: problem).settingRow() }
         }
+        NewNotesCard(model: model)
+    }
+}
+
+/// What every new note starts with.
+private struct NewNotesCard: View {
+    let model: AppModel
+    @AppStorage(Preference.standardProperties) private var standard = true
+
+    var body: some View {
+        Card(title: tr("New notes"), note: tr("Right-click a folder in the sidebar to choose its template.")) {
+            SwitchRow(title: tr("Standard properties"), detail: tr("Adds created, updated and tags. The updated date then follows your edits."), isOn: $standard)
+            ForEach(model.folderTemplates, id: \.folder) { item in
+                SettingRow(title: item.folder.isEmpty ? tr("All folders") : item.folder, detail: tr("Template: \(AppModel.title(of: item.template))")) {
+                    Button(tr("Remove")) { Task { await model.setTemplate(nil, of: item.folder) } }.buttonStyle(MainButton(quiet: true))
+                }
+            }
+        }
     }
 }
 

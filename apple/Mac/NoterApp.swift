@@ -73,9 +73,11 @@ private struct NoterCommands: Commands {
         CommandGroup(replacing: .textFormatting) {
             Button(tr("Bold")) { model.editor.wrap("**") }.keyboardShortcut("b")
             Button(tr("Italic")) { model.editor.wrap("*") }.keyboardShortcut("i")
+            Button(tr("Add property")) { model.addingProperty = true }.keyboardShortcut(";").disabled(model.document == nil)
             Button(tr("Checkbox")) { model.editor.toggleCheckbox() }.keyboardShortcut("l")
         }
         CommandGroup(before: .sidebar) {
+            Button(SidebarPart.graph.name) { model.place = .graph }.keyboardShortcut("g", modifiers: [.command, .control]).disabled(model.vault == nil)
             Button(tr("Version history")) { model.panel = model.panel == .history ? nil : .history }
                 .keyboardShortcut("h", modifiers: [.command, .shift])
             Button("Terminal") { Task { await model.openTerminalPanel() } }

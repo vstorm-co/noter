@@ -1,14 +1,15 @@
 import SwiftUI
 
-/// A group of rows in the sidebar that can be folded or hidden.
+/// What can be hidden in the sidebar. Its groups can also be folded.
 nonisolated enum SidebarPart: Int, CaseIterable, Identifiable {
-    case boards, folders, tags
+    case boards, folders, tags, graph
     var id: Int { rawValue }
     var name: String {
         switch self {
         case .boards: tr("Boards")
         case .folders: tr("Folders")
         case .tags: tr("Tags")
+        case .graph: tr("Graph")
         }
     }
     var symbol: String {
@@ -16,6 +17,7 @@ nonisolated enum SidebarPart: Int, CaseIterable, Identifiable {
         case .boards: "rectangle.split.3x1"
         case .folders: "folder"
         case .tags: "number"
+        case .graph: "point.3.connected.trianglepath.dotted"
         }
     }
 }
