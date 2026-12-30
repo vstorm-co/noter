@@ -10,6 +10,7 @@
 "Add property" = "Dodaj właściwość";
 "Added" = "Dodano";
 "Adds created, updated and tags. The updated date then follows your edits." = "Dodaje daty utworzenia i zmiany oraz tagi. Data zmiany podąża potem za edycją.";
+"AI agents" = "Agenci AI";
 "All conflicts are resolved." = "Wszystkie konflikty są rozwiązane.";
 "all day" = "cały dzień";
 "All folders" = "Wszystkie foldery";
@@ -65,6 +66,8 @@
 "Completed: %@" = "Ukończono: %@";
 "Conflicts: %lld" = "Konflikty: %lld";
 "Connect" = "Połącz";
+"Copied" = "Skopiowano";
+"Copy command" = "Kopiuj polecenie";
 "Counts" = "Liczniki";
 "Create" = "Utwórz";
 "Create a meeting note" = "Utwórz notatkę ze spotkania";
@@ -241,6 +244,7 @@
 "Quick capture" = "Szybki zapis";
 "Quit Noter" = "Zakończ Notera";
 "Quote" = "Cytat";
+"Reading only" = "Tylko czytanie";
 "Regular" = "Zwykły";
 "Remind me about tasks with a time" = "Przypominaj o zadaniach z godziną";
 "Reminders" = "Przypomnienia";
@@ -260,6 +264,7 @@
 "Restore" = "Przywróć";
 "Return adds it to the note Tasks" = "Return doda je do notatki Tasks";
 "Right-click a folder in the sidebar to choose its template." = "Kliknij folder w panelu bocznym prawym przyciskiem, aby wybrać jego szablon.";
+"Run the command once in a terminal. The agent can then search, read and add to your notes from any folder. It cannot delete them, and Noter keeps earlier versions." = "Uruchom polecenie raz w terminalu. Agent będzie mógł z każdego folderu przeszukiwać i czytać notatki oraz do nich dopisywać. Nie może ich usuwać, a Noter zachowuje poprzednie wersje.";
 "Same as system" = "Jak w systemie";
 "Same as text" = "Jak tekst";
 "Save" = "Zapisz";
@@ -310,6 +315,7 @@
 "Text cursor" = "Kursor tekstu";
 "Text size" = "Wielkość tekstu";
 "The choices made in this merge will be lost. Notes go back to the version from this Mac." = "Wybory zrobione w tym scalaniu przepadną. Notatki wrócą do wersji z tego Maca.";
+"The copied command lets the agent read, but not write" = "Skopiowane polecenie pozwala agentowi czytać, ale nie zapisywać";
 "The folder could not be created: %@" = "Nie udało się utworzyć folderu: %@";
 "The list also includes what was changed outside the terminal in that time." = "Lista obejmuje też to, co w tym czasie zmieniono poza terminalem.";
 "The note was changed on this Mac and deleted in the repository." = "Na tym Macu zmieniono notatkę, a w repozytorium ją usunięto.";

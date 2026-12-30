@@ -28,6 +28,7 @@ notarize() {
 }
 
 CONFIGURATION=Release scripts/build-app.sh build MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION="${BUILD_NUMBER:-1}"
+sign --options runtime --identifier co.vstorm.noter.mcp "$app/Contents/Helpers/noter-mcp"
 sign --options runtime --entitlements apple/Noter.entitlements "$app"
 codesign --verify --strict --deep "$app"
 if [ -n "${APPLE_ID:-}" ]; then

@@ -7,6 +7,7 @@
 - Today shows the events of the day
 - Quick capture: ⌃⌥N in any app opens a small window for a note or a task, and Noter stays in the menu bar
 - App icon
+- An MCP server lets Claude Code, Codex, Gemini CLI and other agents search, read and add to your notes
 - A first screen that makes a new folder with a short note, or opens one you have
 - The sidebar can be hidden with ⌃⌘S
 - Times and priorities of tasks are quiet labels in the text instead of coloured symbols

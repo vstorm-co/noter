@@ -11,6 +11,10 @@ crate-type = ["lib", "staticlib", "cdylib"]
 name = "uniffi-bindgen"
 path = "src/bin/uniffi-bindgen.rs"
 
+[[bin]]
+name = "noter-mcp"
+path = "src/bin/noter-mcp.rs"
+
 [dependencies]
 blake3 = "1"
 jiff = "1"

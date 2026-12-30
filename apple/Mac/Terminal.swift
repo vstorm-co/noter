@@ -16,6 +16,21 @@ struct Tool: Identifiable, Hashable {
         Tool(name: "Gemini CLI", command: "gemini", logo: "geminicli-color"),
     ]
 
+    static let notesServer = "Contents/Helpers/noter-mcp"
+
+    /// The command that lets this tool use the notes; nil for a plain terminal.
+    func notesCommand(vault: URL, readOnly: Bool) -> String? {
+        let quoted = { (url: URL) in "'" + url.path(percentEncoded: false).replacingOccurrences(of: "'", with: #"'\''"#) + "'" }
+        let server = quoted(Bundle.main.bundleURL.appending(path: Self.notesServer))
+        let start: String? = switch command {
+        case "claude": "claude mcp add -s user noter -- \(server)"
+        case "codex": "codex mcp add noter -- \(server)"
+        case "gemini": "gemini mcp add -s user noter \(server) --"
+        default: nil
+        }
+        return start.map { "\($0)\(readOnly ? " --read-only" : "") \(quoted(vault))" }
+    }
+
     var image: NSImage? {
         logo.flatMap { Bundle.main.url(forResource: $0, withExtension: "svg") }.flatMap(NSImage.init(contentsOf:))
     }
