@@ -22,6 +22,8 @@
 - Buttons above a note join while you scroll down
 - iPhone app, built from source for now: Today, notes, boards, the same live-preview editor, properties, version history, trash,
   reminders and calendars, in English and Polish
+- First version for Windows and Linux, built from source for now: notes, live-preview editor, search, properties, version history,
+  trash, Today, boards and quick capture, in English and Polish
 - Notes in iCloud Drive: notes that are not downloaded yet are shown and fetched, and a note changed on two devices is merged or
   shown as a conflict
 

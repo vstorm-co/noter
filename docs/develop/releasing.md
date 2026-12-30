@@ -38,5 +38,18 @@ shows a warning.
 
 ## Windows
 
-There is no Windows app yet, so there is nothing to sign. CI tests the shared core on Windows. When the app exists, its
-installer needs an Authenticode certificate, which is separate from the Apple one.
+CI builds unsigned installers (NSIS and MSI) and keeps them for 14 days. They are not part of a release.
+
+Before publishing them, get an Authenticode code signing certificate for the company. It is separate from the Apple one. Its key
+has to stay in hardware, so a `.pfx` file in a secret is no longer an option. There are two ways that work from CI:
+
+- a cloud signing service such as Azure Artifact Signing, for companies that pass its check of identity
+- an OV or EV certificate from an authority that offers cloud signing
+
+Then set `bundle.windows.signCommand` in `desktop/src-tauri/tauri.conf.json` to the tool of that service, keep its credentials in
+the environment `apps-release`, and sign both the program and the installers with a timestamp. A new certificate can still show SmartScreen
+warnings until enough people have installed the app.
+
+## Linux
+
+CI builds a `.deb` and an AppImage. They need no certificate. For a release, publish their SHA-256 next to them.
