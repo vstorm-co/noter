@@ -114,8 +114,9 @@ struct SettingsTests {
                 }
                 try await Task.sleep(for: .milliseconds(400))
             }
-            try await click(1222, 26)
-            #expect(model.panel == .history)
+            // A window on a small screen, as in CI, is narrower than asked for.
+            try await click(window.frame.width - 98, 26)
+            #expect(model.panel == .history, "\(window.frame)")
             model.panel = nil
             try await Task.sleep(for: .milliseconds(500))
             try await click(426, 26)

@@ -229,7 +229,7 @@ impl Vault {
         let temporary = tempfile::Builder::new().prefix(".noter-").tempdir_in(folder)?;
         let copy = temporary.path().join("file");
         fs::copy(source, &copy).map_err(|e| missing(e, &source.to_string_lossy()))?;
-        fs::File::open(&copy)?.sync_all()?;
+        flush_copy(&copy)?;
         let copy = tempfile::TempPath::try_from_path(copy)?;
         copy.persist_noclobber(&full).map_err(|e| taken(e.error, relative))
     }
@@ -367,6 +367,24 @@ fn modified_ms(meta: &fs::Metadata) -> i64 {
 fn default_permissions() -> fs::Permissions {
     use std::os::unix::fs::PermissionsExt;
     fs::Permissions::from_mode(0o644)
+}
+
+/// Writes a copied file to the disk. `fs::copy` also copies the permissions, so on Unix it may be readable only, which is enough there.
+#[cfg(not(windows))]
+fn flush_copy(copy: &Path) -> std::io::Result<()> {
+    fs::File::open(copy)?.sync_all()
+}
+
+/// Windows flushes only a file that is open for writing.
+#[cfg(windows)]
+fn flush_copy(copy: &Path) -> std::io::Result<()> {
+    let mut permissions = fs::metadata(copy)?.permissions();
+    if permissions.readonly() {
+        #[allow(clippy::permissions_set_readonly_false, reason = "on Windows it only clears the attribute")]
+        permissions.set_readonly(false);
+        fs::set_permissions(copy, permissions)?;
+    }
+    fs::OpenOptions::new().write(true).open(copy)?.sync_all()
 }
 
 fn missing(error: std::io::Error, path: &str) -> NoterError {

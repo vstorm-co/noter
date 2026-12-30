@@ -7,7 +7,7 @@ struct LanguageTests {
         let sources = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
         let table = try #require(NSDictionary(contentsOf: sources.appending(path: "Shared/Resources/pl.lproj/Localizable.strings")) as? [String: String])
         var known = Set<String>()
-        for key in table.keys { known.insert(key.replacing(#/%(@|lld)|\$\{\w+\}/#, with: "%")) }
+        for key in table.keys { known.insert(key.replacing(#/%(@|lld|u)|\$\{\w+\}/#, with: "%")) }
         var used = Set<String>()
         // The apps and extensions have one table, so a text may be used in only one of them.
         for folder in ["Mac", "Shared", "iPhone", "Group", "Share", "Widgets"] {

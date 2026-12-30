@@ -124,7 +124,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           sudo apt-get update
-          sudo apt-get install --yes libwebkit2gtk-4.1-dev libxdo-dev librsvg2-dev patchelf
+          sudo apt-get install --yes libwebkit2gtk-4.1-dev libxdo-dev librsvg2-dev patchelf libayatana-appindicator3-dev
       - run: npm ci
       - run: npm run check
       - run: npm test

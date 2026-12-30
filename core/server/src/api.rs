@@ -13,9 +13,10 @@ use axum::{
 use noter_sync_protocol::{
     AppendRecord, CreateVault, DeleteObjects, ErrorBody, ErrorCode, MAX_MESSAGE_BYTES, MAX_OBJECT_BYTES, ObjectId,
     ObjectIds, OpenPairing, PairingId, PairingOpened, PairingToken, PublicKey, PutHead, SIGNUP_HEADER, VaultId, Vaults,
-    authorized, sha256,
+    authorized,
 };
 use serde::{Serialize, de::DeserializeOwned};
+use subtle::ConstantTimeEq as _;
 use tower::limit::GlobalConcurrencyLimitLayer;
 use tower_http::timeout::TimeoutLayer;
 
@@ -108,8 +109,8 @@ type Answer<T> = Outcome<Json<T>>;
 
 async fn create(State(app): State<App>, headers: HeaderMap, signed: Signed) -> Answer<()> {
     let password = headers.get(SIGNUP_HEADER).map_or(&[][..], |value| value.as_bytes());
-    // Hashes first, so that the time of the comparison says nothing about the password.
-    if sha256(password) != sha256(app.signup_password.as_bytes()) {
+    // The time of the comparison says nothing about the password except its length.
+    if !bool::from(password.ct_eq(app.signup_password.as_bytes())) {
         return Err(ErrorCode::SignupRefused.into());
     }
     let CreateVault { vault, record } = signed.read()?;
