@@ -14,10 +14,18 @@ Type `[[` to link to a note. `[[Note#Heading]]` leads to a heading and `[[Note|t
 Under each note, **Linked from** lists the notes that link to it, with the sentence around the link.
 Renaming a note updates the links to it.
 
+**Similar notes** below them are about the same things but not linked yet. The button next to one inserts a link at the cursor.
+Noter compares rare words on this device, without a language model. Turn the list off in Settings › Editor.
+
 ## Search
 
 ⌘K searches titles and text. It ignores letter case, accents and small typos. Add `#tag` to search within a tag.
 The same window runs commands, such as opening a terminal.
+
+Text in pictures counts too: a search for a word on a photo of a receipt finds the note with the photo. Noter reads
+pictures in Polish and English on this device, a few moments after they are added. Handwriting is often read wrong.
+
+To ask a whole question instead of looking for words, see [Ask and AI](ai.md).
 
 ## Graph
 
@@ -49,7 +57,7 @@ template-for: [Work, Work/Meetings]
 ## Properties
 
 YAML between `---` lines at the top of a file is shown above the note as one line. Click it to edit the properties one by
-one, or use **Edit as text** for the YAML itself. ⌘; adds a property.
+one. ⌘; adds a property.
 
 Noter suggests names and values you already use; Tab takes the first suggestion. If the properties cannot be read, Noter
 says so and leaves them as they are.

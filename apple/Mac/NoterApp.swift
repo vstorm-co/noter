@@ -15,7 +15,14 @@ struct NoterApp: App {
                 .environment(delegate.capture)
                 .id(language)
                 .environment(\.locale, Language.current.locale)
-                .preferredColorScheme(Preference.colorScheme(appearance))
+                // On the app and not on this window, so that menus and the capture window follow it too.
+                .onChange(of: appearance, initial: true) {
+                    NSApp.appearance = switch Preference.colorScheme(appearance) {
+                    case .light: NSAppearance(named: .aqua)
+                    case .dark: NSAppearance(named: .darkAqua)
+                    default: nil
+                    }
+                }
                 .task { await delegate.model.prepare() }
         }
         .windowStyle(.hiddenTitleBar)
@@ -100,6 +107,7 @@ private struct NoterCommands: Commands {
             Button(model.playback.isPlaying ? tr("Pause playback") : tr("Continue playback")) { model.togglePlayback() }
                 .keyboardShortcut("p", modifiers: [.command, .option]).disabled(model.playback.recording == nil)
             Divider()
+            Button(tr("Add Files…")) { model.chooseFiles(for: model.currentFolder) }.keyboardShortcut("a", modifiers: [.command, .shift]).disabled(model.vault == nil)
             Button(tr("Open Folder…")) { Task { await model.chooseVault() } }.keyboardShortcut("o")
         }
         CommandGroup(replacing: .saveItem) {
@@ -107,6 +115,12 @@ private struct NoterCommands: Commands {
             Button(tr("Sync")) { Task { await model.sync() } }
                 .keyboardShortcut("s", modifiers: [.command, .shift])
                 .disabled(model.git?.connected != true)
+        }
+        CommandGroup(after: .saveItem) {
+            if let path = model.document?.path { ExportMenu(model: model, path: path) }
+        }
+        CommandGroup(replacing: .printItem) {
+            Button(tr("Print…")) { Task { await model.printNote() } }.keyboardShortcut("p").disabled(model.document == nil)
         }
         CommandGroup(after: .textEditing) {
             Button(tr("Search notes and commands")) { model.paletteOpen.toggle() }.keyboardShortcut("k")
@@ -125,7 +139,6 @@ private struct NoterCommands: Commands {
             }
             .keyboardShortcut("s", modifiers: [.command, .control]).disabled(model.vault == nil)
             Button(SidebarPart.calendar.name) { model.place = .calendar }.keyboardShortcut("k", modifiers: [.command, .control]).disabled(model.vault == nil)
-            Button(SidebarPart.review.name) { model.place = .review }.disabled(model.vault == nil)
             Button(SidebarPart.graph.name) { model.place = .graph }.keyboardShortcut("g", modifiers: [.command, .control]).disabled(model.vault == nil)
             Button(tr("Version history")) { model.panel = model.panel == .history ? nil : .history }
                 .keyboardShortcut("h", modifiers: [.command, .shift])

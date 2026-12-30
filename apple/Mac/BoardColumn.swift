@@ -33,7 +33,7 @@ struct BoardHeader: View {
                 Menu { BoardFileMenu(model: model, path: state.document.path) } label: {
                     Image(systemName: "ellipsis").font(.system(size: 14.5)).frame(width: 34, height: 34)
                 }
-                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).accessibilityLabel(tr("More"))
+                .menuStyle(.button).buttonStyle(.icon).menuIndicator(.hidden).accessibilityLabel(tr("More"))
             }
             .padding(3).floating()
         }
@@ -117,7 +117,7 @@ struct ColumnView: View {
                 Label(tr("Add card"), systemImage: "plus").font(.system(size: 13)).foregroundStyle(Color(\.secondary))
                     .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 14).frame(height: 38).contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press)
         }
         .frame(width: width)
         .background(Color(\.text).opacity(0.04), in: RoundedRectangle(cornerRadius: 16))
@@ -134,7 +134,7 @@ struct ColumnView: View {
             }
             Spacer(minLength: 0)
             Button { state.write(newCard) } label: { Image(systemName: "plus").font(.system(size: 12, weight: .medium)).frame(width: 28, height: 28).contentShape(Rectangle()) }
-                .buttonStyle(.plain).foregroundStyle(Color(\.secondary)).opacity(hovered ? 1 : 0).help(tr("Add card")).accessibilityLabel(tr("Add card"))
+                .buttonStyle(.press).foregroundStyle(Color(\.secondary)).opacity(hovered ? 1 : 0).help(tr("Add card")).accessibilityLabel(tr("Add card"))
             Menu {
                 Button(tr("Add card")) { state.write(newCard) }
                 Button(tr("Rename")) { state.write(.title(column.id)) }
@@ -144,7 +144,7 @@ struct ColumnView: View {
                 Divider()
                 Button(tr("Delete column")) { column.cards.isEmpty ? state.deleteColumn(column) : onDelete() }
             } label: { Image(systemName: "ellipsis").font(.system(size: 13)).foregroundStyle(Color(\.secondary)).frame(width: 28, height: 28).contentShape(Rectangle()) }
-                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).accessibilityLabel(tr("Column actions"))
+                .menuStyle(.button).buttonStyle(.icon).menuIndicator(.hidden).accessibilityLabel(tr("Column actions"))
         }
         .padding(.leading, 14).padding(.trailing, 8).frame(minHeight: 44).contentShape(Rectangle())
     }

@@ -133,6 +133,8 @@ schemes:
       targets: { Noter: all, NoterTests: [test] }
     test:
       targets: [NoterTests]
+      # The tests run inside the app, which would otherwise use the language chosen in the installed one.
+      commandLineArguments: { "-language en": true }
   NoterPhone:
     build:
       targets: { NoterPhone: all, NoterPhoneTests: [test], NoterPhoneUITests: [test] }

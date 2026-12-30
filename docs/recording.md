@@ -62,8 +62,14 @@ what it already received.
 
 ## Summary and next steps
 
-**Summary and next steps** is off at first. When it is on, the text of the transcript goes to OpenAI (`gpt-6-luna`) with your
-key, also when the transcript was made on this Mac. The summary goes under the recording, and what somebody promised to do
+**Summary and next steps** is off at first. Who writes it is set in Settings › AI, see [Ask and AI](ai.md):
+
+- **OpenAI:** the text of the transcript goes to OpenAI (`gpt-6-luna`) with your key, also when the transcript was made on this
+  Mac.
+- **Ollama:** a model on this Mac. Nothing is sent. A model can read about two hours of talking at once; for a longer
+  transcript Noter tells you that it is too long.
+
+The summary goes under the recording, and what somebody promised to do
 becomes tasks under **Next steps**. Check both: a model can be wrong.
 
 ## Listen

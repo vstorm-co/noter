@@ -221,7 +221,7 @@ struct ImportCard: View {
 
     var body: some View {
         let notes = model.appleNotes
-        Card(title: tr("Import"), note: tr("Notes are copied to the folder Apple Notes with their dates and pictures. Apple does not tell which items of its checklists are done, so they become plain lists.")) {
+        Card(title: tr("Import notes"), note: tr("Notes are copied to the folder Apple Notes with their dates and pictures. Apple does not tell which items of its checklists are done, so they become plain lists.")) {
             SettingRow(title: "Apple Notes", detail: detail(notes)) { actions(notes) }
             if notes.state == .choosing {
                 ForEach(notes.folders) { folder in

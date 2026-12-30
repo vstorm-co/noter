@@ -63,12 +63,29 @@ final class TodayTasks {
     /// Missing while the file is being changed.
     private var changes: [UUID: TaskChange] = [:]
     var notice: Notice?
+    /// Open tasks until a later day than the model keeps.
+    private var later: [DatedTask]?
+    @ObservationIgnored private var until: String?
     @ObservationIgnored private var queue: Task<Void, Never>?
 
     init(model: NotesModel, pause: Duration = .seconds(1.4)) { (self.model, self.pause) = (model, pause) }
 
+    private var tasks: [DatedTask] { later ?? model.tasks }
+
+    /// The model keeps late tasks and those of the next seven days. Later days are read when they are shown.
+    func show(until day: String) async {
+        until = day > Day.iso(adding: 7) ? day : nil
+        await load()
+    }
+
+    private func load() async {
+        guard let until else { return later = nil }
+        let found = await model.attempt { try $0.datedTasks(until: until) }
+        if let found, self.until == until { later = found }
+    }
+
     var rows: [Row] {
-        var open = model.tasks
+        var open = tasks
         for row in leaving where changes[row.id] == nil {
             if let at = Self.index(of: row.item, in: open) { open.remove(at: at) }
         }
@@ -101,6 +118,7 @@ final class TodayTasks {
         enqueue { [self] in
             guard let change = await model.complete(current(item)) else { return leaving.removeAll { $0.id == id } }
             record(change, as: id, text: tr("Completed: \(item.task.text)"))
+            await load()
             Task {
                 try? await Task.sleep(for: pause)
                 leaving.removeAll { $0.id == id }
@@ -112,14 +130,7 @@ final class TodayTasks {
         enqueue { [self] in
             guard let change = await model.move(current(item), to: due) else { return }
             record(change, as: UUID(), text: "\(item.task.text) · \(Day.label(due))")
-        }
-    }
-
-    func schedule(_ item: DatedTask, to due: String, at time: String?) {
-        guard item.task.due != due || item.task.time != time else { return }
-        enqueue { [self] in
-            guard let change = await model.schedule(current(item), to: due, at: time) else { return }
-            record(change, as: UUID(), text: "\(item.task.text) · \(Day.label(due, time: time))")
+            await load()
         }
     }
 
@@ -127,6 +138,7 @@ final class TodayTasks {
         enqueue { [self] in
             guard let change = changes.removeValue(forKey: id) else { return }
             if await model.undo(change) { shift(below: change, by: -Int(change.addedLines)) }
+            await load()
             leaving.removeAll { $0.id == id }
             if notice?.id == id { notice = nil }
         }
@@ -144,7 +156,7 @@ final class TodayTasks {
     func settle() async { await queue?.value }
 
     private func current(_ item: DatedTask) -> DatedTask {
-        Self.index(of: item, in: model.tasks).map { model.tasks[$0] } ?? item
+        Self.index(of: item, in: tasks).map { tasks[$0] } ?? item
     }
 
     private func record(_ change: TaskChange, as id: UUID, text: String) {

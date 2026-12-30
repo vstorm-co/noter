@@ -167,7 +167,7 @@ struct AskPanel: View {
                     }
                     .padding(.vertical, 10).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain).help(tr("Open note")).overlay(alignment: .top) { Color(\.line).frame(height: 1) }
+                .buttonStyle(.press).help(tr("Open note")).overlay(alignment: .top) { Color(\.line).frame(height: 1) }
             }
         }
     }

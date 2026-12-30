@@ -107,7 +107,7 @@ private struct TranscriptionStatus: View {
     private var stop: some View { IconButton(symbol: "xmark", label: tr("Stop transcribing")) { model.transcription.cancel() } }
 
     private func button(_ name: String, _ action: @escaping () -> Void) -> some View {
-        Button(name, action: action).buttonStyle(.plain).font(.system(size: 13, weight: .semibold)).foregroundStyle(Color(\.accent)).fixedSize().frame(height: 34).contentShape(Rectangle())
+        Button(name, action: action).buttonStyle(.press).font(.system(size: 13, weight: .semibold)).foregroundStyle(Color(\.accent)).fixedSize().frame(height: 34).contentShape(Rectangle())
     }
 }
 
@@ -119,7 +119,7 @@ private struct RecordingNotice: View {
         FloatingMessage(text: notice.text) {
             if let page = notice.settingsPage {
                 Button(tr("Open Settings")) { if let url = URL(string: "x-apple.systempreferences:com.apple.preference.security?\(page)") { NSWorkspace.shared.open(url) } }
-                    .buttonStyle(.plain).font(.system(size: 13, weight: .semibold)).foregroundStyle(Color(\.accent)).fixedSize().frame(height: 34).contentShape(Rectangle())
+                    .buttonStyle(.press).font(.system(size: 13, weight: .semibold)).foregroundStyle(Color(\.accent)).fixedSize().frame(height: 34).contentShape(Rectangle())
             }
             // During a recording the message leaves when its reason does.
             if recorder.isActive {

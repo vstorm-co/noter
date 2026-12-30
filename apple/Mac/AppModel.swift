@@ -6,7 +6,7 @@ import UniformTypeIdentifiers
 
 @Observable
 final class AppModel: NotesModel {
-    enum Place: Hashable { case all, today, calendar, review, graph, folder(String), tag(String), board(String), trash, settings }
+    enum Place: Hashable { case all, today, calendar, graph, folder(String), tag(String), board(String), trash, settings }
     enum Panel: Equatable { case history, terminal, changes, sync, ask }
 
     private(set) var git: GitStatus?
@@ -29,6 +29,8 @@ final class AppModel: NotesModel {
     /// The graph shows only what is linked to this note.
     var graphAround: String?
     var panel: Panel?
+    /// The path of a file shown in place of a note.
+    var file: String?
     var paletteOpen = false
 
     @ObservationIgnored let editor = EditorProxy()
@@ -121,7 +123,7 @@ final class AppModel: NotesModel {
 
     var visibleNotes: [NoteSummary] {
         switch place {
-        case .all, .today, .calendar, .review, .graph, .board, .trash, .settings: allNotes
+        case .all, .today, .calendar, .graph, .board, .trash, .settings: allNotes
         case .folder(let folder): notes.filter { !$0.board && $0.path.hasPrefix(folder + "/") }
         case .tag(let tag): notes.filter { !$0.board && $0.has(tag: tag) }
         }
@@ -141,6 +143,7 @@ final class AppModel: NotesModel {
             if noteBeside { growsFrom = nil }
             (noteBeside, panel) = (true, nil)
         }
+        file = nil
         await super.show(path)
         if document?.path != path, waiting.contains(path) { message = tr("“\(Self.title(of: path))” is being downloaded. Open it again in a moment.") }
     }
@@ -179,6 +182,7 @@ final class AppModel: NotesModel {
 
     override func moved(_ path: String, to new: String) {
         if place == .board(path) { place = .board(new) }
+        if file == path { file = new }
         recorder.noteMoved(from: path, to: new)
         transcription.noteMoved(from: path, to: new)
     }
@@ -261,7 +265,8 @@ final class AppModel: NotesModel {
 
     func attach(_ name: String, _ data: Data) async {
         guard let path = await attempt(.writing(["attachments"]), { try $0.addAttachment(fileName: name, data: data) }) else { return }
-        editor.insert("![[\(path.split(separator: "/").last ?? "")]]\n")
+        guard let link = await attempt({ try $0.linkTo(path: path) }) else { return }
+        editor.insert(link + "\n")
     }
 
     func restore(_ item: TrashItem) async {

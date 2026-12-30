@@ -138,7 +138,7 @@ private struct SlashMenuView: View {
                 LazyVStack(spacing: 0) {
                     ForEach(Array(menu.items.enumerated()), id: \.element.id) { index, item in
                         Button { menu.onPick(item) } label: { row(item, isSelected: index == menu.selected) }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.press)
                             .onContinuousHover { if case .active = $0, menu.selected != index { menu.select(index) } }
                             .accessibilityAddTraits(index == menu.selected ? .isSelected : [])
                     }

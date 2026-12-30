@@ -1,10 +1,8 @@
 //! A cache of the vault. It can be deleted at any time and is rebuilt from the files.
 
 mod related;
-mod review;
 
 pub use related::Passage;
-pub use review::{FinishedTask, LooseTasks, Review};
 
 use std::{
     collections::{BTreeMap, HashMap, HashSet},
@@ -19,7 +17,7 @@ use crate::{
     parse::{self, Checkbox},
     property::{self, PropertyKind, STANDARD, TEMPLATE_FOR},
     text::fold,
-    vault::{Entry, TEMPLATES, is_note, stem},
+    vault::{ATTACHMENTS, Entry, TEMPLATES, is_note, stem},
 };
 
 const SCHEMA_VERSION: i64 = 7;
@@ -58,6 +56,14 @@ pub struct DatedTask {
     pub path: String,
     pub title: String,
     pub task: Checkbox,
+}
+
+/// A file in the vault that is not a note.
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+pub struct VaultFile {
+    pub path: String,
+    pub modified_ms: i64,
+    pub size: u64,
 }
 
 /// A property that notes use, or that Noter offers before they do.
@@ -153,6 +159,13 @@ fn is_attachment(target: &str) -> bool {
         && (2..=5).contains(&extension.len())
         && extension.starts_with(|c: char| c.is_ascii_alphabetic())
         && extension.bytes().all(|b| b.is_ascii_alphanumeric())
+}
+
+/// Files that a note shows instead of only naming them.
+pub fn is_shown(path: &str) -> bool {
+    const SHOWN: [&str; 13] =
+        ["png", "jpg", "jpeg", "gif", "heic", "webp", "tiff", "pdf", "m4a", "mp3", "wav", "aac", "flac"];
+    path.rsplit_once('.').is_some_and(|(_, extension)| SHOWN.iter().any(|s| s.eq_ignore_ascii_case(extension)))
 }
 
 pub fn is_template(path: &str) -> bool {
@@ -340,6 +353,17 @@ impl Index {
     /// Newest first.
     pub fn notes(&self) -> Result<Vec<NoteSummary>> {
         self.summaries("SELECT id FROM files WHERE lower(path) LIKE '%.md' ORDER BY modified_ms DESC, path", [])
+    }
+
+    pub fn files(&self) -> Result<Vec<VaultFile>> {
+        let mut query = self.db.prepare(
+            "SELECT path, modified_ms, size FROM files WHERE lower(path) NOT LIKE '%.md' AND path NOT LIKE ?1 || '/%'
+             ORDER BY modified_ms DESC, path",
+        )?;
+        let rows = query.query_map([ATTACHMENTS], |r| {
+            Ok(VaultFile { path: r.get(0)?, modified_ms: r.get(1)?, size: r.get::<_, i64>(2)? as u64 })
+        })?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
     pub fn tags(&self) -> Result<Vec<TagCount>> {

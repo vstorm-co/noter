@@ -1,13 +1,10 @@
-//! Review, similar notes, questions, text in pictures and import, through the public API.
+//! Undated tasks, similar notes, questions, text in pictures and import, through the public API.
 
 #![allow(clippy::unwrap_used, reason = "a failed step should fail the test")]
 
-use std::{
-    fs,
-    time::{Duration, SystemTime},
-};
+use std::fs;
 
-use noter_core::{ForeignFile, ForeignNote, Noter, NoterError};
+use noter_core::{ForeignFile, ForeignNote, Noter};
 use tempfile::TempDir;
 
 struct Setup {
@@ -42,35 +39,10 @@ fn day(offset: i64) -> String {
 }
 
 #[test]
-fn a_review_tells_what_was_done_and_what_is_left() {
-    let (today, before, late) = (day(0), day(-9), day(-3));
-    let s = Setup::new(&[
-        (
-            "a.md",
-            &format!(
-                "- [x] Nowe 📅 {late} ✅ {today}\n- [x] Stare ✅ {before}\n- [x] Bez daty\n- [ ] Luźne\n- [ ] Na potem 📅 {}\n",
-                day(5)
-            ),
-        ),
-        ("b.md", &format!("- [ ] Spóźnione 📅 {late}\n- [ ] Dziś 📅 {today}\n")),
-        ("old.md", "- [ ] Zapomniane\n"),
-        ("templates/t.md", "- [ ] Wzór\n"),
-        ("board.md", "---\nkanban-plugin: board\n---\n\n## A\n\n- [ ] Karta\n"),
-    ]);
-    let file = fs::File::options().write(true).open(s.vault.path().join("old.md")).unwrap();
-    file.set_modified(SystemTime::now() - Duration::from_secs(20 * 86400)).unwrap();
-    s.noter.refresh().unwrap();
-
-    let review = s.noter.review(day(-6), today.clone()).unwrap();
-    assert_eq!(review.finished.iter().map(|t| (t.text.as_str(), &t.on)).collect::<Vec<_>>(), [("Nowe", &today)]);
-    assert_eq!(
-        review.loose.iter().map(|n| (n.title.as_str(), n.tasks.clone())).collect::<Vec<_>>(),
-        [("a", vec!["Luźne".to_owned()])]
-    );
-    let mut notes: Vec<_> = review.notes.iter().map(|n| n.path.as_str()).collect();
-    notes.sort_unstable();
-    assert_eq!(notes, ["a.md", "b.md"]);
-    assert!(matches!(s.noter.review("wczoraj".into(), today), Err(NoterError::InvalidDate { .. })));
+fn a_task_without_a_date_can_get_one() {
+    let s = Setup::new(&[("a.md", "- [ ] Luźne\n")]);
+    s.noter.move_task("a.md".into(), 0, "- [ ] Luźne".into(), day(0)).unwrap();
+    assert_eq!(s.disk("a.md"), format!("- [ ] Luźne 📅 {}\n", day(0)));
 }
 
 #[test]

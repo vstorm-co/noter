@@ -50,7 +50,7 @@ private struct WayIn: View {
             .background(Color(hovered ? \.selection : \.block), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain).onHover { hovered = $0 }.animation(.easeOut(duration: 0.12), value: hovered)
+        .buttonStyle(.press).onHover { hovered = $0 }.animation(.easeOut(duration: 0.12), value: hovered)
     }
 }
 

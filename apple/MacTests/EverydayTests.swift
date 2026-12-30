@@ -77,18 +77,29 @@ nonisolated private final class LocalServer: Sendable {
     @Test func aTaskMovedToAnHourCanBePutBack() async throws {
         let text = "- [ ] Raz 📅 \(Day.iso())\n"
         try await withVault(["a.md": text]) { model, folder in
-            let tasks = TodayTasks(model: model)
-            tasks.schedule(model.tasks[0], to: Day.iso(), at: "09:30")
-            await tasks.settle()
+            let change = try #require(await model.schedule(model.tasks[0], to: Day.iso(), at: "09:30"))
             #expect(disk(folder, "a.md") == "- [ ] Raz 📅 \(Day.iso()) 🕒 09:30\n" && model.tasks[0].task.time == "09:30")
-            // Dropped where it was: nothing to write or undo.
-            let notice = try #require(tasks.notice)
-            tasks.schedule(model.tasks[0], to: Day.iso(), at: "09:30")
-            await tasks.settle()
-            #expect(tasks.notice == notice)
-            tasks.undo(notice.id)
-            await tasks.settle()
+            #expect(await model.undo(change))
             #expect(disk(folder, "a.md") == text)
+        }
+    }
+
+    /// The model keeps seven days, and a week on the screen can be any week.
+    @Test func laterDaysHaveTheirTasksToo() async throws {
+        let (far, farther) = (Day.iso(adding: 40), Day.iso(adding: 42))
+        try await withVault(["a.md": "- [ ] Raz 📅 \(far)\n- [ ] Dwa 📅 \(far)\n"]) { model, folder in
+            let tasks = TodayTasks(model: model, pause: .seconds(60))
+            #expect(tasks.rows.isEmpty)
+            await tasks.show(until: farther)
+            #expect(tasks.rows.map(\.item.task.text) == ["Raz", "Dwa"])
+            tasks.move(tasks.rows[0].item, to: farther)
+            await tasks.settle()
+            #expect(tasks.rows.map(\.item.task.text) == ["Dwa", "Raz"])
+            tasks.undo(try #require(tasks.notice).id)
+            await tasks.settle()
+            #expect(tasks.rows.map(\.item.task.due) == [far, far])
+            await tasks.show(until: Day.iso())
+            #expect(tasks.rows.isEmpty)
         }
     }
 

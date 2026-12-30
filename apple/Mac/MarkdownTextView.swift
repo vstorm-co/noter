@@ -3,6 +3,9 @@ import AppKit
 final class MarkdownTextView: CaretTextView {
     var onOpen: (LinkTarget) -> Void = { _ in }
     var onAttach: (_ name: String, _ data: Data) -> Void = { _, _ in }
+    var onFiles: ([URL]) -> Void = { _ in }
+    /// Files that exist only until this returns.
+    var onPromised: ([URL]) async -> Void = { _ in }
     var onRecord: () -> Void = {}
     var completions: (String) -> [String] = { _ in [] }
     var target: (Int) -> LinkTarget? = { _ in nil }
@@ -217,12 +220,12 @@ final class MarkdownTextView: CaretTextView {
         }
     }
 
-    private func chooseFiles() {
+    func chooseFiles() {
         let panel = NSOpenPanel()
         panel.allowsMultipleSelection = true
         panel.canChooseDirectories = false
         guard panel.runModal() == .OK else { return }
-        attach(panel.urls)
+        onFiles(panel.urls)
     }
 
     func toggleCheckbox(inLineAt location: Int) {
@@ -297,23 +300,47 @@ final class MarkdownTextView: CaretTextView {
 
     override func performDragOperation(_ sender: NSDraggingInfo) -> Bool {
         let point = convert(sender.draggingLocation, from: nil)
-        if sender.draggingPasteboard.canReadObject(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) {
+        let board = sender.draggingPasteboard
+        if board.canReadObject(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) {
             setSelectedRange(NSRange(location: characterIndexForInsertion(at: point), length: 0))
-            return attach(from: sender.draggingPasteboard)
+            return attach(from: board)
+        }
+        if let promises = board.readObjects(forClasses: [NSFilePromiseReceiver.self]) as? [NSFilePromiseReceiver], !promises.isEmpty {
+            setSelectedRange(NSRange(location: characterIndexForInsertion(at: point), length: 0))
+            receive(promises)
+            return true
         }
         return super.performDragOperation(sender)
     }
 
-    @discardableResult
-    private func attach(_ files: [URL]) -> Bool {
-        let readable = files.compactMap { file in (try? Data(contentsOf: file)).map { (file.lastPathComponent, $0) } }
-        readable.forEach(onAttach)
-        return !readable.isEmpty
+    override var acceptableDragTypes: [NSPasteboard.PasteboardType] {
+        super.acceptableDragTypes + NSFilePromiseReceiver.readableDraggedTypes.map { NSPasteboard.PasteboardType($0) } + [.png, .tiff]
+    }
+
+    /// Photos and Mail drag a promise and write the file only when it is dropped.
+    private func receive(_ promises: [NSFilePromiseReceiver]) {
+        let folder = FileManager.default.temporaryDirectory.appending(path: "noter-drop-\(UUID().uuidString)")
+        let queue = OperationQueue()
+        Task {
+            defer { try? FileManager.default.removeItem(at: folder) }
+            try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+            var files: [URL] = []
+            for promise in promises {
+                let file = await withCheckedContinuation { done in
+                    promise.receivePromisedFiles(atDestination: folder, options: [:], operationQueue: queue) { @Sendable url, error in done.resume(returning: error == nil ? url : nil) }
+                }
+                file.map { files.append($0) }
+            }
+            await onPromised(files)
+        }
     }
 
     private func attach(from board: NSPasteboard) -> Bool {
         let files = board.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
-        if !files.isEmpty { return attach(files) }
+        if !files.isEmpty {
+            onFiles(files)
+            return true
+        }
         guard board.string(forType: .string) == nil,
               let image = NSImage(pasteboard: board), let tiff = image.tiffRepresentation,
               let png = NSBitmapImageRep(data: tiff)?.representation(using: .png, properties: [:]) else { return false }

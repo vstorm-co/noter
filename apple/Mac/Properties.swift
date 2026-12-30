@@ -19,15 +19,13 @@ struct Pill: View {
     }
 }
 
-/// The properties above a note: one quiet line, or a row for each while they are edited.
+/// The properties above a note, a row for each.
 struct PropertiesView: View {
     let model: AppModel
     let document: Document
-    @AppStorage("propertiesOpen") private var open = false
+    /// Only for properties that cannot be read: their text is the one way to repair them here.
     @State private var yaml: String?
-    @State private var hovered = false
     @FocusState private var focus: String?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         let read = readProperties(text: document.frontmatter)
@@ -36,47 +34,18 @@ struct PropertiesView: View {
                 YAMLEditor(text: yaml) { model.edited(frontmatter: $0); self.yaml = nil } onCancel: { self.yaml = nil }
             } else if let error = read.error {
                 Label(tr("These properties cannot be read: \(error)"), systemImage: "exclamationmark.triangle").font(.system(size: 13)).foregroundStyle(Color(\.secondary))
-                Button(tr("Edit as text")) { yaml = lines }.buttonStyle(MainButton(quiet: true))
+                Button(tr("Repair")) { yaml = lines }.buttonStyle(MainButton(quiet: true))
             } else if !read.properties.isEmpty || model.addingProperty {
-                if open || model.addingProperty { rows(read.properties) } else { summary(read.properties) }
+                rows(read.properties)
             }
         }
-        .animation(reduceMotion ? nil : .smooth(duration: 0.18), value: open)
         .onChange(of: document.path) { yaml = nil }
-        .onChange(of: model.addingProperty, initial: true) { if model.addingProperty { open = true } }
-    }
-
-    private func summary(_ properties: [Property]) -> some View {
-        Button { open = true } label: {
-            FlowLayout {
-                ForEach(properties, id: \.name) { property in
-                    if property.isTags {
-                        ForEach(property.values, id: \.self) { Pill(text: "#" + $0) }
-                    } else if let value = property.values.first, !value.isEmpty, property.kind != .other {
-                        switch property.kind {
-                        case .date: Text("\(property.title) \(Day.label(value))").lineLimit(1)
-                        case .checkbox: Label(property.title, systemImage: value == "true" ? "checkmark.square" : "square").lineLimit(1)
-                        default: Pill(text: "\(property.title): \(property.values.joined(separator: ", "))")
-                        }
-                    }
-                }
-                HStack(spacing: 4) {
-                    if properties.allSatisfy(\.values.isEmpty) { Text(tr("Properties")) }
-                    Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold)).opacity(hovered ? 1 : 0.35)
-                }
-                .frame(height: 21)
-            }
-            .font(.system(size: 12.5)).foregroundStyle(Color(\.secondary))
-            .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
-        }
-        .buttonStyle(.plain).onHover { hovered = $0 }
-        .help(tr("Edit properties")).accessibilityLabel(tr("Properties")).accessibilityHint(tr("Edit properties"))
     }
 
     private func rows(_ properties: [Property]) -> some View {
         VStack(alignment: .leading, spacing: 0) {
             ForEach(properties, id: \.name) { PropertyRow(model: model, property: $0, focus: $focus) }
-            HStack(spacing: 14) {
+            HStack(spacing: 0) {
                 if model.addingProperty {
                     NewProperty(model: model, taken: properties) { name in
                         model.addingProperty = false
@@ -86,12 +55,9 @@ struct PropertiesView: View {
                 } else {
                     Button { model.addingProperty = true } label: { Label(tr("Add property"), systemImage: "plus") }
                     Spacer()
-                    Button(tr("Edit as text")) { yaml = lines }
-                    Button { open = false } label: { Image(systemName: "chevron.up").font(.system(size: 10, weight: .bold)).frame(width: 24, height: 24).contentShape(Rectangle()) }
-                        .help(tr("Show in one line")).accessibilityLabel(tr("Show in one line"))
                 }
             }
-            .buttonStyle(.plain).font(.system(size: 12.5)).foregroundStyle(Color(\.secondary)).padding(.horizontal, 10).frame(minHeight: 34)
+            .buttonStyle(.press).font(.system(size: 12.5)).foregroundStyle(Color(\.secondary)).padding(.horizontal, 10).frame(minHeight: 34)
         }
         .padding(4).background(Color(\.block), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
@@ -131,7 +97,7 @@ private struct Suggestions: View {
         if !values.isEmpty {
             FlowLayout {
                 ForEach(values, id: \.self) { value in
-                    Button { onPick(value) } label: { Pill(symbol: "plus", text: value) }.buttonStyle(.plain)
+                    Button { onPick(value) } label: { Pill(symbol: "plus", text: value) }.buttonStyle(.press)
                 }
             }
             .padding(.bottom, 6)
@@ -156,7 +122,7 @@ private struct PropertyRow: View {
             HStack(spacing: 8) {
                 Image(systemName: Property.symbol(property.kind, standard: property.standard)).font(.system(size: 11.5)).frame(width: 16)
                 if name != nil {
-                    TextField(tr("Name"), text: Binding(get: { name ?? "" }, set: { name = $0 })).textFieldStyle(.plain).focused($naming)
+                    TextField(tr("Name of the property"), text: Binding(get: { name ?? "" }, set: { name = $0 })).textFieldStyle(.plain).focused($naming)
                         .onSubmit { rename(to: name ?? ""); name = nil }.onExitCommand { name = nil }
                 } else {
                     Text(property.title).lineLimit(1).help(property.name)
@@ -169,7 +135,7 @@ private struct PropertyRow: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             Menu { menu } label: { Image(systemName: "ellipsis").font(.system(size: 12)).frame(width: 24, height: 30).contentShape(Rectangle()) }
-                .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).foregroundStyle(Color(\.secondary))
+                .menuStyle(.button).buttonStyle(.icon).menuIndicator(.hidden).foregroundStyle(Color(\.secondary))
                 .opacity(hovered ? 1 : 0).accessibilityLabel(tr("Property actions"))
         }
         .font(.system(size: 13.5)).padding(.horizontal, 10)
@@ -194,7 +160,7 @@ private struct PropertyRow: View {
                             .font(.system(size: 12.5)).padding(.horizontal, 9).frame(height: 22)
                             .background(Color(\.text).opacity(0.07), in: Capsule())
                     }
-                    .buttonStyle(.plain).help(tr("Remove")).accessibilityLabel(tr("Remove \(value)"))
+                    .buttonStyle(.press).help(tr("Remove")).accessibilityLabel(tr("Remove \(value)"))
                 }
                 field(property.values.isEmpty ? tr("empty") : tr("Add")).frame(minWidth: 90).frame(height: 30)
                     .onSubmit { commit(); focus.wrappedValue = property.name }
@@ -209,10 +175,10 @@ private struct PropertyRow: View {
             }
         case .date:
             Button { picking = true } label: {
-                Text(property.values.first.map { Day.label($0) } ?? tr("empty"))
+                Text(property.values.first.map { Day.date($0).formatted(Date.FormatStyle(date: .numeric, time: .omitted, locale: Language.current.locale)) } ?? tr("empty")).monospacedDigit()
                     .foregroundStyle(Color(property.values.isEmpty ? \.secondary : \.text)).frame(height: 30).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).help(property.values.first ?? "")
+            .buttonStyle(.press).help(property.values.first ?? "")
             .popover(isPresented: $picking, arrowEdge: .bottom) {
                 DatePicker(property.title, selection: Binding(get: { Day.date(property.values.first) }, set: { set([Day.iso($0)]) }), displayedComponents: .date)
                     .datePickerStyle(.graphical).labelsHidden().padding(12)
@@ -313,7 +279,7 @@ private struct NewProperty: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             HStack {
-                TextField(tr("Name"), text: $name, prompt: Text(tr("Name of the property"))).textFieldStyle(.plain).font(.system(size: 13.5)).foregroundStyle(Color(\.text)).focused($focused)
+                TextField(tr("Name of the property"), text: $name, prompt: Text(tr("Name of the property"))).textFieldStyle(.plain).font(.system(size: 13.5)).foregroundStyle(Color(\.text)).focused($focused)
                     .onSubmit { onDone(name.isEmpty ? nil : name) }
                     .onExitCommand { onDone(nil) }
                     .onKeyPress(.tab) {

@@ -14,37 +14,11 @@ struct MainView: View {
             if model.vault == nil {
                 Welcome(model: model)
             } else {
-                HStack(spacing: 0) {
-                    if sidebarShown {
-                        Sidebar(model: model).frame(width: sidebarWidth).transition(.move(edge: .leading))
-                        PaneDivider(width: $sidebarWidth, range: 186...336, line: false)
-                    }
-                    if model.place.hasList {
-                        // The window buttons take a part of its header.
-                        NoteList(model: model).frame(width: sidebarShown ? listWidth : max(listWidth, 300)).environment(\.windowButtons, buttonsWidth)
-                        PaneDivider(width: $listWidth, range: 210...420)
-                    }
-                    content.frame(minWidth: 380, maxWidth: .infinity, maxHeight: .infinity)
-                        .environment(\.windowButtons, model.place.hasList ? 0 : buttonsWidth)
-                    if let panel = model.panel {
-                        PaneDivider(width: $panelWidth, range: 320...760, trailing: true)
-                        SidePanel(model: model, panel: panel).frame(width: panelWidth)
-                            .transition(.move(edge: .trailing).combined(with: .opacity))
-                    } else if model.noteBeside {
-                        PaneDivider(width: $panelWidth, range: 320...760, trailing: true)
-                        NoteView(model: model).frame(width: panelWidth)
-                            .transition(model.growsFrom == nil ? .move(edge: .trailing).combined(with: .opacity) : .opacity)
-                    }
-                }
-                .animation(reduceMotion ? nil : .smooth(duration: 0.24), value: model.panel)
-                .animation(reduceMotion ? nil : .smooth(duration: 0.24), value: model.noteBeside)
-                .animation(reduceMotion ? nil : .smooth(duration: 0.24), value: sidebarShown)
-                .overlay { if let card = model.growsFrom, !reduceMotion { GrowingCard(card: card, isOpen: model.noteBeside, width: panelWidth) { model.growsFrom = nil } } }
-                .overlay(alignment: .topLeading) { sidebarButton }
+                GeometryReader { window in panes(fit(window.size.width)) }
             }
         }
         .foregroundStyle(Color(\.text))
-        .frame(minWidth: 900, minHeight: 560)
+        .frame(minWidth: 800, minHeight: 560)
         .overlay {
             // It leaves at once: what was chosen in it should already be visible.
             ZStack { if model.paletteOpen { Palette(model: model).transition(.asymmetric(insertion: .opacity, removal: .identity)) } }
@@ -64,14 +38,52 @@ struct MainView: View {
         .background(TallTitleBar())
     }
 
-    private var buttonsWidth: CGFloat { sidebarShown ? 0 : 116 }
+    private func fit(_ width: Double) -> PaneWidths {
+        // Without the sidebar the window buttons take a part of the header of the list.
+        PaneWidths.fit(width, sidebar: sidebarShown ? sidebarWidth : nil, list: model.place.hasList ? sidebarShown ? listWidth : max(listWidth, 300) : nil,
+                       side: model.panel != nil || model.noteBeside ? panelWidth : nil)
+    }
+
+    private func panes(_ widths: PaneWidths) -> some View {
+        let buttonsWidth: CGFloat = widths.sidebar == nil ? 116 : 0
+        return HStack(spacing: 0) {
+            if let width = widths.sidebar {
+                Sidebar(model: model).frame(width: width).transition(.move(edge: .leading))
+                PaneDivider(width: $sidebarWidth, range: PaneWidths.sidebarRange, line: false)
+            }
+            if let width = widths.list {
+                NoteList(model: model).frame(width: width).environment(\.windowButtons, buttonsWidth)
+                PaneDivider(width: $listWidth, range: PaneWidths.listRange)
+            }
+            content.frame(maxWidth: .infinity, maxHeight: .infinity)
+                .environment(\.windowButtons, widths.list == nil ? buttonsWidth : 0)
+            if let panel = model.panel {
+                PaneDivider(width: $panelWidth, range: PaneWidths.sideRange, trailing: true)
+                SidePanel(model: model, panel: panel).frame(width: widths.side.map { CGFloat($0) })
+                    .transition(.move(edge: .trailing).combined(with: .opacity))
+            } else if model.noteBeside {
+                PaneDivider(width: $panelWidth, range: PaneWidths.sideRange, trailing: true)
+                NoteView(model: model).frame(width: widths.side.map { CGFloat($0) })
+                    .transition(model.growsFrom == nil ? .move(edge: .trailing).combined(with: .opacity) : .opacity)
+            }
+        }
+        .animation(reduceMotion ? nil : .smooth(duration: 0.24), value: model.panel)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.24), value: model.noteBeside)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.24), value: widths.sidebar == nil)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.24), value: widths.list == nil)
+        .overlay { if let card = model.growsFrom, !reduceMotion { GrowingCard(card: card, isOpen: model.noteBeside, width: widths.side ?? panelWidth) { model.growsFrom = nil } } }
+        .overlay(alignment: .topLeading) { sidebarButton(widths) }
+    }
 
     /// One button that travels between the corner of the sidebar and the window buttons.
-    private var sidebarButton: some View {
-        let label = sidebarShown ? tr("Hide sidebar") : tr("Show sidebar")
-        return IconButton(symbol: "sidebar.left", label: "\(label) (⌃⌘S)") { sidebarShown.toggle() }
-            .padding(.leading, sidebarShown ? sidebarWidth - 50 : 82).padding(.top, 9)
-            .animation(reduceMotion ? nil : .smooth(duration: 0.24), value: sidebarShown)
+    private func sidebarButton(_ widths: PaneWidths) -> some View {
+        let label = widths.sidebar != nil ? tr("Hide sidebar") : tr("Show sidebar")
+        return IconButton(symbol: "sidebar.left", label: "\(label) (⌃⌘S)") {
+            // It is on, but what stands beside the note has taken its room.
+            if sidebarShown, widths.sidebar == nil { (model.panel, model.noteBeside) = (nil, false) } else { sidebarShown.toggle() }
+        }
+        .padding(.leading, widths.sidebar.map { $0 - 50 } ?? 82).padding(.top, 9)
+        .animation(reduceMotion ? nil : .smooth(duration: 0.24), value: widths.sidebar == nil)
     }
 
     private var content: some View {
@@ -80,12 +92,11 @@ struct MainView: View {
                 switch model.place {
                 case .today: TodayView(model: model)
                 case .calendar: CalendarView(model: model)
-                case .review: ReviewView(model: model)
                 case .graph: GraphView(model: model)
                 case .trash: TrashView(model: model)
                 case .settings: SettingsView(model: model)
                 case .board: BoardPane(model: model)
-                default: NoteView(model: model)
+                default: if let file = model.openFile { FileView(model: model, file: file) } else { NoteView(model: model) }
                 }
             }
             // Only the new screen fades in: two at once would show one text over the other.
@@ -199,6 +210,7 @@ private struct HoverSurface: ViewModifier {
         content.background(Color(\.text).opacity(selected ? 0.08 : hovered ? 0.04 : 0), in: RoundedRectangle(cornerRadius: 10))
             .onHover { hovered = $0 }
             .animation(.easeOut(duration: 0.12), value: hovered)
+            .animation(.easeOut(duration: 0.16), value: selected)
     }
 }
 
@@ -210,12 +222,16 @@ extension View {
 struct MainButton: ButtonStyle {
     var quiet = false
     @Environment(\.isEnabled) private var enabled
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.font(.system(size: 13.5, weight: .semibold))
+        configuration.label.font(.system(size: 13.5, weight: .semibold)).lineLimit(1)
             .padding(.horizontal, 16).frame(height: 34)
             .foregroundStyle(Color(quiet ? \.text : \.content))
             .background(Color(quiet ? \.selection : \.text), in: Capsule())
-            .opacity(enabled ? configuration.isPressed ? 0.75 : 1 : 0.45)
+            .opacity(enabled ? configuration.isPressed ? 0.8 : 1 : 0.45)
+            .scaleEffect(configuration.isPressed && !reduceMotion ? 0.95 : 1)
+            .animation(configuration.isPressed ? .easeOut(duration: 0.06) : .spring(duration: 0.35, bounce: 0.35), value: configuration.isPressed)
     }
 }
 
@@ -233,9 +249,12 @@ private struct Sidebar: View {
                 VStack(alignment: .leading, spacing: 1) {
                     row(tr("Today"), "sun.max", .today, count: model.tasks.count { ($0.task.due ?? "") <= Day.iso() })
                     page(.calendar, .calendar)
-                    page(.review, .review)
                     row(tr("All Notes"), "doc.text", .all, count: model.allNotes.count)
-                        .contextMenu { TemplateMenu(model: model, folder: "") }
+                        .takesFiles(model, into: "")
+                        .contextMenu {
+                            Button(tr("Add Files…")) { model.place = .all; model.chooseFiles(for: "") }
+                            TemplateMenu(model: model, folder: "")
+                        }
                     page(.graph, .graph)
                     BoardsSection(model: model) { row($0.title, SidebarPart.boards.symbol, .board($0.path)) }
                     SidebarSection(part: .folders, add: (tr("New folder"), { newFolder = ""; naming = true })) { folders }
@@ -267,13 +286,11 @@ private struct Sidebar: View {
 
     @ViewBuilder private var folders: some View {
         ForEach(model.folders.filter { $0 != "attachments" }, id: \.self) { folder in
-            row(AppModel.title(of: folder), SidebarPart.folders.symbol, .folder(folder), count: model.notes.count { !$0.board && $0.path.hasPrefix(folder + "/") }, depth: folder.count { $0 == "/" })
-                .dropDestination(for: String.self) { paths, _ in
-                    Task { for path in paths { await model.move(path, to: folder) } }
-                    return true
-                }
+            row(AppModel.title(of: folder), SidebarPart.folders.symbol, .folder(folder), count: model.notes.count { !$0.board && $0.path.hasPrefix(folder + "/") } + model.files.count { $0.path.hasPrefix(folder + "/") }, depth: folder.count { $0 == "/" })
+                .takesFiles(model, into: folder)
                 .contextMenu {
                     Button(tr("New Note")) { model.place = .folder(folder); Task { await model.create() } }
+                    Button(tr("Add Files…")) { model.place = .folder(folder); model.chooseFiles(for: folder) }
                     if folder != "templates" { TemplateMenu(model: model, folder: folder) }
                     Divider()
                     Button(tr("Show in Finder")) {
@@ -306,7 +323,7 @@ private struct Sidebar: View {
                 }
                 .padding(.leading, 5).frame(height: 36).contentShape(Rectangle())
             }
-            .buttonStyle(.plain).help(tr("Settings"))
+            .buttonStyle(.press).help(tr("Settings"))
             .accessibilityLabel(tr("Profile: \(Profile.shared.displayName)")).accessibilityHint(tr("Settings"))
             sync
         }
@@ -371,9 +388,10 @@ private struct SidebarRow: View {
             .background(Color(\.text).opacity(selected ? 0.12 : hovered ? 0.06 : 0), in: RoundedRectangle(cornerRadius: 8))
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .onHover { hovered = $0 }
         .animation(.easeOut(duration: 0.12), value: hovered)
+        .animation(.easeOut(duration: 0.16), value: selected)
         .animation(.easeOut(duration: 0.12), value: count)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
@@ -384,9 +402,17 @@ private struct SidebarRow: View {
 private struct NoteList: View {
     @Bindable var model: AppModel
     @Environment(\.windowButtons) private var windowButtons
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// Changes when a note is added, leaves or moves to the top.
+    private struct Order: Equatable {
+        let first: String?
+        let notes: Int
+        let files: Int
+    }
 
     var body: some View {
-        let notes = model.visibleNotes
+        let (notes, files) = (model.visibleNotes, model.visibleFiles)
         VStack(spacing: 0) {
             HStack(spacing: 6) {
                 Text(title).font(.system(size: 15, weight: .semibold)).lineLimit(1)
@@ -397,17 +423,27 @@ private struct NoteList: View {
                 }
             }
             .padding(.leading, max(22, windowButtons + 8)).padding(.trailing, 9).frame(height: 53)
-            if notes.isEmpty {
-                EmptyState(symbol: "doc.text", title: tr("No notes here yet."), action: (tr("New Note"), { Task { await model.create() } }))
+            if notes.isEmpty, files.isEmpty {
+                EmptyState(symbol: "doc.text", title: tr("No notes here yet."), detail: tr("You can also drop files here."), action: (tr("New Note"), { Task { await model.create() } }))
                     .frame(maxHeight: .infinity)
             } else {
                 ScrollView {
-                    LazyVStack(spacing: 1) { ForEach(notes, id: \.path, content: row) }
-                        .padding(.horizontal, 10).padding(.bottom, 12)
+                    LazyVStack(alignment: .leading, spacing: 1) {
+                        ForEach(notes, id: \.path, content: row)
+                        if !files.isEmpty {
+                            Text(tr("Files")).font(.system(size: 12, weight: .medium)).foregroundStyle(Color(\.secondary)).padding(.leading, 12).padding(.top, notes.isEmpty ? 0 : 14).padding(.bottom, 4)
+                            ForEach(files, id: \.path) { FileRow(model: model, file: $0) }
+                        }
+                    }
+                    .padding(.horizontal, 10).padding(.bottom, 12)
+                    .animation(reduceMotion ? nil : .smooth(duration: 0.26), value: Order(first: notes.first?.path, notes: notes.count, files: files.count))
                 }
+                // Another folder is another list: it begins at the top, without its rows flying in.
+                .id(model.place)
             }
         }
         .frame(maxWidth: .infinity)
+        .takesFiles(model, into: model.currentFolder)
         .background(PaneBackground(color: \.content, from: .window))
     }
 
@@ -435,7 +471,7 @@ private struct NoteList: View {
             .hoverSurface(selected: selected)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .disabled(!note.readable)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .draggable(note.path)
@@ -444,6 +480,7 @@ private struct NoteList: View {
                 Button(tr("Main folder")) { Task { await model.move(note.path, to: "") } }
                 ForEach(model.folders, id: \.self) { folder in Button(folder) { Task { await model.move(note.path, to: folder) } } }
             }
+            ExportMenu(model: model, path: note.path)
             Button(tr("Show in Finder")) {
                 if let vault = model.vault { NSWorkspace.shared.activateFileViewerSelecting([vault.appending(path: note.path)]) }
             }
@@ -479,6 +516,7 @@ private struct NoteView: View {
                         onChange: { model.edited($0) },
                         onOpen: { target in Task { await model.open(target) } },
                         onAttach: { name, data in Task { await model.attach(name, data) } },
+                        onFiles: { await model.attach($0) },
                         onRecord: { Task { await model.record(in: document.path) } },
                         picture: { model.picture($0, ready: $1) },
                         completions: { typed in
@@ -523,7 +561,7 @@ private struct NoteView: View {
                 Button { model.panel = .changes } label: {
                     Text(tr("Changed notes: \(model.changes.count)")).font(.system(size: 13, weight: .medium)).padding(.horizontal, 16).frame(height: 40)
                 }
-                .buttonStyle(.plain).floating()
+                .buttonStyle(.press).floating()
             }
             Spacer()
             HStack(spacing: 0) {
@@ -534,7 +572,7 @@ private struct NoteView: View {
                     Button(tr("Highlight")) { model.editor.wrap("==") }
                     Button(tr("Code")) { model.editor.wrap("`") }
                 } label: { Image(systemName: "textformat").font(.system(size: 14.5)).frame(width: 34, height: 34) }
-                    .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).accessibilityLabel(tr("Formatting"))
+                    .menuStyle(.button).buttonStyle(.icon).menuIndicator(.hidden).accessibilityLabel(tr("Formatting"))
             }
             .padding(3).floating()
             HStack(spacing: 0) {
@@ -549,6 +587,8 @@ private struct NoteView: View {
                 Menu {
                     Button(tr("Add property")) { model.addingProperty = true }
                     Button(tr("Show connections")) { model.showConnections() }
+                    Button(tr("Attach Files…")) { model.editor.chooseFiles() }
+                    if let path = model.document?.path { ExportMenu(model: model, path: path) }
                     ForEach(model.recordingsToTranscribe, id: \.self) { name in
                         Button(tr("Transcribe “\(name.replacing(".m4a", with: ""))”")) { if let note = model.document?.path { Task { await model.transcribe(name, in: note) } } }
                     }
@@ -560,7 +600,7 @@ private struct NoteView: View {
                     Divider()
                     Button(tr("Move to Trash")) { if let path = model.document?.path { Task { await model.delete(path) } } }
                 } label: { Image(systemName: "ellipsis").font(.system(size: 14.5)).frame(width: 34, height: 34) }
-                    .menuStyle(.button).buttonStyle(.plain).menuIndicator(.hidden).accessibilityLabel(tr("More"))
+                    .menuStyle(.button).buttonStyle(.icon).menuIndicator(.hidden).accessibilityLabel(tr("More"))
             }
             .padding(3).floating()
         }
@@ -568,6 +608,19 @@ private struct NoteView: View {
     }
 
     private func toggle(_ panel: AppModel.Panel) { model.panel = model.panel == panel ? nil : panel }
+}
+
+struct ExportMenu: View {
+    let model: AppModel
+    let path: String
+
+    var body: some View {
+        Menu(tr("Export")) {
+            Button("PDF…") { Task { await model.export(path, as: .pdf) } }
+            Button("Markdown (.md)…") { Task { await model.export(path, as: .markdown) } }
+            Button(tr("Markdown with files…")) { Task { await model.export(path, as: .folder) } }
+        }
+    }
 }
 
 private struct NoteHeader: View {
@@ -615,7 +668,7 @@ private struct Backlinks: View {
                         }
                         .padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.press)
                 }
             }
         }
@@ -643,7 +696,7 @@ private struct SimilarNotes: View {
                             }
                             .padding(.vertical, 8).frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.press)
                         IconButton(symbol: "link.badge.plus", label: tr("Insert a link at the cursor")) {
                             model.editor.insert("[[\(note.title)]]")
                             notes.removeAll { $0.path == note.path }

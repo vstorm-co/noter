@@ -14,6 +14,10 @@ Press Esc to go back to where you were.
 - **Standard properties:** new notes get `created`, `updated` and `tags`. See [Properties](organising.md#properties).
 - Folders with their own [template](organising.md#templates) are listed here.
 
+### Import notes
+
+Copies notes from Apple Notes. See [Import from Apple Notes](import.md).
+
 ### Profile
 
 There is no account. Your name and picture only show who uses Noter on this Mac.
@@ -51,15 +55,21 @@ whole sidebar.
 - **Text cursor:** thin, regular or thick; blue, the color of the text, or gray; blinking or steady. Changes show at once
   in the preview and in the open note. The cursor has the same height in every line, empty or not, and is taller only in
   headings. If the system is set to a cursor that does not blink, it stays steady in Noter too.
+- **Similar notes:** the list below a note, see [Links](organising.md#links).
 
 ## Recording
 
 - **Record the sound of the Mac:** the other people in a call. Without it only your microphone is recorded.
 - **Transcribe with:** this Mac, OpenAI or ElevenLabs, with the model or the key it needs.
 - **Transcribe when a recording ends:** otherwise you start it in the menu of the note.
-- **Summary and next steps:** written by OpenAI with your key. Off at first.
+- **Summary and next steps:** written by the model chosen under AI. Off at first.
 
 See [Recording](recording.md) for what each choice sends where.
+
+## AI
+
+- **Write with:** OpenAI with your key, or a model of Ollama on this Mac. See [Ask and AI](ai.md).
+- **AI agents:** commands that let Claude Code, Codex and others use your notes. See [Terminal and agents](agents.md).
 
 ## Sync
 

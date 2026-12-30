@@ -18,6 +18,8 @@ class NotesModel {
     var addingProperty = false
     /// Notes without boards and the templates they are made from.
     var allNotes: [NoteSummary] { notes.filter { !$0.path.hasPrefix("templates/") && !$0.board } }
+    /// Files that are not notes, without the ones in `attachments`.
+    private(set) var files: [VaultFile] = []
     private(set) var trash: [TrashItem] = []
     private(set) var tasks: [DatedTask] = []
     var document: Document?
@@ -126,10 +128,10 @@ class NotesModel {
         let nextWeek = Day.iso(adding: 7)
         guard let all = await attempt({ core in
             (try core.notes(), try core.folders(), try core.tags(), try core.templates(), try core.trash(), try core.datedTasks(until: nextWeek),
-             try core.folderTemplates(), try core.knownProperties(), core.waitingNotes())
+             try core.folderTemplates(), try core.knownProperties(), core.waitingNotes(), try core.files())
         }) else { return }
         let missing: [String]
-        (notes, folders, tags, templates, trash, tasks, folderTemplates, knownProperties, missing) = all
+        (notes, folders, tags, templates, trash, tasks, folderTemplates, knownProperties, missing, files) = all
         waiting = Set(missing)
         if pictureTask == nil {
             pictureTask = Task(priority: .background) { [weak self] in
@@ -362,9 +364,11 @@ class NotesModel {
 
     func move(_ path: String, to folder: String, title: String? = nil) async {
         await saveNow()
-        let name = title ?? Self.title(of: path)
-        let linked = (try? await run { try $0.info(path: path).backlinks.map(\.path) }) ?? []
-        let target = folder.isEmpty ? "\(name).md" : "\(folder)/\(name).md"
+        let file = (path as NSString).lastPathComponent as NSString
+        let name = title ?? file.deletingPathExtension
+        let linked = (try? await run { try $0.fileLinks(path: path).map(\.path) }) ?? []
+        let full = file.pathExtension.isEmpty ? name : "\(name).\(file.pathExtension)"
+        let target = folder.isEmpty ? full : "\(folder)/\(full)"
         guard let report = await attempt(.moving(path, to: target, updating: linked), { try $0.renameNote(path: path, folder: folder, title: name) }) else { return }
         // The document and the screen that shows it get the new path together, or the screen would open the note again.
         for document in openDocuments where document.path == path { document.path = report.path }
@@ -431,23 +435,31 @@ class NotesModel {
 
     /// Returns a loaded picture, or loads it and calls `ready`.
     func picture(_ target: LinkTarget, ready: @escaping @MainActor () -> Void) -> PlatformImage? {
-        guard let document, let vault else { return nil }
+        guard let document else { return nil }
         let (key, from) = ("\(document.path)|\(target.name)", document.path)
         if let known = pictures[key] { return known.size == .zero ? nil : known }
-        guard ["png", "jpg", "jpeg", "gif", "heic", "webp", "tiff", "pdf"].contains((target.name as NSString).pathExtension.lowercased()) else { return nil }
+        guard Self.isPicture(target) else { return nil }
         pictures[key] = PlatformImage()
         Task {
-            guard let found = try? await run({ try $0.resolveLink(from: from, target: target.name, wiki: target.wiki) }) else { return }
-            let file = vault.appending(path: found)
-            guard let data = try? await run(.reading(found), { _ in try Data(contentsOf: file) }) else { return }
-            let image = file.pathExtension.lowercased() == "pdf"
-                ? PDFDocument(data: data)?.page(at: 0)?.thumbnail(of: CGSize(width: 480, height: 640), for: .cropBox)
-                : PlatformImage(data: data)
-            guard let image else { return }
+            guard let image = await loadPicture(target, from: from) else { return }
             pictures[key] = image
             ready()
         }
         return nil
+    }
+
+    private static func isPicture(_ target: LinkTarget) -> Bool {
+        ["png", "jpg", "jpeg", "gif", "heic", "webp", "tiff", "pdf"].contains((target.name as NSString).pathExtension.lowercased())
+    }
+
+    /// A picture or the first page of a PDF that the note `from` shows.
+    func loadPicture(_ target: LinkTarget, from: String) async -> PlatformImage? {
+        guard let vault, Self.isPicture(target), let found = try? await run({ try $0.resolveLink(from: from, target: target.name, wiki: target.wiki) }) else { return nil }
+        let file = vault.appending(path: found)
+        guard let data = try? await run(.reading(found), { _ in try Data(contentsOf: file) }) else { return nil }
+        return file.pathExtension.lowercased() == "pdf"
+            ? PDFDocument(data: data)?.page(at: 0)?.thumbnail(of: CGSize(width: 480, height: 640), for: .cropBox)
+            : PlatformImage(data: data)
     }
 
     // MARK: History and trash

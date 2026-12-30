@@ -67,6 +67,7 @@ struct CalendarView: View {
             .id(span.range).transition(.asymmetric(insertion: .opacity, removal: .identity))
         }
         .animation(reduceMotion ? nil : .easeOut(duration: 0.16), value: span.range)
+        .onSwipe { anchor = span.moved(by: $0).anchor }
         .background(PaneBackground(color: \.content, from: .window))
         .overlay(alignment: .bottom) {
             if let done, model.message == nil {
@@ -78,21 +79,26 @@ struct CalendarView: View {
     }
 
     private var header: some View {
-        HStack(spacing: 8) {
-            Text(title).font(.system(size: 22, weight: .bold)).tracking(-0.4).lineLimit(1).contentTransition(.opacity)
-            Spacer(minLength: 12)
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: 8) { name.fixedSize(); Spacer(minLength: 12); controls }
+            VStack(alignment: .leading, spacing: 10) { name; HStack(spacing: 8) { controls } }
+        }
+        .padding(.leading, max(24, windowButtons + 8)).padding(.trailing, 16).padding(.top, 12).padding(.bottom, 14)
+    }
+
+    private var name: some View { Text(title).font(.system(size: 22, weight: .bold)).tracking(-0.4).lineLimit(1).contentTransition(.opacity) }
+
+    @ViewBuilder private var controls: some View {
             Choice(label: tr("View"), value: $mode, options: [(.day, tr("Day")), (.week, tr("Week")), (.month, tr("Month"))])
             HStack(spacing: 0) {
                 IconButton(symbol: "chevron.left", label: tr("Earlier")) { anchor = span.moved(by: -1).anchor }.keyboardShortcut(.leftArrow, modifiers: .command)
                 Button { anchor = .now } label: { Text(tr("Today")).font(.system(size: 13, weight: .medium)).padding(.horizontal, 8).frame(height: 34).contentShape(Rectangle()) }
-                    .buttonStyle(.plain).keyboardShortcut("t", modifiers: .command)
+                    .buttonStyle(.press).keyboardShortcut("t", modifiers: .command)
                 IconButton(symbol: "chevron.right", label: tr("Later")) { anchor = span.moved(by: 1).anchor }.keyboardShortcut(.rightArrow, modifiers: .command)
                 IconButton(symbol: "plus", label: tr("Add a task")) { adding = NewEntry(day: mode == .day ? anchor : .now, fromButton: true) }
                     .newTask($adding, model: model, edge: .bottom) { $0.fromButton }
             }
             .padding(3).floating()
-        }
-        .padding(.leading, max(24, windowButtons + 8)).padding(.trailing, 16).padding(.top, 12).padding(.bottom, 14)
     }
 
     private var title: String {
@@ -185,16 +191,16 @@ struct CalendarRow: View {
         switch item {
         case .event(let event):
             Button { showing = true } label: { label(event.title.isEmpty ? tr("No title") : event.title, time: event.allDay ? nil : Self.time(event.start)) { bar } }
-                .buttonStyle(.plain)
+                .buttonStyle(.press)
                 .popover(isPresented: $showing, arrowEdge: .trailing) { EventDetails(model: model, event: event) { showing = false } }
         case .task(let task):
             Button { Task { await model.show(task.path) } } label: {
                 label(task.task.text, time: task.task.time) {
                     Button { complete(task) } label: { Image(systemName: "circle").font(.system(size: 11)).foregroundStyle(Color(\.accent)).frame(width: 14, height: 16).contentShape(Rectangle()) }
-                        .buttonStyle(.plain).accessibilityLabel(tr("Mark as done"))
+                        .buttonStyle(.press).accessibilityLabel(tr("Mark as done"))
                 }
             }
-            .buttonStyle(.plain).help(task.title).draggable(item.id)
+            .buttonStyle(.press).help(task.title).draggable(item.id)
         }
     }
 
@@ -357,7 +363,7 @@ private struct DayName: View {
             }
             .font(.system(size: 13)).monospacedDigit().frame(height: 28).contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
     }
 }
 
@@ -399,10 +405,10 @@ private struct MonthGrid: View {
                         .foregroundStyle(Color(isToday ? \.content : inMonth ? \.text : \.ring))
                         .frame(width: 24, height: 24).background { if isToday { Circle().fill(Color(\.accent)) } }.contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.press)
                 ForEach(items.prefix(shown)) { row($0, .line).frame(height: 20) }
                 if shown < items.count {
-                    Button(tr("\(items.count - shown) more")) { pick(day) }.buttonStyle(.plain).font(.system(size: 11.5)).foregroundStyle(Color(\.secondary)).padding(.leading, 6)
+                    Button(tr("\(items.count - shown) more")) { pick(day) }.buttonStyle(.press).font(.system(size: 11.5)).foregroundStyle(Color(\.secondary)).padding(.leading, 6)
                 }
             }
             .padding(4).frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
@@ -517,7 +523,7 @@ struct UndoBar: View {
         HStack(spacing: 12) {
             Text(text).font(.system(size: 13)).lineLimit(1)
             Button(tr("Undo"), action: undo)
-                .buttonStyle(.plain).font(.system(size: 13, weight: .semibold)).foregroundStyle(Color(\.accent)).frame(height: 34).contentShape(Rectangle())
+                .buttonStyle(.press).font(.system(size: 13, weight: .semibold)).foregroundStyle(Color(\.accent)).frame(height: 34).contentShape(Rectangle())
         }
         .padding(.horizontal, 18).padding(.vertical, 3)
         .floating().frame(maxWidth: 480).padding(.bottom, 24).transition(.opacity)

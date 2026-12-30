@@ -34,6 +34,21 @@ nonisolated enum Theme {
     static let added = dynamic(0xE4EDFF, 0x20304D)
     static let removed = dynamic(0xF0F0F1, 0x26272A)
 
+    /// Quiet colours for code. They appear only inside a block of it.
+    static func code(_ kind: CodeColors.Kind) -> PlatformColor {
+        switch kind {
+        case .comment: codeComment
+        case .string: codeString
+        case .number: codeNumber
+        case .keyword: accent
+        case .name: codeName
+        }
+    }
+    private static let codeComment = dynamic(0x7C8088, 0x8A8E96)
+    private static let codeString = dynamic(0x27734F, 0x8CCBA9)
+    private static let codeNumber = dynamic(0x9A5217, 0xE5B084)
+    private static let codeName = dynamic(0x6A48A8, 0xC0A8F0)
+
     private static func dynamic(_ light: UInt32, _ dark: UInt32) -> PlatformColor {
         #if os(macOS)
         PlatformColor(name: nil) { $0.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? rgb(dark) : rgb(light) }

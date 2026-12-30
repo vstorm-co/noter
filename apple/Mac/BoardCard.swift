@@ -38,7 +38,7 @@ struct NotePicker: View {
                     Text(note.title).font(.system(size: 13.5)).lineLimit(1)
                         .frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 10).frame(height: 30).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.press)
             }
             if found.isEmpty { Text(tr("No such note.")).font(.system(size: 13)).foregroundStyle(Color(\.secondary)).padding(.horizontal, 10).frame(height: 30) }
         }

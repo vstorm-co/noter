@@ -10,6 +10,7 @@
 "%lld of %lld notes" = "%lld z %lld notatek";
 "A board is a Markdown file with columns of tasks." = "Tablica to plik Markdown z kolumnami zadań.";
 "A folder in iCloud Drive keeps the same notes on your iPhone and Mac. A folder on this iPhone stays in the Files app under Noter." = "Folder w iCloud Drive daje te same notatki na iPhonie i Macu. Folder na tym iPhonie znajdziesz w aplikacji Pliki, w miejscu Noter.";
+"A folder with the note and its files will be made here." = "Powstanie tu folder z notatką i jej plikami.";
 "A note looks like this." = "Tak wygląda notatka.";
 "A recording is already running." = "Nagrywanie już trwa.";
 "A recording that was interrupted is now in “%@”." = "Przerwane nagranie jest teraz w notatce „%@”.";
@@ -22,6 +23,7 @@
 "Add a task, for example: Send offer tomorrow 15:00" = "Dodaj zadanie, na przykład: Wyślij ofertę jutro 15:00";
 "Add card" = "Dodaj kartę";
 "Add column" = "Dodaj kolumnę";
+"Add Files…" = "Dodaj pliki…";
 "Add property" = "Dodaj właściwość";
 "Add the task ${text}" = "Dodaj zadanie ${text}";
 "Add to a note" = "Dopisz do notatki";
@@ -46,6 +48,7 @@
 "Ask about your notes" = "Zapytaj o coś z notatek";
 "Ask your notes" = "Zapytaj notatki";
 "Ask your notes: “%@”" = "Zapytaj notatki: „%@”";
+"Attach Files…" = "Załącz pliki…";
 "Back 10 seconds" = "Cofnij o 10 sekund";
 "Back to open ones" = "Wróć do otwartych";
 "before a merge" = "przed scaleniem";
@@ -66,7 +69,6 @@
 "Cards here are done" = "Karty tutaj są zrobione";
 "change from outside the app" = "zmiana spoza aplikacji";
 "Changed files" = "Zmienione pliki";
-"Changed notes" = "Zmienione notatki";
 "Changed notes: %lld" = "Zmienione notatki: %lld";
 "Changed on two devices" = "Zmienione na dwóch urządzeniach";
 "Changed on two devices: %@. Open it to choose what stays." = "Zmienione na dwóch urządzeniach: %@. Otwórz, żeby wybrać, co zostaje.";
@@ -110,6 +112,7 @@
 "Continue recording" = "Wznów nagrywanie";
 "Copied" = "Skopiowano";
 "Copy command" = "Kopiuj polecenie";
+"Copy link for a note" = "Kopiuj link do notatki";
 "Core Audio error %lld" = "Błąd Core Audio %lld";
 "Counts" = "Liczniki";
 "Create" = "Utwórz";
@@ -158,19 +161,27 @@
 "Events are shown in Today. Noter only reads them." = "Wydarzenia są widoczne w widoku Dziś. Noter tylko je odczytuje.";
 "Everyone else in a call. Without it only your microphone is recorded." = "Wszyscy pozostali w rozmowie. Bez tego nagrywany jest tylko Twój mikrofon.";
 "Expanded" = "Rozwinięta";
+"Export" = "Eksportuj";
+"Export as Markdown" = "Eksportuj jako Markdown";
+"Export as PDF" = "Eksportuj jako PDF";
 "File error: %@" = "Błąd pliku: %@";
+"File name" = "Nazwa pliku";
+"Files" = "Pliki";
+"Files added: %lld" = "Dodane pliki: %lld";
+"Files are copied to your notes folder." = "Pliki zostaną skopiowane do folderu z notatkami.";
+"Files are copied to “%@”." = "Pliki zostaną skopiowane do folderu „%@”.";
 "files not copied: %lld" = "pliki nieskopiowane: %lld";
 "Files to resolve: %lld" = "Pliki do rozwiązania: %lld";
 "Find a note" = "Znajdź notatkę";
 "Find in the graph" = "Znajdź w grafie";
 "Find on the board" = "Znajdź na tablicy";
 "Finish Syncing" = "Dokończ synchronizację";
-"Finished" = "Ukończone";
 "Folder name" = "Nazwa folderu";
 "Folder name:" = "Nazwa folderu:";
 "Folders" = "Foldery";
 "Formatting" = "Formatowanie";
 "Found on this Mac" = "Znalezione na tym Macu";
+"Free" = "Wolne";
 "From disk" = "Z dysku";
 "From the linked note" = "Z podlinkowanej notatki";
 "From the repository" = "Z repozytorium";
@@ -198,6 +209,7 @@
 "Highlight" = "Wyróżnienie";
 "Image %@.png" = "Obraz %@.png";
 "Import" = "Importuj";
+"Import notes" = "Import notatek";
 "in %@" = "w folderze %@";
 "In many places the law requires that everyone agrees to it. Noter does not tell them for you and shows this only once." = "W wielu miejscach prawo wymaga zgody wszystkich. Noter nie powie im tego za Ciebie i przypomina o tym tylko raz.";
 "In progress" = "W toku";
@@ -214,6 +226,7 @@
 "Language" = "Język";
 "Language model" = "Model językowy";
 "Last time" = "Poprzednio";
+"Last week" = "Poprzedni tydzień";
 "Later" = "Później";
 "Left to choose: %lld" = "Do wyboru: %lld";
 "Licences" = "Licencje";
@@ -235,6 +248,7 @@
 "Main folder" = "Folder główny";
 "Mark as done" = "Oznacz jako zrobione";
 "Mark as not done" = "Oznacz jako niezrobione";
+"Markdown with files…" = "Markdown z plikami…";
 "Me" = "Ja";
 "Medium" = "Średni";
 "Meeting" = "Spotkanie";
@@ -273,6 +287,7 @@
 "Next week" = "Przyszły tydzień";
 "No boards yet" = "Nie ma jeszcze tablic";
 "No earlier versions" = "Brak wcześniejszych wersji";
+"No earlier versions yet" = "Nie ma jeszcze wcześniejszych wersji";
 "No microphone was found." = "Nie znaleziono mikrofonu.";
 "No models yet. Install one in the Ollama app." = "Nie ma jeszcze modeli. Zainstaluj jeden w aplikacji Ollama.";
 "No notes here yet." = "Nie ma tu jeszcze notatek.";
@@ -306,12 +321,13 @@
 "Notes: %lld" = "Notatki: %lld";
 "Notes: %lld  Links: %lld" = "Notatki: %lld  Linki: %lld";
 "Nothing found" = "Nic nie znaleziono";
-"Nothing happened in this week" = "W tym tygodniu nic się nie działo";
 "Nothing is due in the next 7 days" = "Na najbliższe 7 dni nic nie ma";
 "Nothing is due today" = "Na dziś nic nie ma";
 "Nothing is due today." = "Na dziś nie ma zadań.";
+"Nothing planned" = "Nic w planie";
 "Nothing to connect yet" = "Nie ma jeszcze czego łączyć";
 "Nothing to review." = "Nie ma zmian do przejrzenia.";
+"Now" = "Teraz";
 "Numbered list" = "Lista numerowana";
 "Off" = "Wyłączone";
 "Ollama is a free app that runs models on this Mac; nothing leaves it. Larger models write better but need more memory. Check the result: it can be wrong." = "Ollama to darmowa aplikacja, która uruchamia modele na tym Macu; nic go nie opuszcza. Większe modele piszą lepiej, ale potrzebują więcej pamięci. Sprawdź wynik: może zawierać błędy.";
@@ -330,7 +346,6 @@
 "Open a folder with notes" = "Otwórz folder z notatkami";
 "Open a note" = "Otwórz notatkę";
 "Open another tool" = "Otwórz kolejne narzędzie";
-"Open checkboxes in notes from this week. Nothing reminds you of them." = "Otwarte zadania w notatkach z tego tygodnia. Nic o nich nie przypomina.";
 "Open Folder…" = "Otwórz folder…";
 "Open note" = "Otwórz notatkę";
 "Open Noter" = "Otwórz Notera";
@@ -355,6 +370,7 @@
 "Press new keys…" = "Naciśnij nowe klawisze…";
 "Press ⌃⌥N in any app to write something down" = "Naciśnij ⌃⌥N w dowolnej aplikacji, żeby coś zapisać";
 "Press ⌘K to find a note or a command" = "Naciśnij ⌘K, żeby znaleźć notatkę lub polecenie";
+"Print…" = "Drukuj…";
 "Priority" = "Priorytet";
 "Profile: %@" = "Profil: %@";
 "Properties" = "Właściwości";
@@ -388,6 +404,7 @@
 "Remove Picture" = "Usuń zdjęcie";
 "Removed" = "Usunięto";
 "Rename" = "Zmień nazwę";
+"Repair" = "Napraw";
 "Repeats: %@" = "Powtarza się: %@";
 "Repository" = "Repozytorium";
 "Repository address" = "Adres repozytorium";
@@ -397,7 +414,6 @@
 "Resolve the conflict in “%@” first." = "Najpierw rozwiąż konflikt w „%@”.";
 "Restore" = "Przywróć";
 "Return adds it to the note Tasks" = "Return doda je do notatki Tasks";
-"Review" = "Przegląd";
 "Right-click a folder in the sidebar to choose its template." = "Kliknij folder w panelu bocznym prawym przyciskiem, aby wybrać jego szablon.";
 "Run the command once in a terminal. The agent can then search, read and add to your notes from any folder. It cannot delete them, and Noter keeps earlier versions." = "Uruchom polecenie raz w terminalu. Agent będzie mógł z każdego folderu przeszukiwać i czytać notatki oraz do nich dopisywać. Nie może ich usuwać, a Noter zachowuje poprzednie wersje.";
 "Same as system" = "Jak w systemie";
@@ -418,11 +434,11 @@
 "Show events from my calendars" = "Pokazuj wydarzenia z moich kalendarzy";
 "Show everything" = "Pokaż całość";
 "Show in Finder" = "Pokaż w Finderze";
-"Show in one line" = "Pokaż w jednej linii";
 "Show in the sidebar" = "Pokazuj w pasku bocznym";
 "Show on its own" = "Pokaż osobno";
 "Show or hide the sidebar" = "Pokaż lub ukryj pasek boczny";
 "Show sidebar" = "Pokaż pasek boczny";
+"Show this day" = "Pokaż ten dzień";
 "Sidebar" = "Pasek boczny";
 "Sidebar and buttons" = "Pasek i przyciski";
 "Similar notes" = "Podobne notatki";
@@ -455,6 +471,7 @@
 "Table" = "Tabela";
 "Tags" = "Tagi";
 "Task" = "Zadanie";
+"Tasks" = "Zadania";
 "Tell the others that you are recording" = "Powiedz innym, że nagrywasz";
 "template" = "szablon";
 "Template" = "Szablon";
@@ -481,10 +498,12 @@
 "The notes are on this iPhone, in the Files app under Noter." = "Notatki są na tym iPhonie, w aplikacji Pliki, w miejscu Noter.";
 "The number of notes and tasks next to each name" = "Liczba notatek i zadań przy każdej nazwie";
 "The parts of notes found for a question are sent to OpenAI." = "Znalezione fragmenty notatek są wysyłane do OpenAI.";
+"The PDF could not be written." = "Nie udało się zapisać pliku PDF.";
 "The recording cannot be played: %@" = "Nie można odtworzyć nagrania: %@";
 "The recording could not be opened." = "Nie udało się otworzyć nagrania.";
 "The recording could not be read (%lld)." = "Nie udało się odczytać nagrania (%lld).";
 "The recording is too large for %@." = "Nagranie jest za duże dla usługi %@.";
+"The same as now" = "Tak samo jak teraz";
 "The sound of the Mac is not recorded any more. Noter keeps trying to start it." = "Dźwięk Maca nie jest już nagrywany. Noter próbuje go wznowić.";
 "The system is set to a cursor that does not blink." = "System ma włączony kursor, który nie miga.";
 "The system is set to reduce transparency, so glass is off." = "System ma włączone ograniczenie przezroczystości, więc szkło jest wyłączone.";
@@ -495,6 +514,7 @@
 "Theme" = "Motyw";
 "There is no such file: %@" = "Nie ma takiego pliku: %@";
 "There is no text to save." = "Nie ma tekstu do zapisania.";
+"These files could not be added: %@." = "Nie udało się dodać plików: %@.";
 "These properties cannot be read: %@" = "Tych właściwości nie da się odczytać: %@";
 "They start in the folder of this note but can reach outside it. You can review and undo what they change in notes." = "Startują w folderze tej notatki, ale mogą sięgać też poza niego. Zmiany w notatkach zobaczysz i cofniesz.";
 "Thick" = "Gruby";
@@ -513,7 +533,6 @@
 "This note was changed in two places" = "Notatkę zmieniono w dwóch miejscach";
 "This week" = "Ten tydzień";
 "Tick this box" = "Zaznacz to pole";
-"Timeline" = "Oś dnia";
 "Title" = "Tytuł";
 "To do" = "Do zrobienia";
 "Today" = "Dziś";
@@ -558,7 +577,6 @@
 "Whole window" = "Całe okno";
 "Wide" = "Szeroka";
 "With a short note that shows the basics" = "Z krótką notatką, która pokazuje podstawy";
-"Without a date" = "Bez daty";
 "Works without the internet; nothing leaves this Mac. The model is Parakeet v3 by NVIDIA (CC BY 4.0) and knows 25 European languages." = "Działa bez internetu, nic nie opuszcza tego Maca. Model to Parakeet v3 firmy NVIDIA (CC BY 4.0), zna 25 języków europejskich.";
 "Write [[ in a note to link it to another one." = "Napisz [[ w notatce, aby połączyć ją z inną.";
 "Write a note, or a task with a date" = "Napisz notatkę albo zadanie z datą";
@@ -566,6 +584,8 @@
 "Writes text at the end of a note." = "Dopisuje tekst na końcu notatki.";
 "Writing the summary" = "Tworzę podsumowanie";
 "yesterday" = "wczoraj";
+"Yesterday" = "Wczoraj";
+"You can also drop files here." = "Możesz też upuścić tu pliki.";
 "Your %@ account has no credit left or has reached its limit." = "Na Twoim koncie %@ skończyły się środki albo osiągnięto limit.";
 "Your name and picture stay on this Mac." = "Imię i zdjęcie zostają na tym Macu.";
 "Your notes are ordinary Markdown files in a folder you choose. They stay yours and open in any editor." = "Twoje notatki to zwykłe pliki Markdown w wybranym folderze. Należą do Ciebie i otworzysz je w każdym edytorze.";

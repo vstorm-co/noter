@@ -72,20 +72,55 @@ struct SettingsTests {
         #expect(Preference.colorScheme("dark") == .dark)
     }
 
-    @Test func windowButtonsSitInsideTheSidebar() throws {
+    @Test func windowButtonsSitInsideTheSidebar() async throws {
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 900, height: 600), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.titleVisibility = .hidden
         window.titlebarAppearsTransparent = true
         window.contentView = NSHostingView(rootView: Color.clear.ignoresSafeArea().background(TallTitleBar()))
-        window.layoutIfNeeded()
-        let close = try #require(window.standardWindowButton(.closeButton))
-        let frame = close.convert(close.bounds, to: nil)
-        #expect(window.frame.height - frame.maxY > 14)
-        #expect(frame.minX > 14)
-        // The empty toolbar must not take clicks from the buttons drawn under it.
-        let hit = window.contentView?.superview?.hitTest(NSPoint(x: 850, y: 574))
-        #expect(hit?.isDescendant(of: window.contentView!) == true)
+        for size in [NSSize(width: 900, height: 600), NSSize(width: 1300, height: 820)] {
+            window.setContentSize(size)
+            window.layoutIfNeeded()
+            try await Task.sleep(for: .milliseconds(20))
+            let close = try #require(window.standardWindowButton(.closeButton)), zoom = try #require(window.standardWindowButton(.zoomButton))
+            let frame = close.convert(close.bounds, to: nil)
+            #expect(window.frame.height - frame.maxY > 14)
+            #expect(frame.minX > 14)
+            #expect(zoom.convert(zoom.bounds, to: nil).minX - frame.minX > 30)
+            // They have to be where clicks reach them.
+            #expect(window.contentView?.superview?.hitTest(NSPoint(x: frame.midX, y: frame.midY))?.isDescendant(of: close) == true)
+        }
+    }
+
+    /// A layer of the system over the list once took these clicks, while pressing the buttons through accessibility worked.
+    @Test func buttonsAtTheTopOfTheWindowTakeClicks() async throws {
+        try await withVault(["A.md": "a\n", "B.md": "b\n"]) { model, _ in
+            await model.show("A.md")
+            model.place = .all
+            let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1320, height: 860), styleMask: [.titled, .closable, .miniaturizable, .resizable, .fullSizeContentView], backing: .buffered, defer: false)
+            window.isReleasedWhenClosed = false
+            window.titleVisibility = .hidden
+            window.titlebarAppearsTransparent = true
+            window.contentView = NSHostingView(rootView: MainView(model: model))
+            window.orderBack(nil)
+            defer { window.close() }
+            try await Task.sleep(for: .milliseconds(600))
+            @MainActor func click(_ x: CGFloat, _ y: CGFloat) async throws {
+                for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                    let place = NSPoint(x: x, y: window.frame.height - y), number = window.windowNumber
+                    let event = try #require(NSEvent.mouseEvent(with: type, location: place, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                                                               windowNumber: number, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
+                    NSApp.postEvent(event, atStart: false)
+                }
+                try await Task.sleep(for: .milliseconds(400))
+            }
+            try await click(1222, 26)
+            #expect(model.panel == .history)
+            model.panel = nil
+            try await Task.sleep(for: .milliseconds(500))
+            try await click(426, 26)
+            #expect(model.paletteOpen)
+        }
     }
 
     /// The system would fade the text under the title bar, which leaves the glass buttons with nothing behind them.

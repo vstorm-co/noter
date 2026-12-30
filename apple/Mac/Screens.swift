@@ -25,9 +25,9 @@ struct Palette: View {
             },
             Item(id: "today", title: tr("Today"), detail: "", symbol: "sun.max") { model.place = .today },
             Item(id: "calendar", title: SidebarPart.calendar.name, detail: "⌃⌘K", symbol: SidebarPart.calendar.symbol) { model.place = .calendar },
-            Item(id: "review", title: SidebarPart.review.name, detail: "", symbol: SidebarPart.review.symbol) { model.place = .review },
             Item(id: "graph", title: SidebarPart.graph.name, detail: "⌃⌘G", symbol: SidebarPart.graph.symbol) { model.place = .graph },
             Item(id: "ask", title: tr("Ask your notes"), detail: "⇧⌘K", symbol: "questionmark.bubble") { model.askNotes(query) },
+            Item(id: "files", title: tr("Add Files…"), detail: "⇧⌘A", symbol: "doc.badge.plus") { model.chooseFiles(for: model.currentFolder) },
             Item(id: "trash", title: tr("Trash"), detail: "", symbol: "trash") { model.place = .trash },
             Item(id: "settings", title: tr("Settings"), detail: "⌘,", symbol: "gearshape") { model.openSettings() },
         ]
@@ -40,6 +40,9 @@ struct Palette: View {
             actions += model.recordingsToTranscribe.map { name in
                 Item(id: "transcribe-" + name, title: tr("Transcribe “\(name.replacing(".m4a", with: ""))”"), detail: "", symbol: "text.bubble") { await model.transcribe(name, in: note) }
             }
+            actions.append(Item(id: "attach", title: tr("Attach Files…"), detail: "", symbol: "paperclip") { model.editor.chooseFiles() })
+            actions.append(Item(id: "export-pdf", title: tr("Export as PDF"), detail: "", symbol: "arrow.up.doc") { await model.export(note, as: .pdf) })
+            actions.append(Item(id: "export-md", title: tr("Export as Markdown"), detail: "", symbol: "arrow.up.doc") { await model.export(note, as: .markdown) })
             actions.append(Item(id: "history", title: tr("Version history"), detail: "", symbol: "clock.arrow.circlepath") { model.panel = .history })
         }
         if model.git?.connected == true {
@@ -62,14 +65,17 @@ struct Palette: View {
             }
         }
         if query.isEmpty { return notes + actions }
+        let files = model.files.filter { $0.name.localizedStandardContains(query) }.prefix(8).map { file in
+            Item(id: file.path, title: file.name, detail: file.path.contains("/") ? String(file.path[..<file.path.lastIndex(of: "/")!]) : "", symbol: file.symbol) { await model.show(file: file.path) }
+        }
         var matching = actions.dropFirst().filter { $0.title.localizedStandardContains(query) }
         // A question is offered as one, also when no note has all its words.
         if query.contains(" "), let ask = actions.first(where: { $0.id == "ask" }) {
             matching.removeAll { $0.id == ask.id }
             let item = Item(id: ask.id, title: tr("Ask your notes: “\(query)”"), detail: ask.detail, symbol: ask.symbol, run: ask.run)
-            return matching + notes + (query.hasSuffix("?") ? [item, actions[0]] : [actions[0], item])
+            return matching + notes + files + (query.hasSuffix("?") ? [item, actions[0]] : [actions[0], item])
         }
-        return matching + notes + [actions[0]]
+        return matching + notes + files + [actions[0]]
     }
 
     var body: some View {
@@ -91,7 +97,7 @@ struct Palette: View {
                     ScrollView {
                         VStack(spacing: 1) {
                             ForEach(Array(items.enumerated()), id: \.element.id) { index, item in
-                                Button { selected = index; run(items) } label: { row(item, selected: index == selected) }.buttonStyle(.plain).id(item.id)
+                                Button { selected = index; run(items) } label: { row(item, selected: index == selected) }.buttonStyle(.press).id(item.id)
                             }
                         }
                         .padding(8)
@@ -161,7 +167,7 @@ struct TrashView: View {
                             }
                             .frame(maxWidth: .infinity, alignment: .leading).contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.press)
                         Button(tr("Restore")) { Task { await model.restore(item) } }.buttonStyle(MainButton(quiet: true))
                         IconButton(symbol: "trash.slash", label: tr("Delete Forever")) { deleting = item }
                     }

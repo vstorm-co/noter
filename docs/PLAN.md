@@ -46,7 +46,7 @@ Everything in this table belongs to 0.1. The milestone says when it is built.
 | Recording | Local or own-key transcription; speakers from the two sides of a call, or from ElevenLabs; optional summary and next steps with an own key | M6 |
 | First run | New folder, existing folder, empty states | M2, M5 |
 
-**0.2:** end-to-end encrypted sync, interactive widgets and Live Activities, review view, Apple Notes import. Built: MCP server for agents, Siri and Shortcuts, meeting notes prepared from the last meeting, click a time to hear it.
+**0.2:** end-to-end encrypted sync, interactive widgets and Live Activities, Apple Notes import. Built: MCP server for agents, Siri and Shortcuts, meeting notes prepared from the last meeting, click a time to hear it.
 **Later:** Windows, Linux, Android; questions about notes with a local model; similar notes; text search in images; handwriting on iPad; shared folders.
 **Not planned:** plugin marketplace, database tables, chat as the home screen.
 
@@ -189,8 +189,7 @@ Each milestone ends with a usable build. "Done" is checked, not assumed.
 ## 11. Open questions
 
 - Name. The licence is Apache-2.0.
-- Today on the Mac: list or day timeline as default (both designed).
-- Which local model writes summaries. Until then only OpenAI does, with the user's key.
+- Today on the Mac: list or day timeline as default. Both are built; the list is the default now.
 - Whether action items should also go to a board; now they are tasks in the note.
 - Whether history should sync between devices after 0.1.
 

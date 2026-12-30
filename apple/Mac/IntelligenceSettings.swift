@@ -34,8 +34,7 @@ private struct OllamaRow: View {
         SettingRow(title: tr("Model"), detail: detail) {
             HStack(spacing: 10) {
                 if case .models(let models) = language.found, !models.isEmpty {
-                    Picker(tr("Model"), selection: Binding(get: { language.model ?? "" }, set: { language.use(model: $0) })) { ForEach(models, id: \.self) { Text($0).tag($0) } }
-                        .labelsHidden().fixedSize()
+                    Select(label: tr("Model"), value: Binding(get: { language.model ?? "" }, set: { language.use(model: $0) }), options: models.map { ($0, $0) })
                 } else {
                     Button(tr("Check again")) { Task { await language.findModels() } }.buttonStyle(MainButton(quiet: true)).fixedSize()
                 }

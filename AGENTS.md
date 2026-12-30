@@ -32,6 +32,9 @@ later. No web app.
 | `apple/Mac/Recorder.swift`, `AudioCapture.swift`, `RecordingBar.swift` | recording: states and silence, sound from the microphone and the Mac, the bar |
 | `apple/Mac/Transcriber.swift`, `SpeechPieces.swift`, `LocalSpeech.swift`, `SpeechServices.swift`, `Keychain.swift` | the contract for transcription, its three services and their keys |
 | `apple/Mac/Meetings.swift`, `Transcription.swift`, `Transcript.swift`, `RecordingSettings.swift` | recordings and transcripts in notes, waiting work, Markdown, settings |
+| `apple/Mac/Files.swift`, `Export.swift` | files in folders and in notes, dropping them; PDF, Markdown and print |
+| `apple/Mac/Press.swift` | how buttons and menus answer to a press, swipes, widths of panes |
+| `apple/Shared/CodeColors.swift` | colours of code blocks |
 | `apple/Mac/QuickCapture.swift` | global shortcut, capture window, menu bar icon |
 | `apple/Mac/Properties.swift` | properties above a note, with suggestions |
 | `apple/Mac/GraphView.swift`, `GraphCanvas.swift`, `GraphLayout.swift` | the graph: screen, drawing, places of notes |

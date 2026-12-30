@@ -99,7 +99,7 @@ final class QuickCapture {
         }
         let screen = NSScreen.screens.first { $0.frame.contains(NSEvent.mouseLocation) } ?? NSScreen.main
         if let area = screen?.visibleFrame {
-            panel.setFrameTopLeftPoint(NSPoint(x: area.midX - CaptureView.width / 2, y: area.maxY - area.height * 0.22))
+            panel.setFrameTopLeftPoint(NSPoint(x: area.midX - CaptureView.width / 2 - CaptureView.margin, y: area.maxY - area.height * 0.22 + CaptureView.margin))
         }
         panel.makeKeyAndOrderFront(nil)
         // SwiftUI sets the focus only in the app in front, and this window opens over other apps.
@@ -115,11 +115,11 @@ final class QuickCapture {
     func close() { panel?.orderOut(nil) }
 
     private func makePanel() -> NSPanel {
-        let panel = CapturePanel(contentRect: NSRect(x: 0, y: 0, width: CaptureView.width, height: 120), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        let panel = CapturePanel(contentRect: NSRect(x: 0, y: 0, width: CaptureView.width + 2 * CaptureView.margin, height: 200), styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         // The app in front stays in front and gets the keyboard back afterwards.
         (panel.level, panel.isFloatingPanel, panel.hidesOnDeactivate) = (.floating, true, false)
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .transient]
-        (panel.isOpaque, panel.backgroundColor, panel.hasShadow) = (false, .clear, true)
+        (panel.isOpaque, panel.backgroundColor, panel.hasShadow) = (false, .clear, false)
         panel.isReleasedWhenClosed = false
         panel.animationBehavior = .utilityWindow
         return panel
@@ -159,6 +159,8 @@ enum Capture: Equatable {
 
 struct CaptureView: View {
     static let width = 560.0
+    /// Room for the shadow. The system would draw it around the square corners of the window.
+    static let margin = 40.0
 
     let model: AppModel
     let onDone: () -> Void
@@ -198,7 +200,8 @@ struct CaptureView: View {
         }
         .padding(18).frame(width: Self.width, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
-        .floating(in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overWindows(in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .padding(Self.margin)
     }
 
     private func save(_ capture: Capture?) {
