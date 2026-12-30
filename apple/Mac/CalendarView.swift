@@ -15,6 +15,7 @@ struct CalendarView: View {
     @State private var adding: NewEntry?
     @State private var done: (change: TaskChange, text: String, id: UUID)?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.windowButtons) private var windowButtons
 
     struct NewEntry: Equatable {
         let day: Date
@@ -71,7 +72,7 @@ struct CalendarView: View {
             }
             .padding(3).floating()
         }
-        .padding(.leading, 24).padding(.trailing, 16).padding(.top, 12).padding(.bottom, 14)
+        .padding(.leading, max(24, windowButtons + 8)).padding(.trailing, 16).padding(.top, 12).padding(.bottom, 14)
     }
 
     private var title: String {

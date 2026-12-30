@@ -2,6 +2,7 @@ import NoterCore
 import SwiftUI
 
 struct BoardHeader: View {
+    @Environment(\.windowButtons) private var windowButtons
     let model: AppModel
     let state: BoardState
     @State private var title = ""
@@ -36,7 +37,7 @@ struct BoardHeader: View {
             }
             .padding(3).floating()
         }
-        .padding(.leading, 24).padding(.trailing, 16).padding(.top, 12).padding(.bottom, 14)
+        .padding(.leading, max(24, windowButtons + 8)).padding(.trailing, 16).padding(.top, 12).padding(.bottom, 14)
         .onChange(of: state.document.path, initial: true) { title = state.document.title }
     }
 

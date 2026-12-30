@@ -7,6 +7,10 @@
 - Today shows the events of the day
 - Quick capture: ⌃⌥N in any app opens a small window for a note or a task, and Noter stays in the menu bar
 - App icon
+- A first screen that makes a new folder with a short note, or opens one you have
+- The sidebar can be hidden with ⌃⌘S
+- Times and priorities of tasks are quiet labels in the text instead of coloured symbols
+- Buttons above a note join while you scroll down
 
 ## 0.1.0 (2026-12-30)
 

@@ -62,7 +62,12 @@ struct MarkdownStyle {
     private static let tag = pattern(#"(?:^|(?<=[\s(]))#[\p{L}\p{N}_][\p{L}\p{N}_/-]*"#)
     private static let repeats = pattern(#"🔁\uFE0F? ?([\p{L}\p{N}](?:[\p{L}\p{N}, ]*[\p{L}\p{N}])?)"#)
     private static let field = pattern(#" ?([✅❌🛫⌛➕🆔])\uFE0F? ?([\p{L}\p{N}:-]+)"#)
-    private static let date = pattern(#"📅 ?(\d{4})-(\d{2})-(\d{2})(?: 🕒 ?(\d{1,2}:\d{2}))?"#)
+    private static let date = pattern(#"(?:🕒 ?(\d{1,2}:\d{2}) ?)?📅 ?(\d{4})-(\d{2})-(\d{2})(?: 🕒 ?(\d{1,2}:\d{2}))?"#)
+    private static let time = pattern(#"🕒 ?(\d{1,2}:\d{2})"#)
+    private static let priority = pattern(#"[🔺⏫🔼🔽⏬]"#)
+    /// From the most important, in the order of the core.
+    static let priorities = ["🔺", "⏫", "🔼", "🔽", "⏬"]
+    static func priorityName(_ level: Int) -> String { [tr("Highest"), tr("High"), tr("Medium"), tr("Low"), tr("Lowest")][level] }
 
     private static func paragraph(height: CGFloat = lineHeight, first: CGFloat = 0, indent: CGFloat = 0, tail: CGFloat = 0, before: CGFloat = 0, after: CGFloat = 0) -> NSParagraphStyle {
         let style = NSMutableParagraphStyle()
@@ -203,6 +208,18 @@ struct MarkdownStyle {
     /// The less important fields of the Tasks and Planner plugins.
     private func taskFields(_ content: String, line: NSRange, storage: NSTextStorage, hide: (NSRange) -> Void) {
         let ns = content as NSString
+        let whole = NSRange(location: 0, length: ns.length)
+        func show(_ label: FieldLabel, _ range: NSRange, _ color: NSColor) {
+            storage.addAttributes([.date: label, .foregroundColor: color], range: NSRange(location: line.location + range.location, length: range.length))
+        }
+        for found in Self.priority.matches(in: content, range: whole) {
+            guard let level = Self.priorities.firstIndex(of: ns.substring(with: found.range)) else { continue }
+            show(FieldLabel(symbol: level < 2 ? "flag.fill" : "flag", text: Self.priorityName(level), quiet: level > 1), found.range, level < 2 ? Theme.accent : Theme.secondary)
+        }
+        // A time next to a date becomes part of its label later.
+        for found in Self.time.matches(in: content, range: whole) {
+            show(FieldLabel(symbol: "clock", text: ns.substring(with: found.range(at: 1))), found.range, Theme.accent)
+        }
         for found in Self.field.matches(in: content, range: NSRange(location: 0, length: ns.length)) {
             let value = ns.substring(with: found.range(at: 2))
             let parts = value.split(separator: "-").map(String.init)
@@ -275,7 +292,7 @@ struct MarkdownStyle {
         for found in all(Self.date, when: "📅") {
             let part = { (index: Int) in found.range(at: index).location == NSNotFound ? nil : ns.substring(with: found.range(at: index)) }
             storage.addAttribute(.foregroundColor, value: Theme.accent, range: global(found.range))
-            if let label = Self.dateLabel(year: part(1), month: part(2), day: part(3), time: part(4)) {
+            if let label = Self.dateLabel(year: part(2), month: part(3), day: part(4), time: part(5) ?? part(1)) {
                 storage.addAttribute(.date, value: FieldLabel(symbol: "calendar", text: label), range: global(found.range))
             }
         }

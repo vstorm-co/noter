@@ -2,10 +2,27 @@ import AppKit
 import SwiftUI
 
 /// Commands from menus and buttons to the editor that is on screen.
+@Observable
 final class EditorProxy {
-    weak var textView: MarkdownTextView?
+    @ObservationIgnored weak var textView: MarkdownTextView?
+    /// The reader is moving down the note, so the buttons above it take less room.
+    private(set) var readingDown = false
+    @ObservationIgnored private var down = false
+    @ObservationIgnored private var lastTop: CGFloat = 0
     /// Line of the text to show once the note is on screen, counted from 0.
-    var line: Int?
+    @ObservationIgnored var line: Int?
+
+    func scrolled(to top: CGFloat) {
+        // Small steps are ignored, or the bounce at the end of a note would move the buttons.
+        guard top < 40 || abs(top - lastTop) > 6 else { return }
+        let now = top >= 40 && top > lastTop
+        lastTop = top
+        guard now != down else { return }
+        down = now
+        // The text may be scrolled while SwiftUI is updating its views.
+        Task { readingDown = down }
+    }
+
     func toggleCheckbox() {
         guard let textView else { return }
         textView.toggleCheckbox(inLineAt: textView.selectedRange().location)
@@ -33,6 +50,8 @@ struct EditorView<Header: View, Footer: View>: NSViewRepresentable {
     func makeNSView(context: Context) -> NSScrollView {
         let view = context.coordinator.makeView()
         proxy.textView = context.coordinator.textView
+        proxy.scrolled(to: 0)
+        context.coordinator.onScroll = { [weak proxy] in proxy?.scrolled(to: $0) }
         update(context.coordinator)
         return view
     }
@@ -66,6 +85,7 @@ final class EditorCoordinator: NSObject, NSTextViewDelegate, @preconcurrency NSL
     private var reported = ""
     private var replacing = false
     var onChange: (String) -> Void = { _ in }
+    var onScroll: (CGFloat) -> Void = { _ in }
     var picture: (LinkTarget, @escaping @MainActor () -> Void) -> NSImage? = { _, _ in nil }
 
     override init() {
@@ -111,8 +131,12 @@ final class EditorCoordinator: NSObject, NSTextViewDelegate, @preconcurrency NSL
         scroll.documentView = column
         column.follow(scroll.contentView)
         if #available(macOS 26, *) { EditorScroller.install(in: scroll) }
+        scroll.contentView.postsBoundsChangedNotifications = true
+        NotificationCenter.default.addObserver(self, selector: #selector(scrolled), name: NSView.boundsDidChangeNotification, object: scroll.contentView)
         return scroll
     }
+
+    @objc private func scrolled(_ note: Notification) { (note.object as? NSClipView).map { onScroll($0.bounds.minY) } }
 
     func isShowing(_ document: Document) -> Bool { shown == ObjectIdentifier(document) }
 

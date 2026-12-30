@@ -26,6 +26,7 @@ Mac app is SwiftUI with an AppKit text view (TextKit 1). iPhone, Windows, Linux 
 | `apple/Mac/GraphView.swift`, `GraphCanvas.swift`, `GraphLayout.swift` | the graph: screen, drawing, places of notes |
 | `apple/Mac/Language.swift`, `Resources/pl.lproj` | text for the user |
 | `apple/Mac/Theme.swift`, `Settings.swift` | colours, sizes, glass; the settings page |
+| `apple/Mac/Welcome.swift` | the first screen and the first note |
 | `apple/Mac/MainView.swift`, `SidebarSection.swift` | the window, the sidebar, lists |
 | `apple/project.yml` | source of the Xcode project |
 | `apple/Generated`, `apple/*.xcodeproj`, `build`, `dist` | generated, never edited or committed |

@@ -37,10 +37,11 @@ system settings, glass is off.
 
 ## Sidebar
 
-- **Show in the sidebar:** turn Boards, Folders, Tags and the Graph on or off. Hidden sections stay in your notes and in search.
+- **Show in the sidebar:** turn Boards, Folders, Tags, the Graph and the Calendar on or off. Hidden sections stay in your notes and in search.
 - **Counts:** the number of notes and tasks next to each name.
 
-Click the name of a section in the sidebar to fold it. Noter remembers it.
+Click the name of a section in the sidebar to fold it. Noter remembers it. ⌃⌘S, or the button in its corner, hides the
+whole sidebar.
 
 ## Editor
 

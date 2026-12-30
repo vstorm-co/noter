@@ -4,7 +4,8 @@ Noter needs macOS 14 or later and a Mac with Apple silicon.
 
 1. Download the `.dmg` from the [latest release](https://github.com/vstorm-co/noter/releases/latest).
 2. Open it and drag **Noter** to **Applications**.
-3. Open Noter and choose the folder with your notes. An empty folder is fine, and so is an existing Obsidian vault.
+3. Open Noter. **Start with a new folder** makes a folder with a short note that shows the basics. **Open a folder with
+   notes** uses one you have, such as an Obsidian vault; Noter moves nothing and renames nothing.
 
 Releases are signed with a Developer ID certificate and notarized by Apple, so macOS opens them without a warning.
 To check a download, put the `.sha256` file from the release beside it and run:

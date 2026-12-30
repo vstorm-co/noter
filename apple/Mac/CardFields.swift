@@ -120,8 +120,7 @@ struct CardView: View {
     var pills: [Label] {
         var result: [Label] = []
         if shows(.priority), let priority = card.priority {
-            let names = [tr("Highest"), tr("High"), tr("Medium"), tr("Low"), tr("Lowest")]
-            result.append(Label(id: "priority", symbol: priority < 3 ? "flag.fill" : "flag", text: names[Int(priority) - 1], strong: priority < 3 && !card.done))
+            result.append(Label(id: "priority", symbol: priority < 3 ? "flag.fill" : "flag", text: MarkdownStyle.priorityName(Int(priority) - 1), strong: priority < 3 && !card.done))
         }
         if shows(.date), let due = card.due {
             result.append(Label(id: "date", symbol: card.repeats == nil ? "calendar" : "repeat", text: Day.label(due, time: card.time), strong: due <= Day.iso() && !card.done))

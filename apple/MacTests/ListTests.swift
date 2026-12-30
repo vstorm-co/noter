@@ -93,4 +93,20 @@ struct ListTests {
         for hidden in ["➕", "ab12"] { #expect(storage.attribute(.marker, at: at(hidden), effectiveRange: nil) != nil) }
         #expect(storage.attribute(.marker, at: at("🆔 punkt"), effectiveRange: nil) == nil)
     }
+
+    @Test func priorityAndTimeAreLabelsInEitherOrder() throws {
+        let text = "- [ ] Raz ⏫ 🕒 9:30\n- [ ] Dwa 🔽 🕒 15:00 📅 2020-01-15\n- [ ] Trzy 📅 2020-01-15 🕒 16:00\n"
+        let (view, _) = editor(text, caret: (text as NSString).length)
+        let storage = try #require(view.textStorage)
+        func label(_ mark: String, _ line: Int) -> FieldLabel? {
+            let start = (text as NSString).range(of: "- [ ] " + ["Raz", "Dwa", "Trzy"][line]).location
+            let at = (text as NSString).range(of: mark, range: NSRange(location: start, length: text.utf16.count - start)).location
+            return storage.attribute(.date, at: at, effectiveRange: nil) as? FieldLabel
+        }
+        #expect(label("⏫", 0)?.symbol == "flag.fill" && label("⏫", 0)?.quiet == false)
+        #expect(label("🕒", 0) == FieldLabel(symbol: "clock", text: "9:30"))
+        #expect(label("🔽", 1)?.quiet == true)
+        #expect(label("🕒", 1)?.text == "15 Jan 2020 15:00" && label("🕒", 1) == label("📅", 1))
+        #expect(label("📅", 2)?.text == "15 Jan 2020 16:00" && label("🕒", 2) == label("📅", 2))
+    }
 }

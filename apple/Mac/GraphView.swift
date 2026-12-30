@@ -4,6 +4,7 @@ import SwiftUI
 /// Notes as points and links as lines.
 struct GraphView: View {
     let model: AppModel
+    @Environment(\.windowButtons) private var windowButtons
     @State private var graph: Graph?
     @State private var scene = GraphScene()
     @State private var query = ""
@@ -66,7 +67,7 @@ struct GraphView: View {
             }
             .padding(3).floating()
         }
-        .padding(.leading, 24).padding(.trailing, 16).padding(.top, 12)
+        .padding(.leading, max(24, windowButtons + 8)).padding(.trailing, 16).padding(.top, 12)
     }
 
     private var zoom: some View {
