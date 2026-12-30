@@ -167,6 +167,8 @@ struct BoardTests {
         // Someone else writes; the undo brings back only the card.
         try deleted.replacing("Trzy", with: "Cztery").write(to: file, atomically: true, encoding: .utf8)
         await model.refresh()
+        // The folder watcher may be refreshing already; then this call only asks it to go once more.
+        for _ in 0..<500 where model.board?.text.contains("Cztery") != true { try await Task.sleep(for: .milliseconds(10)) }
         state.readText()
         #expect(state.columns[2].cards.map(\.card.text) == ["Cztery"])
         undo.undo()
