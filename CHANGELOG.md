@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.1.0 (2026-12-30)
+
 - Mac app: folders of Markdown notes, live-preview editor, smart lists, `/` menu, properties, tags, links and backlinks,
   templates, pictures and PDFs, search, version history, trash
 - Boards: columns and cards in Markdown compatible with the Obsidian Kanban plugin, with dragging, keyboard control, undo
