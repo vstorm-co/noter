@@ -6,7 +6,8 @@ take precedence.
 ## What this is
 
 A fast, local-first notebook. Notes are plain `.md` files in a folder the user chooses. A Rust core holds the rules; the
-Mac app is SwiftUI with an AppKit text view (TextKit 1). iPhone, Windows, Linux and Android come later. No web app.
+Mac app is SwiftUI with an AppKit text view (TextKit 1), the iPhone app the same with UIKit. Windows, Linux and Android come
+later. No web app.
 
 `docs/PLAN.md` is the only planning file: scope, data rules, design, milestones. Read the section you are changing.
 
@@ -17,15 +18,21 @@ Mac app is SwiftUI with an AppKit text view (TextKit 1). iPhone, Windows, Linux 
 | `core/src/lib.rs` | `Noter`, the only entry point to the core; each method is a use case |
 | `core/src/{vault,parse,property,task,board,index,history,trash,merge,git}.rs` | one concern each; they do not use each other's storage |
 | `core/tests/` | behaviour through the public API, including a real Git remote |
-| `apple/Mac/AppModel.swift` | screen state, autosave, file watching |
-| `apple/Mac/MarkdownTextView.swift`, `MarkdownStyle.swift`, `Lists.swift`, `Caret.swift`, `SlashMenu.swift` | the editor |
-| `apple/Mac/Board.swift`, `BoardColumn.swift`, `BoardCard.swift`, `CardFields.swift`, `Today.swift`, `Reminders.swift` | boards and tasks |
-| `apple/Mac/CalendarView.swift`, `CalendarLayout.swift`, `Events.swift` | the calendar: screen, days and overlapping times, events of the Mac |
+| `apple/Shared/NotesModel.swift`, `Document.swift` | both apps: the open folder and note, autosave, conflicts |
+| `apple/Shared/FileAccess.swift` | both apps: file coordination, downloads and versions of a synced folder |
+| `apple/Shared/MarkdownEngine.swift`, `MarkdownStyle.swift`, `MarkdownLayout.swift`, `MarkdownEdit.swift`, `Lists.swift` | both apps: how Markdown looks and is edited |
+| `apple/Shared/BoardState.swift`, `Cards.swift`, `Tasks.swift`, `Events.swift`, `Reminders.swift` | both apps: boards, tasks, events, reminders |
+| `apple/iPhone/PhoneModel.swift`, `VaultStore.swift` | the iPhone app: screens on top of each other; the chosen folder and its bookmark |
+| `apple/iPhone/NoteEditor.swift`, `*Screen.swift` | the iPhone app: the editor and the screens |
+| `apple/Mac/AppModel.swift` | the Mac app: places, panels, Git, terminal, file watching |
+| `apple/Mac/EditorView.swift`, `MarkdownTextView.swift`, `Caret.swift`, `SlashMenu.swift` | the editor |
+| `apple/Mac/Board.swift`, `BoardColumn.swift`, `BoardCard.swift`, `CardFields.swift`, `Today.swift` | boards and tasks |
+| `apple/Mac/CalendarView.swift`, `CalendarLayout.swift` | the calendar: screen, days and overlapping times |
 | `apple/Mac/QuickCapture.swift` | global shortcut, capture window, menu bar icon |
 | `apple/Mac/Properties.swift` | properties above a note, with suggestions |
 | `apple/Mac/GraphView.swift`, `GraphCanvas.swift`, `GraphLayout.swift` | the graph: screen, drawing, places of notes |
-| `apple/Mac/Language.swift`, `Resources/pl.lproj` | text for the user |
-| `apple/Mac/Theme.swift`, `Settings.swift` | colours, sizes, glass; the settings page |
+| `apple/Shared/Language.swift`, `Resources/pl.lproj` | text for the user |
+| `apple/Shared/Palette.swift`, `apple/Mac/Theme.swift`, `Settings.swift` | colours; glass; the settings page |
 | `apple/Mac/MainView.swift`, `SidebarSection.swift` | the window, the sidebar, lists |
 | `apple/project.yml` | source of the Xcode project |
 | `apple/Generated`, `apple/*.xcodeproj`, `build`, `dist` | generated, never edited or committed |
@@ -35,6 +42,7 @@ Mac app is SwiftUI with an AppKit text view (TextKit 1). iPhone, Windows, Linux 
 ```bash
 scripts/build-core.sh                          # after any change in core/
 scripts/build-app.sh test                      # app tests; full output in build.log
+scripts/build-phone.sh test                    # iPhone app in a simulator; DEVICE chooses it
 CONFIGURATION=Release scripts/build-app.sh     # the app
 (cd core && cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked)
 uvx --with-requirements docs/requirements.txt mkdocs build --strict
@@ -55,13 +63,15 @@ Try the app on a copy of notes: `open -n build/Build/Products/Release/Noter.app 
 ## Code
 
 - Rules belong in the core, presentation and timing in Swift. Do not repeat a rule in Swift.
+- Code goes to `apple/Shared` only when both apps use it. `git` does not exist on iOS, so the iPhone app never calls the Git methods.
 - Swift code is isolated to the main actor by default. A type whose callbacks arrive on another queue has to be
   `nonisolated`; the app crashed on that once (`FolderWatcher`).
 - Typing speed is a feature. Do not copy the whole text or restyle the whole note on a key press. `longNoteStaysFast` holds
   the limits; do not raise them to make a change pass.
 - Text for the user goes through `tr("English text")` with a Polish line in `Localizable.strings`. `/` commands keep words in
   both languages. Dates use `Language.current.locale`.
-- Design: neutral greys, one blue accent, system font. Take colours and sizes from `Theme.swift`.
+- Design: neutral greys, one blue accent, system font. Take colours from `Palette.swift`. The iPhone app uses
+  text styles, so that text follows the system size, and targets of at least 44 pt.
 - No speculative abstractions, unused code or silent fallbacks. Comments say why.
 
 ## Changes

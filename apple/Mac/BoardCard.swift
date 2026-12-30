@@ -1,65 +1,6 @@
 import NoterCore
 import SwiftUI
 
-/// Text of a card as a reader sees it: links work, dates are short, further lines keep their marks.
-enum CardText {
-    private static let noteLink = "noter-note"
-    private static let dateLink = "noter-date"
-
-    /// With a calendar before each date, so that a date next to a link does not read as one.
-    /// A description can begin with a list; the name of a card does not.
-    static func text(_ content: String, isDescription: Bool = false) -> Text {
-        let shown = attributed(content, isDescription: isDescription)
-        return shown.runs.reduce(Text(verbatim: "")) { text, run in
-            let part = Text(AttributedString(shown[run.range]))
-            return run.foregroundColor == nil ? text + part : text + Text(Image(systemName: "calendar")).font(.system(size: 11.5)).foregroundColor(Color(\.accent)) + Text(verbatim: "\u{A0}") + part
-        }
-    }
-
-    static func attributed(_ text: String, isDescription: Bool = false, now: Date = .now, language: Language = .current) -> AttributedString {
-        let lines = text.replacing("<br>", with: "\n").split(separator: "\n", omittingEmptySubsequences: false).enumerated().map { index, line in
-            index == 0 && !isDescription ? String(line) : item(String(line))
-        }
-        var markdown = lines.joined(separator: "\n")
-        markdown.replace(#/!?\[\[([^\[\]|#\n]+)(#[^\[\]|\n]*)?(?:\|([^\[\]\n]*))?\]\]/#) { found in
-            let name = found.1.trimmingCharacters(in: .whitespaces)
-            let shown = found.3.map(String.init) ?? name
-            return "[\(shown)](\(noteLink):\(name.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? ""))"
-        }
-        // The plugins write a date either as `📅 2026-12-30 🕒 15:00` or as `@{2026-12-30} @@{15:00}`.
-        for pattern in [#/📅 ?(\d{4})-(\d{2})-(\d{2})(?: ?🕒 ?(\d{1,2}:\d{2}))?/#, #/@\{(\d{4})-(\d{2})-(\d{2})\}(?: ?@@\{(\d{1,2}:\d{2})\})?/#] {
-            markdown.replace(pattern) { found in
-                let time = found.4.map(String.init)
-                let label = MarkdownStyle.dateLabel(year: String(found.1), month: String(found.2), day: String(found.3), time: time, now: now, language: language)
-                return label.map { "[\($0)](\(dateLink):)" } ?? String(found.0)
-            }
-        }
-        let options = AttributedString.MarkdownParsingOptions(interpretedSyntax: .inlineOnlyPreservingWhitespace)
-        guard var result = try? AttributedString(markdown: markdown, options: options) else { return AttributedString(text) }
-        for run in result.runs where run.link?.scheme == dateLink {
-            result[run.range].link = nil
-            result[run.range].foregroundColor = Color(\.accent)
-        }
-        return result
-    }
-
-    private static func item(_ line: String) -> String {
-        for (mark, shown) in [("- [ ] ", "○ "), ("- [x] ", "✓ "), ("- [X] ", "✓ "), ("- ", "• ")] {
-            let content = line.drop { $0 == " " || $0 == "\t" }
-            if content.hasPrefix(mark) { return line.prefix(line.count - content.count) + shown + content.dropFirst(mark.count) }
-        }
-        return line
-    }
-
-    static func target(of url: URL) -> LinkTarget {
-        if url.scheme == noteLink {
-            return LinkTarget(name: String(url.absoluteString.dropFirst(noteLink.count + 1)).removingPercentEncoding ?? "", wiki: true)
-        }
-        let address = url.absoluteString
-        return LinkTarget(name: address.removingPercentEncoding ?? address, wiki: false)
-    }
-}
-
 extension View {
     func cardSurface(outline: KeyPath<Theme.Type, NSColor> = \.line) -> some View { modifier(CardSurface(outline: outline)) }
 }

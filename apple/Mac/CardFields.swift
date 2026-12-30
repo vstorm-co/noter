@@ -1,68 +1,6 @@
 import NoterCore
 import SwiftUI
 
-/// What a card shows apart from its name. The names are written in the file of the board.
-enum CardField: Hashable, Identifiable {
-    case checkbox, description, date, priority, tags, steps, preview
-    /// A property of the linked note.
-    case note(String)
-
-    static let own: [Self] = [.checkbox, .description, .date, .priority, .tags, .steps]
-    static let usual = Set(own)
-    private static let notePrefix = "note."
-
-    init?(_ name: String) {
-        if name.hasPrefix(Self.notePrefix) { self = .note(String(name.dropFirst(Self.notePrefix.count))); return }
-        guard let known = (Self.own + [.preview]).first(where: { $0.id == name }) else { return nil }
-        self = known
-    }
-
-    var id: String {
-        switch self {
-        case .checkbox: "checkbox"
-        case .description: "description"
-        case .date: "date"
-        case .priority: "priority"
-        case .tags: "tags"
-        case .steps: "steps"
-        case .preview: "preview"
-        case .note(let name): Self.notePrefix + name
-        }
-    }
-
-    var title: String {
-        switch self {
-        case .checkbox: tr("Checkbox")
-        case .description: tr("Description")
-        case .date: tr("Date and repeating")
-        case .priority: tr("Priority")
-        case .tags: tr("Tags")
-        case .steps: tr("Checklist progress")
-        case .preview: tr("Beginning of the text")
-        case .note(let name): Property.title(name, standard: nil)
-        }
-    }
-
-    var symbol: String {
-        switch self {
-        case .checkbox: "checkmark.circle"
-        case .description: "text.alignleft"
-        case .date: "calendar"
-        case .priority: "flag"
-        case .tags: "number"
-        case .steps: "checklist"
-        case .preview: "doc.text"
-        case .note: "tag"
-        }
-    }
-}
-
-/// What the cards of one board show, and the notes they are linked to.
-struct CardDetails: Equatable {
-    var fields = CardField.usual
-    var notes: [String: CardNote] = [:]
-}
-
 struct CardView: View {
     let item: CardItem
     let details: CardDetails
@@ -71,7 +9,7 @@ struct CardView: View {
     @State private var hovered = false
 
     private var card: BoardCard { item.card }
-    private var notes: [CardNote] { card.links.compactMap { details.notes[$0] } }
+    private var notes: [CardNote] { details.notes(for: card) }
     private func shows(_ field: CardField) -> Bool { details.fields.contains(field) }
 
     var body: some View {
@@ -110,35 +48,7 @@ struct CardView: View {
         .animation(.easeOut(duration: 0.12), value: hovered)
     }
 
-    struct Label: Equatable {
-        let id: String
-        var symbol: String?
-        let text: String
-        var strong = false
-    }
-
-    var pills: [Label] {
-        var result: [Label] = []
-        if shows(.priority), let priority = card.priority {
-            let names = [tr("Highest"), tr("High"), tr("Medium"), tr("Low"), tr("Lowest")]
-            result.append(Label(id: "priority", symbol: priority < 3 ? "flag.fill" : "flag", text: names[Int(priority) - 1], strong: priority < 3 && !card.done))
-        }
-        if shows(.date), let due = card.due {
-            result.append(Label(id: "date", symbol: card.repeats == nil ? "calendar" : "repeat", text: Day.label(due, time: card.time), strong: due <= Day.iso() && !card.done))
-        }
-        if shows(.steps), card.steps > 0 { result.append(Label(id: "steps", symbol: "checklist", text: "\(card.stepsDone)/\(card.steps)")) }
-        if shows(.tags) { result += card.tags.map { Label(id: "#" + $0, text: "#" + $0) } }
-        for property in notes.first?.properties ?? [] where shows(.note(property.standard ?? property.name)) {
-            let value = property.values.map { property.kind == .date ? Day.label($0) : $0 }.joined(separator: ", ")
-            guard !value.isEmpty else { continue }
-            switch property.kind {
-            case .checkbox: result.append(Label(id: "note." + property.name, symbol: value == "true" ? "checkmark.square" : "square", text: property.title))
-            case .other: break
-            default: result.append(Label(id: "note." + property.name, symbol: Property.symbol(property.kind, standard: property.standard), text: value))
-            }
-        }
-        return result
-    }
+    var pills: [CardDetails.Label] { details.labels(for: card) }
 }
 
 /// Chooses what the cards of this board show.

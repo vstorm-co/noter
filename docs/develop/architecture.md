@@ -1,9 +1,13 @@
 # Architecture
 
 ```text
-SwiftUI views and the AppKit text view     apple/Mac
+SwiftUI views and the text view            apple/Mac (AppKit), apple/iPhone (UIKit)
         |
-AppModel: screen state, autosave, file watching
+AppModel, PhoneModel: screens              apple/Mac, apple/iPhone
+        |
+NotesModel: open note, autosave, changes   apple/Shared
+        |
+FileAccess: file coordination, downloads   apple/Shared
         |
 UniFFI bindings (generated)                apple/Generated
         |
@@ -19,11 +23,27 @@ vault  parse  task  board  index  history  trash  merge  git
   are merged. Overlapping ones become a conflict and nothing is written.
 - **Writes are atomic.** Text goes to a temporary file in the same folder, which then replaces the original.
 - **The editor uses TextKit 1.** Its glyph API can hide Markdown markers without changing the text. Only edited lines
-  are styled again.
+  are styled again. `MarkdownEngine` does this for both apps; each app has its own text view for keys, taps and menus.
+
+## Two apps
+
+`apple/Shared` has what both apps use: the model of the open folder, saving, the look and edits of Markdown, boards, tasks, events and
+reminders. Code that only one app needs stays in its folder. Git and the terminal are only on the Mac, because iOS has no `git` program.
+
+## Synced folders
+
+- On the iPhone, and on the Mac when the folder is in iCloud Drive, every read and write goes through `NSFileCoordinator`, and an
+  `NSFilePresenter` tells about changes from outside. Other folders on the Mac are watched as before.
+- A read does not wait for a download. The core reports a file without content as `NotDownloaded`, and never takes it for a deleted one.
+  Swift asks the system for the file and reads the folder again when it arrives.
+- `NSFileVersion` keeps versions of a note changed on two devices. The core merges them without a common origin: lines that only one
+  version has stay, and lines that differ become a conflict. A version is marked as resolved only after its text is in the note or the
+  user has chosen, and it is in the history before that.
+- The iPhone keeps a security-scoped bookmark of the chosen folder. Its index and history are in Application Support, under an id.
 
 ## Text for the user
 
-Write it in English inside `tr("…")` and add the Polish version to `apple/Mac/Resources/pl.lproj/Localizable.strings`.
+Write it in English inside `tr("…")` and add the Polish version to `apple/Shared/Resources/pl.lproj/Localizable.strings`.
 A test fails when a translation is missing or no longer used.
 
 The [plan](https://github.com/vstorm-co/noter/blob/main/docs/PLAN.md) has the full scope, the data rules and the risks.

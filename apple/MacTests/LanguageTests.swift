@@ -4,14 +4,17 @@ import Testing
 
 struct LanguageTests {
     @Test func everyTextHasAPolishTranslation() throws {
-        let sources = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent().appending(path: "Mac")
-        let table = try #require(NSDictionary(contentsOf: sources.appending(path: "Resources/pl.lproj/Localizable.strings")) as? [String: String])
+        let sources = URL(filePath: #filePath).deletingLastPathComponent().deletingLastPathComponent()
+        let table = try #require(NSDictionary(contentsOf: sources.appending(path: "Shared/Resources/pl.lproj/Localizable.strings")) as? [String: String])
         var known = Set<String>()
         for key in table.keys { known.insert(key.replacing(#/%(@|lld)/#, with: "%")) }
         var used = Set<String>()
-        for file in try FileManager.default.contentsOfDirectory(at: sources, includingPropertiesForKeys: nil) where file.pathExtension == "swift" {
-            let code = try String(contentsOf: file, encoding: .utf8)
-            for part in code.components(separatedBy: "tr(\"").dropFirst() { used.insert(Self.key(part)) }
+        // Both apps have one table, so a text may be used in only one of them.
+        for folder in ["Mac", "Shared", "iPhone"] {
+            for file in try FileManager.default.contentsOfDirectory(at: sources.appending(path: folder), includingPropertiesForKeys: nil) where file.pathExtension == "swift" {
+                let code = try String(contentsOf: file, encoding: .utf8)
+                for part in code.components(separatedBy: "tr(\"").dropFirst() { used.insert(Self.key(part)) }
+            }
         }
         #expect(used.count > 100)
         #expect(used.subtracting(known).sorted() == [])

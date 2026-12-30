@@ -24,6 +24,10 @@ Download the new version and replace the app in Applications. Noter does not upd
 Move Noter from Applications to the Trash. Your notes stay where they are. The search index and the version
 history are in `~/Library/Application Support/Noter`; deleting that folder deletes the version history.
 
-## Windows, Linux, iPhone
+## iPhone
+
+There is an [iPhone app](iphone.md), but no download yet. You can [build it](develop/building.md#iphone) with Xcode.
+
+## Windows and Linux
 
 There are no apps for these systems yet. The shared core is tested on Windows and Linux with every change.

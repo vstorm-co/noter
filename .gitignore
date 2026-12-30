@@ -13,3 +13,4 @@ dist/
 *.p12
 *.p8
 *.pfx
+build-phone.log

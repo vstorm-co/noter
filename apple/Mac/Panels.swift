@@ -39,27 +39,9 @@ struct SidePanel: View {
 struct DiffView: View {
     let lines: [DiffLine]
 
-    private enum Row { case line(DiffLine), gap(Int) }
-
-    /// Long unchanged parts are folded: only two lines around each change stay.
-    private var rows: [Row] {
-        var near = Set<Int>()
-        for (index, line) in lines.enumerated() where line.kind != .same { near.formUnion(index - 2...index + 2) }
-        var (result, skipped) = ([Row](), 0)
-        for (index, line) in lines.enumerated() {
-            if near.contains(index) {
-                if skipped > 0 { result.append(.gap(skipped)); skipped = 0 }
-                result.append(.line(line))
-            } else {
-                skipped += 1
-            }
-        }
-        return skipped > 0 && !result.isEmpty ? result + [.gap(skipped)] : result
-    }
-
     var body: some View {
         LazyVStack(alignment: .leading, spacing: 0) {
-            ForEach(Array(rows.enumerated()), id: \.offset) { _, row in
+            ForEach(Array(DiffRow.folded(lines).enumerated()), id: \.offset) { _, row in
                 switch row {
                 case .gap(let count):
                     Text(tr("Unchanged lines: \(count)")).font(.system(size: 11.5)).foregroundStyle(Color(\.secondary)).padding(.horizontal, 10).padding(.vertical, 6)
@@ -98,9 +80,9 @@ private struct HistoryPanel: View {
                             ForEach(versions, id: \.id) { version in
                                 Button { selected = version.id } label: {
                                     HStack {
-                                        Text(Date(timeIntervalSince1970: Double(version.savedAtMs) / 1000).formatted(Date.FormatStyle(date: .abbreviated, time: .shortened, locale: Language.current.locale)))
+                                        Text(version.when)
                                         Spacer()
-                                        Text(Self.reason(version.reason)).foregroundStyle(Color(\.secondary))
+                                        Text(version.reason.name).foregroundStyle(Color(\.secondary))
                                     }
                                     .font(.system(size: 13.5)).padding(.horizontal, 10).frame(height: 38)
                                     .background(Color(\.text).opacity(selected == version.id ? 0.08 : 0), in: RoundedRectangle(cornerRadius: 8))
@@ -140,16 +122,6 @@ private struct HistoryPanel: View {
         guard let selected else { return }
         let found = await model.diff(version: selected)
         if !Task.isCancelled { lines = found }
-    }
-
-    private static func reason(_ reason: VersionReason) -> String {
-        switch reason {
-        case .edit: tr("edit")
-        case .outsideChange: tr("change from outside the app")
-        case .beforeMerge: tr("before a merge")
-        case .beforeRestore: tr("before a restore")
-        case .unsaved: tr("not saved because of a conflict")
-        }
     }
 }
 
@@ -279,26 +251,11 @@ struct ConflictEditor: View {
     let chunks: [MergeChunk]
     let onFinish: (String) -> Void
 
-    enum Choice { case ours, theirs, both }
-    @State private var choices: [Int: Choice] = [:]
+    @State private var choices: [Int: SaveConflict.Choice] = [:]
 
     private var open: Int { chunks.indices.count { isConflict(chunks[$0]) && choices[$0] == nil } }
 
     private func isConflict(_ chunk: MergeChunk) -> Bool { if case .conflict = chunk { true } else { false } }
-
-    static func text(_ chunks: [MergeChunk], _ choices: [Int: Choice]) -> String {
-        chunks.enumerated().flatMap { index, chunk -> [String] in
-            switch chunk {
-            case .agreed(let text): [text]
-            case .conflict(_, let ours, let theirs):
-                switch choices[index] ?? .both {
-                case .ours: [ours]
-                case .theirs: [theirs]
-                case .both: [ours, theirs]
-                }
-            }
-        }.joined(separator: "\n")
-    }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
@@ -319,14 +276,14 @@ struct ConflictEditor: View {
                 }
             }
             HStack {
-                Button(tr("Save")) { onFinish(Self.text(chunks, choices)) }.buttonStyle(MainButton()).disabled(open > 0)
+                Button(tr("Save")) { onFinish(SaveConflict.text(chunks, choices)) }.buttonStyle(MainButton()).disabled(open > 0)
                 if open > 0 { Text(tr("Left to choose: \(open)")).font(.system(size: 13)).foregroundStyle(Color(\.secondary)) }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 
-    private func option(_ name: String, _ text: String, _ index: Int, _ choice: Choice) -> some View {
+    private func option(_ name: String, _ text: String, _ index: Int, _ choice: SaveConflict.Choice) -> some View {
         let selected = choices[index] == choice || choices[index] == .both
         return Button { choices[index] = choice } label: {
             HStack(alignment: .top, spacing: 10) {

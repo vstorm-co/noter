@@ -41,7 +41,7 @@ Everything in this table belongs to 0.1. The milestone says when it is built.
 | Calendar | Day, week and month with tasks and events; meeting notes. Events are only read | M4 |
 | Reminders | "jutro 15:00" becomes a local notification | M4 |
 | Quick capture | Global shortcut on Mac; share sheet and widget on iPhone | M4, M5 |
-| iPhone app | Today, notes, board, writing, recording | M5 |
+| iPhone app | Today, notes, boards, writing (built); recording | M5 |
 | iCloud | Sync through iCloud Drive | M5 |
 | Recording | Local or own-key transcription, speakers, summary, action items to a board | M6 |
 | First run | New folder, existing folder, empty states | M2, M5 |
@@ -114,9 +114,15 @@ One method per vault: none, iCloud, Git, or encrypted sync (0.2).
 - Repository hooks are not run, because opening a folder must not execute its code.
 - Conflicts open in the same screen as other conflicts. The merge finishes when every file is resolved, and can be aborted.
 - `.noter/` is excluded through `.git/info/exclude`, so the user's `.gitignore` stays untouched.
-- iPhone support needs a Git library and separate credential storage; not in 0.1.
+- Hidden on iPhone: iOS has no `git` program, so it needs a Git library and separate credential storage; not in 0.1.
 
-**iCloud:** without Advanced Data Protection Apple holds the keys, so the app must not call it end-to-end encrypted.
+**iCloud**
+- The user opens a folder in iCloud Drive, on the Mac and through the document picker on iPhone (security-scoped bookmark). No iCloud container of the app: the notes stay in a folder the user chose, and nothing depends on the developer account.
+- Reads and writes are coordinated on iPhone, and on the Mac when the folder is in iCloud Drive.
+- A file that is not downloaded is listed and requested, never treated as deleted or empty.
+- Versions of a note changed on two devices end in a merge or on the conflict screen. iCloud does not tell their common origin, so only lines one side has more are merged.
+- Index and history stay on each device.
+- Without Advanced Data Protection Apple holds the keys, so the app must not call it end-to-end encrypted.
 
 **Encrypted sync:** encrypted snapshots, merged on the device; server stores ciphertext and can be self-hosted. Use audited primitives and get an external review before advertising it. Pairing and recovery need a tested design first: Quiet removed this feature in 0.2.14 for those reasons.
 
@@ -171,7 +177,8 @@ Each milestone ends with a usable build. "Done" is checked, not assumed.
 | Risk | Response |
 |---|---|
 | Editor is not fluid in long notes | Measure in M2 before adding features; restyle only edited lines |
-| Two writers change one file between check and rename | Window is short, not zero; history keeps the replaced text that was read. File coordination for iCloud in M5 |
+| Two writers change one file between check and rename | Window is short, not zero; history keeps the replaced text that was read. In iCloud Drive and on iPhone file coordination closes it for apps that take part |
+| iCloud is slow or a file never downloads | The note shows that it waits; nothing blocks, and the folder is read again every few seconds |
 | iPhone cannot record calls or other apps | Say so in the app; microphone only |
 | Mac audio returns silence without permission | Detect silent input and tell the user |
 | Recording other people | Remind the user to tell them |

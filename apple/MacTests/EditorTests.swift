@@ -243,8 +243,8 @@ struct EditorTests {
 
     @Test func conflictChoicesBuildTheText() {
         let chunks: [MergeChunk] = [.agreed(text: "a"), .conflict(base: "b", ours: "o", theirs: "t"), .agreed(text: "")]
-        #expect(ConflictEditor.text(chunks, [1: .ours]) == "a\no\n")
-        #expect(ConflictEditor.text(chunks, [1: .both]) == "a\no\nt\n")
+        #expect(SaveConflict.text(chunks, [1: .ours]) == "a\no\n")
+        #expect(SaveConflict.text(chunks, [1: .both]) == "a\no\nt\n")
     }
 
     /// The thresholds from the plan, on a note of 10,000 lines, through the same views as in the app.

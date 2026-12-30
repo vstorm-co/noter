@@ -17,7 +17,7 @@ A fast, local-first notebook for the Mac. Your notes are plain Markdown files in
 - **Agents:** Claude Code, Codex and Gemini CLI next to the note, with review and undo of their changes
 - **Languages:** English and Polish
 
-Planned: a calendar, meeting recording with local transcription, iCloud, an iPhone app, then Windows and Linux.
+Planned: meeting recording with local transcription, then Windows and Linux. An iPhone app can be built from source.
 
 ## Build
 

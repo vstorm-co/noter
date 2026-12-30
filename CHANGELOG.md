@@ -7,6 +7,10 @@
 - Today shows the events of the day
 - Quick capture: ⌃⌥N in any app opens a small window for a note or a task, and Noter stays in the menu bar
 - App icon
+- iPhone app, built from source for now: Today, notes, boards, the same live-preview editor, properties, version history, trash,
+  reminders and calendars, in English and Polish
+- Notes in iCloud Drive: notes that are not downloaded yet are shown and fetched, and a note changed on two devices is merged or
+  shown as a conflict
 
 ## 0.1.0 (2026-12-30)
 

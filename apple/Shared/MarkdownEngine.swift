@@ -1,0 +1,207 @@
+import SwiftUI
+
+/// Styles a note while it is written and hides Markdown signs away from the caret. The editors of both apps stand on it.
+final class MarkdownEngine: NSObject, @preconcurrency NSLayoutManagerDelegate, @preconcurrency NSTextStorageDelegate {
+    let storage = NSTextStorage()
+    let layout = MarkdownLayoutManager()
+    let container: NSTextContainer
+    private(set) var look = MarkdownLook.standard
+    /// While the whole text is being put in, and not written.
+    var replacing = false
+    /// Lines that are new while a list gets new numbers. Everything else keeps its look.
+    var renumbered: () -> [NSRange]? = { nil }
+    var picture: (LinkTarget, @escaping @MainActor () -> Void) -> PlatformImage? = { _, _ in nil }
+    /// The height of the text may have changed without an edit.
+    var onRestyle: () -> Void = {}
+
+    init(width: CGFloat) {
+        container = NSTextContainer(size: CGSize(width: width, height: CGFloat.greatestFiniteMagnitude))
+        container.widthTracksTextView = true
+        container.lineFragmentPadding = 0
+        super.init()
+        layout.addTextContainer(container)
+        storage.addLayoutManager(layout)
+        storage.delegate = self
+        layout.delegate = self
+        layout.allowsNonContiguousLayout = true
+    }
+
+    func forgetCaret() {
+        layout.active = NSRange(location: NSNotFound, length: 0)
+        layout.revealedWidget = nil
+    }
+
+    func set(look: MarkdownLook) {
+        (self.look, layout.scale) = (look, look.scale)
+        guard storage.length > 0 else { return }
+        storage.beginEditing()
+        style.apply(to: storage, in: NSRange(location: 0, length: storage.length))
+        storage.endEditing()
+    }
+
+    // MARK: Styling
+
+    private var style: MarkdownStyle {
+        MarkdownStyle(look: look) { [weak self] target in
+            guard let self else { return nil }
+            return picture(target) { [weak self] in self?.restyleLines(naming: target) }
+        }
+    }
+
+    func textStorage(_ storage: NSTextStorage, didProcessEditing edited: PlatformTextEdits, range: NSRange, changeInLength delta: Int) {
+        guard edited.contains(.editedCharacters) else { return }
+        let text = storage.mutableString
+        guard text.length > 0 else { return }
+        if let moved = renumbered() { return moved.forEach { style.apply(to: storage, in: $0) } }
+        // Blocks and headings also depend on the line before and after them.
+        var lines = text.lineRange(for: range)
+        if lines.location > 0 { lines = NSUnionRange(lines, text.lineRange(for: NSRange(location: lines.location - 1, length: 0))) }
+        if NSMaxRange(lines) < text.length { lines = NSUnionRange(lines, text.lineRange(for: NSRange(location: NSMaxRange(lines), length: 0))) }
+        let whole = NSRange(location: 0, length: text.length)
+        // A changed fence decides how everything below it looks.
+        let after = NSMaxRange(lines)
+        let wasFenced = after < text.length && fenced(before: after, in: text)
+        style.apply(to: storage, in: lines)
+        // The line being written has its full height from the start, so the first letter does not move anything.
+        if NSMaxRange(range) < text.length {
+            let line = text.lineRange(for: NSRange(location: NSMaxRange(range), length: 0))
+            if line.length == 1, storage.attribute(.block, at: line.location, effectiveRange: nil) == nil, !replacing {
+                storage.addAttribute(.paragraphStyle, value: look.plain, range: line)
+            }
+        }
+        let now = storage.attribute(.fence, at: NSMaxRange(lines) - 1, effectiveRange: nil) as? Bool == true
+        if after < text.length, wasFenced != now {
+            style.apply(to: storage, in: NSRange(location: after, length: whole.length - after))
+        }
+    }
+
+    /// How the first line after the edit was styled, before this edit.
+    private func fenced(before location: Int, in text: NSString) -> Bool {
+        let line = text.lineRange(for: NSRange(location: location, length: 0))
+        let content = text.substring(with: line).drop { $0 == " " || $0 == "\t" }
+        let state = storage.attribute(.fence, at: line.location, effectiveRange: nil) as? Bool == true
+        return content.hasPrefix("```") || content.hasPrefix("~~~") ? !state : state
+    }
+
+    private func restyleLines(naming target: LinkTarget) {
+        var lines: [NSRange] = []
+        let text = storage.mutableString
+        storage.enumerateAttribute(.target, in: NSRange(location: 0, length: storage.length)) { value, range, _ in
+            guard let found = value as? LinkTarget, found.name == target.name else { return }
+            lines.append(text.lineRange(for: range))
+        }
+        storage.beginEditing()
+        lines.forEach { style.apply(to: storage, in: $0) }
+        storage.endEditing()
+        onRestyle()
+    }
+
+    // MARK: Hidden markers
+
+    /// Shows the markers of the paragraph with the caret and hides the previous one's.
+    /// Returns whether anything has to be drawn again.
+    func updateActive(caret: NSRange, focused: Bool) -> Bool {
+        let text = storage.mutableString
+        let next = focused ? text.lineRange(for: caret) : NSRange(location: NSNotFound, length: 0)
+        var widget: NSRange?
+        if focused, caret.length == 0, caret.location > 0, caret.location < storage.length {
+            var range = NSRange()
+            let here = storage.attribute(.widget, at: caret.location, longestEffectiveRange: &range, in: next)
+            if here != nil, caret.location > range.location { widget = range }
+        }
+        guard next != layout.active || widget != layout.revealedWidget else { return false }
+        let previous = layout.active
+        layout.active = next
+        layout.revealedWidget = widget
+        for range in [previous, next] where range.location != NSNotFound {
+            let valid = NSIntersectionRange(range, NSRange(location: 0, length: storage.length))
+            guard valid.length > 0 else { continue }
+            layout.invalidateGlyphs(forCharacterRange: valid, changeInLength: 0, actualCharacterRange: nil)
+            layout.invalidateLayout(forCharacterRange: valid, actualCharacterRange: nil)
+        }
+        return true
+    }
+
+    func layoutManager(_ manager: NSLayoutManager, shouldGenerateGlyphs glyphs: UnsafePointer<CGGlyph>, properties: UnsafePointer<NSLayoutManager.GlyphProperty>, characterIndexes: UnsafePointer<Int>, font: PlatformFont, forGlyphRange range: NSRange) -> Int {
+        var changed = false
+        var result = Array(UnsafeBufferPointer(start: properties, count: range.length))
+        // Most text has none of these attributes, and asking for each character is felt in long lists.
+        var plainUntil = 0
+        for i in 0..<range.length where characterIndexes[i] >= plainUntil {
+            let at = characterIndexes[i]
+            var (widget, date, marker) = (NSRange(), NSRange(), NSRange())
+            let isWidget = storage.attribute(.widget, at: at, effectiveRange: &widget) != nil
+            let label = storage.attribute(.date, at: at, effectiveRange: &date) as? FieldLabel
+            let isDate = label != nil
+            let isMarker = storage.attribute(.marker, at: at, effectiveRange: &marker) != nil
+            if isWidget {
+                guard layout.revealedWidget?.contains(at) != true else { continue }
+                let isFirst = at == widget.location || storage.attribute(.widget, at: at - 1, effectiveRange: nil) == nil
+                result[i] = isFirst ? .controlCharacter : .null
+                changed = true
+            } else if !isDate, !isMarker {
+                plainUntil = min(NSMaxRange(widget), NSMaxRange(date), NSMaxRange(marker))
+            } else if layout.active.location != NSNotFound, layout.active.contains(at) {
+                continue
+            } else if isDate {
+                // The emoji has a font of its own, so one label can cover several ranges.
+                let isFirst = at == date.location && (at == 0 || storage.attribute(.date, at: at - 1, effectiveRange: nil) as? FieldLabel != label)
+                result[i] = isFirst ? .controlCharacter : .null
+                changed = true
+            } else {
+                // A hidden character that opens a line has to stay in it, or the line loses its spacing.
+                result[i] = startsLine(at) ? .controlCharacter : .null
+                changed = true
+            }
+        }
+        guard changed else { return 0 }
+        manager.setGlyphs(glyphs, properties: result, characterIndexes: characterIndexes, font: font, forGlyphRange: range)
+        return range.length
+    }
+
+    private func startsLine(_ at: Int) -> Bool {
+        at == 0 || storage.mutableString.character(at: at - 1) == 10
+    }
+
+    /// Hidden at the start of a line, with nothing drawn in its place.
+    private func isHidden(_ at: Int) -> Bool {
+        storage.attribute(.marker, at: at, effectiveRange: nil) != nil && startsLine(at) && !layout.active.contains(at)
+    }
+
+    func layoutManager(_ manager: NSLayoutManager, shouldUse action: NSLayoutManager.ControlCharacterAction, forControlCharacterAt index: Int) -> NSLayoutManager.ControlCharacterAction {
+        let drawn = storage.attribute(.widget, at: index, effectiveRange: nil) ?? storage.attribute(.date, at: index, effectiveRange: nil)
+        return drawn == nil && !isHidden(index) ? action : .whitespace
+    }
+
+    func layoutManager(_ manager: NSLayoutManager, boundingBoxForControlGlyphAt glyph: Int, for container: NSTextContainer, proposedLineFragment proposed: CGRect, glyphPosition position: CGPoint, characterIndex index: Int) -> CGRect {
+        let width = if let label = storage.attribute(.date, at: index, effectiveRange: nil) as? FieldLabel {
+            MarkdownLayoutManager.dateWidth(label, scale: look.scale)
+        } else {
+            storage.attribute(.widget, at: index, effectiveRange: nil) == nil ? 0 : MarkdownStyle.widgetWidth * look.scale
+        }
+        return CGRect(x: position.x, y: 0, width: width, height: proposed.height)
+    }
+
+    /// The system puts the extra height of a line above the text; half of it belongs below.
+    func layoutManager(_ manager: NSLayoutManager, shouldSetLineFragmentRect rect: UnsafeMutablePointer<CGRect>, lineFragmentUsedRect used: UnsafeMutablePointer<CGRect>, baselineOffset: UnsafeMutablePointer<CGFloat>, in container: NSTextContainer, forGlyphRange glyphs: NSRange) -> Bool {
+        let at = manager.characterIndexForGlyph(at: glyphs.location)
+        guard at < storage.length, let font = storage.attribute(.font, at: at, effectiveRange: nil) as? PlatformFont,
+              let style = storage.attribute(.paragraphStyle, at: at, effectiveRange: nil) as? NSParagraphStyle else { return false }
+        if storage.attribute(.picture, at: at, effectiveRange: nil) != nil, isHidden(at) {
+            // Only the picture shows, so its hidden name takes no room.
+            rect.pointee.size.height -= style.minimumLineHeight - 1
+            used.pointee.size.height = 1
+            baselineOffset.pointee = 1
+            return true
+        }
+        if storage.mutableString.character(at: at) == 10 {
+            // The system puts the baseline of an empty line lower than that of a line with letters, and the caret would show it.
+            baselineOffset.pointee = manager.middleBaseline(of: font, height: style.minimumLineHeight)
+            return true
+        }
+        let extra = style.minimumLineHeight - (font.ascender - font.descender)
+        guard extra > 0 else { return false }
+        baselineOffset.pointee -= extra / 2
+        return true
+    }
+}

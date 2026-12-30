@@ -1,0 +1,49 @@
+# iPhone and iCloud
+
+The iPhone app opens the same folders as the Mac app. It needs iOS 18 and is not in the App Store yet: you can
+[build it yourself](develop/building.md#iphone).
+
+## Choose the folder
+
+- **Open a folder** takes any folder from the Files app. Choose one in iCloud Drive to have the same notes on your Mac.
+- **Start on this iPhone** makes a folder that stays on the phone. It is in the Files app, under **On My iPhone › Noter**.
+
+You can choose another folder later in **Settings**.
+
+## Today, Notes and Boards
+
+- **Today** has your tasks and, when you allow it, the events of your calendars. Type a task such as *Send offer tomorrow
+  15:00*. Tap a circle to complete a task and **Undo** to take it back. Swipe a task to the left to move it to another day.
+- **Notes** has recent notes, folders and tags. Pull the list down to search. Hold a note to move it or put it in the trash.
+- **Boards** show one column at a time. Swipe to the next one. Hold a card to move, edit or link it.
+
+## Write
+
+Notes look the same as on the Mac: signs of Markdown hide outside the paragraph you are writing in. Tap a checkbox to change
+it and a link to open it. The buttons above the keyboard make a checkbox, a list, bold and italic text and a link to a note.
+
+Tap the values under the title to change the properties of a note. The **…** menu has the version history.
+
+## Sync through iCloud Drive
+
+1. On the Mac, put your notes folder in iCloud Drive and open it there in Noter.
+2. On the iPhone, choose **Open a folder** and find the same folder in iCloud Drive.
+
+Apple moves the files between your devices, so a change arrives after a moment, not at once.
+
+- **A note that is not on the device yet** is marked *Not downloaded yet*. Noter asks for it and opens it when it arrives.
+- **A note changed on both devices** is merged when one version only has more lines than the other. Otherwise Noter shows both and you
+  choose what stays. Both versions are also in the version history.
+- **The search index and the version history** stay on each device.
+
+Apple can hold the keys to what is in iCloud Drive. It is end-to-end encrypted only when you turn on Advanced Data Protection for
+your account. That is a setting of Apple, and Noter cannot check it.
+
+Use one way of syncing for a folder: iCloud Drive or [Git](git-sync.md), not both.
+
+## Not on the iPhone
+
+- Git sync, the terminal and agents
+- the graph, the week and month of the calendar, and the `/` menu
+- adding pictures (they are shown)
+- a widget and saving from the share menu of other apps
