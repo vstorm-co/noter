@@ -20,7 +20,7 @@ body:
     id: version
     attributes:
       label: Noter and system version
-      placeholder: Noter 0.1.0, macOS 26.5
+      placeholder: Noter 0.2.0, macOS 26.5
     validations: {required: true}
   - type: dropdown
     id: area

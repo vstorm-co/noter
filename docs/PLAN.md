@@ -46,7 +46,7 @@ Everything in this table belongs to 0.1. The milestone says when it is built.
 | Recording | Local or own-key transcription; speakers from the two sides of a call, or from ElevenLabs; optional summary and next steps with an own key | M6 |
 | First run | New folder, existing folder, empty states | M2, M5 |
 
-**0.2, built:** MCP server for agents, Siri and Shortcuts, meeting notes prepared from the last meeting, click a time to hear it, questions about notes, local models through Ollama, similar notes, text search in images, Apple Notes import, files in folders, export to PDF and Markdown, encrypted sync (experimental), the first Windows and Linux app.
+**0.2, released for the Mac on 2026-12-30:** MCP server for agents, Siri and Shortcuts, meeting notes prepared from the last meeting, click a time to hear it, questions about notes, local models through Ollama, similar notes, text search in images, Apple Notes import, files in folders, export to PDF and Markdown, encrypted sync (experimental), the first Windows and Linux app.
 **Next:** a check on a real iPhone, a trial on Windows and Linux with a signing certificate, an outside review of encrypted sync.
 **Later:** Android; recording, calendar, graph and terminal on Windows and Linux; handwriting on iPad; shared folders.
 **Not planned:** plugin marketplace, database tables, chat as the home screen.
