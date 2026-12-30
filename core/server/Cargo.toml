@@ -1,6 +1,6 @@
 [package]
 name = "noter-sync-server"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 description = "Keeps the ciphertext of Noter's encrypted sync"
 license = "Apache-2.0"

@@ -243,7 +243,8 @@ nonisolated private final class LocalServer: Sendable {
         try await withVault(["Zakupy.md": "![[zdjecie.png]]\n", "Inna.md": "nic\n"]) { model, _ in
             _ = try await model.run { try $0.addAttachment(fileName: "zdjecie.png", data: data) }
             await model.refresh()
-            for _ in 0..<100 where try await !model.run({ try $0.unreadPictures(limit: 1) }).isEmpty { try await Task.sleep(for: .milliseconds(100)) }
+            // The first reading loads a model of the system, which took over ten seconds on a busy build machine.
+            for _ in 0..<600 where try await !model.run({ try $0.unreadPictures(limit: 1) }).isEmpty { try await Task.sleep(for: .milliseconds(100)) }
             #expect(await model.search("zabka").map(\.path) == ["Zakupy.md"])
         }
     }

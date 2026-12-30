@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.2.0 (2026-12-30)
+
 - Calendar with a day, a week and a month: tasks with a date and events from the calendars of the Mac; add a task by
   double-clicking an hour, drag it to another day, create a note for a meeting
 - Today shows the events of the day
