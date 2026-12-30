@@ -54,7 +54,11 @@ final class PhoneModel: NotesModel, MeetingModel {
          recorder: Recorder = Recorder(capture: SystemAudioCapture()), speech: SpeechSettings = SpeechSettings(), services: Transcription.Services? = nil, group: AppGroup? = nil) {
         self.group = group
         (self.store, self.versions, self.recorder, self.speech) = (store, versions, recorder, speech)
-        transcription = Transcription(services: services ?? Transcription.Services(transcriber: speech.transcriber, summariser: speech.summariser))
+        transcription = Transcription(services: services ?? Transcription.Services(transcriber: speech.transcriber, summariser: {
+            guard speech.summarises else { return nil }
+            let writer = SummaryWriter(model: OpenAILanguage(key: try speech.key(for: .openAI)))
+            return { try await writer($0) }
+        }))
         super.init(events: events)
         transcription.change = { [weak self] note, edit in await self?.change(note, edit) ?? false }
     }

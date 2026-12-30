@@ -132,6 +132,7 @@ targets:
       - Group
       - Shared/Language.swift
       - Shared/Palette.swift
+      - Shared/CodeColors.swift
       - path: Shared/Resources
         excludes: [AppIcon.icon, "**/AppShortcuts.strings"]
     settings:
@@ -148,6 +149,7 @@ targets:
       - Group
       - Shared/Language.swift
       - Shared/Palette.swift
+      - Shared/CodeColors.swift
       - Shared/Time.swift
       - path: Shared/Resources
         excludes: [AppIcon.icon, "**/AppShortcuts.strings"]
