@@ -47,7 +47,12 @@ nonisolated struct Keychain: KeyStore {
         let value = [kSecValueData: Data(key.utf8)]
         var status = SecItemUpdate(item(name) as CFDictionary, value as CFDictionary)
         if status == errSecItemNotFound {
-            status = SecItemAdd(item(name).merging(value) { $1 } as CFDictionary, nil)
+            var new = item(name).merging(value) { $1 }
+            #if os(iOS)
+            // A recording can end on the lock screen, and its transcript needs the key. The key does not leave this device.
+            new[kSecAttrAccessible] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+            #endif
+            status = SecItemAdd(new as CFDictionary, nil)
         }
         guard status == errSecSuccess else { throw Failure(status: status) }
     }

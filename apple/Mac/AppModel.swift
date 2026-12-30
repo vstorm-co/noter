@@ -5,9 +5,9 @@ import Observation
 import UniformTypeIdentifiers
 
 @Observable
-final class AppModel: NotesModel {
+final class AppModel: NotesModel, MeetingModel {
     enum Place: Hashable { case all, today, calendar, graph, folder(String), tag(String), board(String), trash, settings }
-    enum Panel: Equatable { case history, terminal, changes, sync, ask }
+    enum Panel: Equatable { case history, terminal, changes, sync, devices, ask }
 
     private(set) var git: GitStatus?
     private(set) var syncing = false
@@ -40,7 +40,6 @@ final class AppModel: NotesModel {
     @ObservationIgnored let transcription: Transcription
     @ObservationIgnored let question = NotesQuestion()
     @ObservationIgnored let appleNotes = NotesImport()
-    /// A recording that waits until the user has read the reminder.
     var recordingWish: RecordingWish?
     @ObservationIgnored var finishingRecording: Task<Void, Never>?
     var isFinishingRecording: Bool { finishingRecording != nil }
@@ -96,6 +95,7 @@ final class AppModel: NotesModel {
             await followSync()
             if let first = allNotes.first(where: \.readable) { await show(first.path) }
             await updateGit()
+            await encrypted.start()
             await recoverRecordings()
         } catch {
             report(error)
@@ -133,6 +133,8 @@ final class AppModel: NotesModel {
         if !place.hasList, !place.showsNotesBeside { place = .all }
         await show(path)
     }
+
+    func showMeeting(_ path: String) async { await show(path) }
 
     // MARK: The open note
 
@@ -189,11 +191,7 @@ final class AppModel: NotesModel {
 
     override func updateInfo() async {
         await super.updateInfo()
-        guard let document else { return }
-        let (path, text) = (document.path, document.base)
-        let recordings = await Task.detached { RecordingText.withoutTranscript(in: text) }.value
-        // The menu shows them, and it must not be drawn again after every save.
-        if document.path == path, document.recordings != recordings { document.recordings = recordings }
+        await updateRecordings()
     }
 
     override func refresh() async {
@@ -264,9 +262,7 @@ final class AppModel: NotesModel {
     // MARK: Pictures
 
     func attach(_ name: String, _ data: Data) async {
-        guard let path = await attempt(.writing(["attachments"]), { try $0.addAttachment(fileName: name, data: data) }) else { return }
-        guard let link = await attempt({ try $0.linkTo(path: path) }) else { return }
-        editor.insert(link + "\n")
+        if let link = await addAttachment(name, data) { editor.insert(link + "\n") }
     }
 
     func restore(_ item: TrashItem) async {
@@ -297,6 +293,14 @@ final class AppModel: NotesModel {
         if case .conflicts = outcome { panel = .sync }
     }
 
+    /// Whether the notes leave this Mac in a way that Noter runs itself.
+    var syncs: Bool { git?.connected == true || encrypted.isOn }
+
+    func syncEverything() async {
+        if git?.connected == true { await sync() }
+        await encrypted.sync()
+    }
+
     func gitConflicts() async -> [GitConflict] { await attempt { try $0.gitConflicts() } ?? [] }
 
     func resolveGit(_ path: String, with text: String) async {
@@ -315,8 +319,7 @@ final class AppModel: NotesModel {
     }
 
     private func afterGit() async {
-        for document in openDocuments { await reloadDocument(document) }
-        await reload()
+        await reloadAll()
         await updateGit()
     }
 

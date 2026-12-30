@@ -282,6 +282,13 @@ final class BoardState {
         }
     }
 
+    /// For a card that the system carries: it knows which one was lifted, not from where.
+    func lift(card id: String) {
+        guard drag == nil, let item = card(id), let frame = frames[.card(id)] else { return }
+        offset = .zero
+        drag = BoardDrag(lifted: .card(item), start: frame, column: item.column, index: item.index)
+    }
+
     func drag(by offset: CGSize, pointer: CGPoint) {
         (self.offset, self.pointer) = (offset, pointer)
         follow()
@@ -339,5 +346,12 @@ final class BoardState {
         offset = CGSize(width: home.minX - drag.start.minX, height: home.minY - drag.start.minY)
     }
 
-    func clear() { drag = nil }
+    func clear() { (drag, edge) = (nil, nil) }
+}
+
+extension View {
+    /// Remembers where this is, to find the place for something that is dragged.
+    func place(_ spot: BoardSpot, in state: BoardState, space: String) -> some View {
+        onGeometryChange(for: CGRect.self) { $0.frame(in: .named(space)) } action: { state.frames[spot] = $0 }
+    }
 }

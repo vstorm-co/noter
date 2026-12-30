@@ -9,6 +9,7 @@ final class MarkdownEngine: NSObject, @preconcurrency NSLayoutManagerDelegate, @
     /// While the whole text is being put in, and not written.
     var replacing = false
     private var hasSound = false
+    private var width = CGFloat.infinity
     /// Lines that are new while a list gets new numbers. Everything else keeps its look.
     var renumbered: () -> [NSRange]? = { nil }
     var picture: (LinkTarget, @escaping @MainActor () -> Void) -> PlatformImage? = { _, _ in nil }
@@ -132,7 +133,7 @@ final class MarkdownEngine: NSObject, @preconcurrency NSLayoutManagerDelegate, @
     // MARK: Styling
 
     private var style: MarkdownStyle {
-        MarkdownStyle(look: look, hasSound: hasSound) { [weak self] target in
+        MarkdownStyle(look: look, hasSound: hasSound, width: width) { [weak self] target in
             guard let self else { return nil }
             return picture(target) { [weak self] in self?.restyleLines(naming: target) }
         }
@@ -177,13 +178,25 @@ final class MarkdownEngine: NSObject, @preconcurrency NSLayoutManagerDelegate, @
         return content.hasPrefix("```") || content.hasPrefix("~~~") ? (language == nil, nil) : (language != nil, language)
     }
 
+    /// Gives pictures the room they need when the text is this wide.
+    func fitPictures(in width: CGFloat) {
+        guard self.width != width else { return }
+        self.width = width
+        restyleLines(with: .picture) { _ in true }
+    }
+
     private func restyleLines(naming target: LinkTarget) {
+        restyleLines(with: .target) { ($0 as? LinkTarget)?.name == target.name }
+    }
+
+    private func restyleLines(with name: NSAttributedString.Key, where isAffected: (Any) -> Bool) {
         var lines: [NSRange] = []
         let text = storage.mutableString
-        storage.enumerateAttribute(.target, in: NSRange(location: 0, length: storage.length)) { value, range, _ in
-            guard let found = value as? LinkTarget, found.name == target.name else { return }
+        storage.enumerateAttribute(name, in: NSRange(location: 0, length: storage.length)) { value, range, _ in
+            guard let value, isAffected(value) else { return }
             lines.append(text.lineRange(for: range))
         }
+        guard !lines.isEmpty else { return }
         storage.beginEditing()
         lines.forEach { style.apply(to: storage, in: $0) }
         storage.endEditing()

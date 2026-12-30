@@ -533,6 +533,7 @@ private struct SyncSettings: View {
             }
         }
         .task { await model.updateGit() }
+        EncryptedSyncSettings(model: model)
     }
 
     private func connect() {

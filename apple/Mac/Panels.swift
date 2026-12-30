@@ -18,6 +18,7 @@ struct SidePanel: View {
             case .terminal: TerminalPanel(model: model)
             case .changes: ChangesPanel(model: model)
             case .sync: GitConflictsPanel(model: model)
+            case .devices: DeviceConflictsPanel(model: model)
             case .ask: AskPanel(model: model)
             }
         }
@@ -32,7 +33,7 @@ struct SidePanel: View {
         case .history: tr("Version history")
         case .terminal: "Terminal"
         case .changes: tr("Changes since the terminal opened")
-        case .sync: tr("Sync conflicts")
+        case .sync, .devices: tr("Sync conflicts")
         case .ask: tr("Ask your notes")
         }
     }
@@ -370,6 +371,34 @@ struct ConflictEditor: View {
         }
         .buttonStyle(.press).accessibilityAddTraits(selected ? .isSelected : [])
     }
+}
+
+/// Notes changed in the same lines on two devices. The other notes go on syncing.
+private struct DeviceConflictsPanel: View {
+    let model: AppModel
+    @State private var conflicts: [GitConflict]?
+
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 18) {
+                if let conflict = conflicts?.first {
+                    Text(tr("Files to resolve: \(conflicts?.count ?? 0)")).font(.system(size: 13)).foregroundStyle(Color(\.secondary))
+                    ConflictEditor(title: AppModel.title(of: conflict.path), detail: tr("Choose what stays in each place."),
+                                   oursName: tr("From this Mac"), theirsName: tr("From another device"), chunks: conflict.chunks) { text in
+                        Task { await model.encrypted.resolve(conflict.path, with: text); await load() }
+                    }
+                    .id(conflict.path)
+                } else if conflicts != nil {
+                    Text(tr("All conflicts are resolved.")).font(.system(size: 14))
+                    Button(tr("Sync")) { Task { model.panel = nil; await model.encrypted.sync() } }.buttonStyle(MainButton())
+                }
+            }
+            .padding(.horizontal, 20).padding(.bottom, 24).frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .task(id: model.encrypted.conflicts) { await load() }
+    }
+
+    private func load() async { conflicts = await model.encrypted.waitingConflicts() }
 }
 
 private struct GitConflictsPanel: View {

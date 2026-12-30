@@ -2,6 +2,9 @@ import Accelerate
 import AVFoundation
 import CoreAudio
 import os
+#if os(iOS)
+import UIKit
+#endif
 
 /// Sound on its way from an audio callback to the writer. The memory is set aside once, and the lock is held only for a copy,
 /// because the system does not wait for a callback that is late.
@@ -157,6 +160,46 @@ nonisolated final class RecordingFile {
     }
 }
 
+/// A microphone that runs until `stop`.
+nonisolated protocol Microphone: AnyObject {
+    var isRunning: Bool { get }
+    func stop()
+}
+
+/// The input that the system chose. `changed` comes after headphones were plugged in or taken away.
+nonisolated final class SystemMicrophone: Microphone {
+    private struct Missing: LocalizedError {
+        var errorDescription: String? { tr("No microphone was found.") }
+    }
+
+    /// A new engine each time: an old one keeps the format of a device that may be gone.
+    private let engine = AVAudioEngine()
+    private let observer: any NSObjectProtocol
+    var isRunning: Bool { engine.isRunning }
+
+    init(_ samples: SampleQueue, changed: @escaping @Sendable () -> Void) throws {
+        #if os(iOS)
+        try AVAudioSession.sharedInstance().setCategory(.record)
+        try AVAudioSession.sharedInstance().setActive(true)
+        #endif
+        let format = engine.inputNode.outputFormat(forBus: 0)
+        guard format.sampleRate > 0, format.channelCount > 0, format.commonFormat == .pcmFormatFloat32 else { throw Missing() }
+        let rate = format.sampleRate
+        engine.inputNode.installTap(onBus: 0, bufferSize: 2048, format: format) { buffer, _ in
+            samples.add(UnsafeMutableAudioBufferListPointer(buffer.mutableAudioBufferList), rate: rate)
+        }
+        engine.prepare()
+        try engine.start()
+        observer = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) { _ in changed() }
+    }
+
+    func stop() {
+        NotificationCenter.default.removeObserver(observer)
+        engine.inputNode.removeTap(onBus: 0)
+        engine.stop()
+    }
+}
+
 /// The microphone and the sound of the Mac, written to one file by a timer on a queue of its own.
 /// Everything but the queues of samples is touched only on `queue`.
 nonisolated final class SystemAudioCapture: AudioCapture, @unchecked Sendable {
@@ -179,14 +222,25 @@ nonisolated final class SystemAudioCapture: AudioCapture, @unchecked Sendable {
     private var file: RecordingFile?
     private var microphone = Side()
     private var mac: Side?
-    private var engine: AVAudioEngine?
-    private var observer: (any NSObjectProtocol)?
+    private var source: (any Microphone)?
+    private let open: OpenMicrophone
     private var tap: (any Sendable)?
+    #if os(macOS)
     private var speakersBlock: AudioObjectPropertyListenerBlock?
+    #else
+    private var observers: [any NSObjectProtocol] = []
+    #endif
+    /// Something of the system took the microphone, and Noter takes it back as soon as it can.
+    private var isInterrupted = false { didSet { latest.withLock { [isInterrupted] in $0.interrupted = isInterrupted } } }
     private var timer: (any DispatchSourceTimer)?
     /// When the running part began and how much of the file was written before it.
     private var running: (since: SuspendingClock.Instant, frames: Int64)?
     private var lastAttempt = SuspendingClock.now
+
+    typealias OpenMicrophone = @Sendable (SampleQueue, _ changed: @escaping @Sendable () -> Void) throws -> any Microphone
+
+    /// `open` is replaced in tests, which have no microphone.
+    init(open: @escaping OpenMicrophone = { try SystemMicrophone($0, changed: $1) }) { self.open = open }
 
     // MARK: Contract
 
@@ -217,14 +271,17 @@ nonisolated final class SystemAudioCapture: AudioCapture, @unchecked Sendable {
                 self.stopSources()
                 throw error
             }
-            if self.mac != nil { self.watchSpeakers() }
+            self.watchSystem()
             self.run()
             return failure
         }
     }
 
     func pause() async {
-        try? await onQueue { self.halt() }
+        try? await onQueue {
+            self.halt()
+            self.isInterrupted = false
+        }
     }
 
     func resume() async throws {
@@ -232,6 +289,7 @@ nonisolated final class SystemAudioCapture: AudioCapture, @unchecked Sendable {
             guard self.file != nil, self.running == nil else { return }
             try self.startMicrophone()
             self.run()
+            self.isInterrupted = false
             if self.mac != nil { self.restartMac() }
         }
     }
@@ -239,7 +297,7 @@ nonisolated final class SystemAudioCapture: AudioCapture, @unchecked Sendable {
     func stop() async {
         try? await onQueue {
             self.halt()
-            self.forgetSpeakers()
+            self.forgetSystem()
             // Closing the file writes its last packets.
             self.file = nil
         }
@@ -304,7 +362,7 @@ nonisolated final class SystemAudioCapture: AudioCapture, @unchecked Sendable {
             timer?.cancel()
         }
         guard !isLast, .now - lastAttempt > .seconds(2) else { return }
-        if engine == nil { restartMicrophone() }
+        if source == nil { restartMicrophone() }
         if mac != nil, tap == nil { restartMac() }
     }
 
@@ -312,34 +370,17 @@ nonisolated final class SystemAudioCapture: AudioCapture, @unchecked Sendable {
 
     // MARK: Sources
 
-    private struct NoMicrophone: LocalizedError {
-        var errorDescription: String? { tr("No microphone was found.") }
-    }
-
     private func startMicrophone() throws {
-        // A new engine each time: an old one keeps the format of a device that may be gone.
-        let engine = AVAudioEngine()
-        let format = engine.inputNode.outputFormat(forBus: 0)
-        guard format.sampleRate > 0, format.channelCount > 0, format.commonFormat == .pcmFormatFloat32 else { throw NoMicrophone() }
-        let (samples, rate) = (microphone.samples, format.sampleRate)
-        engine.inputNode.installTap(onBus: 0, bufferSize: 2048, format: format) { buffer, _ in
-            samples.add(UnsafeMutableAudioBufferListPointer(buffer.mutableAudioBufferList), rate: rate)
-        }
-        engine.prepare()
-        try engine.start()
-        observer = NotificationCenter.default.addObserver(forName: .AVAudioEngineConfigurationChange, object: engine, queue: nil) { [weak self] _ in
+        source = try open(microphone.samples) { [weak self] in
             // The engine must not be released inside its own notification.
             guard let self else { return }
-            queue.async { if self.engine?.isRunning == false { self.restartMicrophone() } }
+            queue.async { if self.source?.isRunning == false { self.restartMicrophone() } }
         }
-        self.engine = engine
     }
 
     private func stopMicrophone() {
-        if let observer { NotificationCenter.default.removeObserver(observer) }
-        engine?.inputNode.removeTap(onBus: 0)
-        engine?.stop()
-        (engine, observer) = (nil, nil)
+        source?.stop()
+        source = nil
     }
 
     /// After headphones were plugged in or taken away. Until it works, the recording goes on with silence on this side.
@@ -348,12 +389,14 @@ nonisolated final class SystemAudioCapture: AudioCapture, @unchecked Sendable {
         stopMicrophone()
         lastAttempt = .now
         try? startMicrophone()
-        let lost = engine == nil
+        let lost = source == nil
         latest.withLock { $0.microphoneLost = lost }
     }
 
     private func startMac(into samples: SampleQueue) throws {
+        #if os(macOS)
         if #available(macOS 14.4, *) { tap = try MacAudioTap(samples) }
+        #endif
     }
 
     /// The tap has the sample rate of the speakers, so it is made again for new ones.
@@ -371,22 +414,69 @@ nonisolated final class SystemAudioCapture: AudioCapture, @unchecked Sendable {
         tap = nil
     }
 
+    #if os(macOS)
     private static let speakers = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultOutputDevice, mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
 
-    private func watchSpeakers() {
+    /// New speakers need a new tap.
+    private func watchSystem() {
+        guard mac != nil else { return }
         let block: AudioObjectPropertyListenerBlock = { [weak self] _, _ in self?.restartMac() }
         var address = Self.speakers
         if AudioObjectAddPropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, queue, block) == noErr { speakersBlock = block }
     }
 
-    private func forgetSpeakers() {
+    private func forgetSystem() {
         guard let block = speakersBlock else { return }
         var address = Self.speakers
         AudioObjectRemovePropertyListenerBlock(AudioObjectID(kAudioObjectSystemObject), &address, queue, block)
         speakersBlock = nil
     }
+    #else
+    // MARK: Phone calls
+
+    private func watchSystem() {
+        let center = NotificationCenter.default
+        func watch(_ name: Notification.Name, _ react: @escaping @Sendable (SystemAudioCapture, UInt?) -> Void) {
+            observers.append(center.addObserver(forName: name, object: nil, queue: nil) { [weak self] notification in
+                let type = notification.userInfo?[AVAudioSessionInterruptionTypeKey] as? UInt
+                guard let self else { return }
+                queue.async { react(self, type) }
+            })
+        }
+        watch(AVAudioSession.interruptionNotification) { capture, type in
+            if type == AVAudioSession.InterruptionType.began.rawValue { capture.interrupt() } else { capture.goOn() }
+        }
+        // The system does not promise to tell about the end of a call, and it may refuse the microphone in the background.
+        watch(UIApplication.didBecomeActiveNotification) { capture, _ in capture.goOn() }
+        watch(AVAudioSession.mediaServicesWereResetNotification) { capture, _ in
+            capture.interrupt()
+            capture.goOn()
+        }
+    }
+
+    private func forgetSystem() {
+        observers.forEach(NotificationCenter.default.removeObserver)
+        observers = []
+        isInterrupted = false
+        try? AVAudioSession.sharedInstance().setActive(false, options: .notifyOthersOnDeactivation)
+    }
+
+    /// Time does not count until the microphone is back: iOS may stop Noter for the whole call.
+    private func interrupt() {
+        guard running != nil else { return }
+        halt()
+        isInterrupted = true
+    }
+
+    private func goOn() {
+        guard isInterrupted, file != nil, (try? startMicrophone()) != nil else { return }
+        run()
+        isInterrupted = false
+    }
+    #endif
 }
 
+#if os(macOS)
 /// Everything the Mac plays, through a tap that only Noter sees. The system asks for permission when it starts for the first time,
 /// and without permission it gives silence instead of an error.
 @available(macOS 14.4, *)
@@ -448,3 +538,4 @@ nonisolated private final class MacAudioTap: @unchecked Sendable {
         if tap != kAudioObjectUnknown { AudioHardwareDestroyProcessTap(tap) }
     }
 }
+#endif

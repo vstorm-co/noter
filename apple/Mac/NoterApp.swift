@@ -112,9 +112,9 @@ private struct NoterCommands: Commands {
         }
         CommandGroup(replacing: .saveItem) {
             Button(tr("Save")) { Task { await model.saveNow() } }.keyboardShortcut("s")
-            Button(tr("Sync")) { Task { await model.sync() } }
+            Button(tr("Sync")) { Task { await model.syncEverything() } }
                 .keyboardShortcut("s", modifiers: [.command, .shift])
-                .disabled(model.git?.connected != true)
+                .disabled(!model.syncs)
         }
         CommandGroup(after: .saveItem) {
             if let path = model.document?.path { ExportMenu(model: model, path: path) }

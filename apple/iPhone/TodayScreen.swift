@@ -42,7 +42,11 @@ struct TodayScreen: View {
         .animation(reduceMotion ? .easeOut(duration: 0.15) : .smooth(duration: 0.26), value: rows.map(\.id))
         .pageList().scrollDismissesKeyboard(.immediately)
         .refreshable { await model.refresh() }
-        .navigationTitle(tr("Today")).toolbar { SettingsButton(model: model) }
+        .navigationTitle(tr("Today"))
+        .toolbar {
+            ToolbarItem(placement: .topBarTrailing) { Button(tr("Record a meeting"), systemImage: "mic") { Task { await model.record() } }.disabled(model.recorder.isActive) }
+            SettingsButton(model: model)
+        }
         .overlay(alignment: .bottom) {
             if model.message == nil, let notice = tasks.notice {
                 Notice(text: notice.text, action: (tr("Undo"), { tasks.undo(notice.id) })) { if tasks.notice == notice { tasks.notice = nil } }.id(notice.id)
@@ -73,15 +77,20 @@ struct TodayScreen: View {
 }
 
 /// One line of text that becomes a task, with what Noter understood shown before saving.
-private struct QuickAdd: View {
+struct QuickAdd: View {
     let model: PhoneModel
     let today: String
+    /// For a task that says no day or hour itself.
+    var day: String?
+    var time: String?
+    var startsFocused = false
+    var onAdded: () -> Void = {}
     @State private var text = ""
     @State private var saving = false
     @FocusState private var focused: Bool
 
     var body: some View {
-        let task = QuickTask.read(text, today: today)
+        let task = QuickTask.read(text, today: today, day: day, time: time)
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 Image(systemName: "plus").foregroundStyle(Color(\.secondary)).accessibilityHidden(true)
@@ -103,6 +112,7 @@ private struct QuickAdd: View {
                 .font(.footnote).padding(.leading, 14).accessibilityElement(children: .combine)
             }
         }
+        .onAppear { if startsFocused { focused = true } }
     }
 
     private func save(_ task: QuickTask) {
@@ -113,15 +123,19 @@ private struct QuickAdd: View {
         let typed = text
         Task {
             // The text stays when saving failed, and when the user is already writing the next task.
-            if await model.add(task), text == typed { text = "" }
+            let added = await model.add(task)
+            if added, text == typed { text = "" }
             saving = false
+            if added { onAdded() }
         }
     }
 }
 
-private struct TaskRow: View {
+struct TaskRow: View {
     let row: TodayTasks.Row
     let today: String
+    /// The day whose tasks are listed. It is not repeated in every row.
+    var page: String?
     let toggle: () -> Void
     let move: (String) -> Void
     let pick: () -> Void
@@ -170,7 +184,7 @@ private struct TaskRow: View {
     }
 
     private var when: String {
-        guard let due = task.due, due != today else { return task.time ?? "" }
+        guard let due = task.due, due != page ?? today else { return task.time ?? "" }
         return Day.label(due, time: task.time)
     }
 }
@@ -201,7 +215,7 @@ struct DateSheet: View {
 
 // MARK: Events
 
-private struct AgendaRow: View {
+struct AgendaRow: View {
     let event: CalendarEvent
     let open: () -> Void
     @ScaledMetric(relativeTo: .footnote) private var timeWidth = 52.0
@@ -227,7 +241,7 @@ private struct AgendaRow: View {
     }
 }
 
-private struct EventSheet: View {
+struct EventSheet: View {
     let model: PhoneModel
     let event: CalendarEvent
     @Environment(\.dismiss) private var dismiss
@@ -249,6 +263,16 @@ private struct EventSheet: View {
                         Task { await model.openMeetingNote(for: event) }
                     }
                     .buttonStyle(WideButton())
+                    if !model.recorder.isActive {
+                        Button(tr("Record")) {
+                            dismiss()
+                            Task {
+                                await model.openMeetingNote(for: event)
+                                if let note = model.meetingNote(for: event) { await model.record(in: note) }
+                            }
+                        }
+                        .buttonStyle(WideButton(quiet: true))
+                    }
                     if let link = event.link, ["http", "https"].contains(link.scheme?.lowercased()) {
                         Button(tr("Open the link")) { openURL(link) }.buttonStyle(WideButton(quiet: true))
                     }

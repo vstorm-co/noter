@@ -1,5 +1,6 @@
 /// Why encrypted sync could not do something. Notes on this device are never changed because of any of these.
-#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, uniffi::Enum)]
+#[derive(Debug, Clone, PartialEq, Eq, thiserror::Error, uniffi::Enum, serde::Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum SyncProblem {
     #[error("it is off for this folder")]
     Off,

@@ -59,6 +59,9 @@ jobs:
       - run: rustup target add aarch64-apple-darwin
       - run: scripts/build-core.sh
         env: {TARGETS: aarch64-apple-darwin}
+      - name: Build the sync server for the tests
+        run: cargo build --locked -p noter-sync-server
+        working-directory: core
       - name: Test the app
         env:
           TEST_RUNNER_NOTER_REPORT_TIMING_ONLY: "1"

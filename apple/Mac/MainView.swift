@@ -331,13 +331,16 @@ private struct Sidebar: View {
     }
 
     @ViewBuilder private var sync: some View {
-        if let git = model.git, git.connected {
-            if git.conflicts > 0 {
-                IconButton(symbol: "exclamationmark.triangle", label: tr("Conflicts: \(git.conflicts)")) { model.panel = .sync }.foregroundStyle(Color(\.accent))
-            } else if model.syncing {
+        if model.syncs {
+            let (git, devices) = (Int(model.git?.conflicts ?? 0), model.encrypted.conflicts)
+            if git + devices > 0 {
+                IconButton(symbol: "exclamationmark.triangle", label: tr("Conflicts: \(git + devices)")) { model.panel = git > 0 ? .sync : .devices }.foregroundStyle(Color(\.accent))
+            } else if model.syncing || model.encrypted.syncing {
                 ProgressView().controlSize(.small).frame(width: 34, height: 34).accessibilityLabel(tr("Syncing"))
+            } else if let problem = model.encrypted.problem {
+                IconButton(symbol: "exclamationmark.arrow.triangle.2.circlepath", label: problem) { model.openSettings(.sync) }.foregroundStyle(Color(\.secondary))
             } else {
-                IconButton(symbol: "arrow.triangle.2.circlepath", label: tr("Sync")) { Task { await model.sync() } }.foregroundStyle(Color(\.secondary))
+                IconButton(symbol: "arrow.triangle.2.circlepath", label: tr("Sync")) { Task { await model.syncEverything() } }.foregroundStyle(Color(\.secondary))
             }
         } else {
             Image(systemName: "internaldrive").font(.system(size: 13)).foregroundStyle(Color(\.secondary)).frame(width: 34, height: 34)

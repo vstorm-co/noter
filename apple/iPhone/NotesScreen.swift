@@ -55,6 +55,7 @@ struct NotesScreen: View {
                 model.screens.append(.folder(folder))
             }
         }
+        PlaceRow(symbol: "point.3.connected.trianglepath.dotted", name: tr("Graph")) { model.screens.append(.graph(around: nil)) }
         PlaceRow(symbol: "trash", name: tr("Trash"), count: model.trash.count) { model.screens.append(.trash) }
         if !model.tags.isEmpty {
             SectionTitle(text: tr("Tags"))
@@ -75,7 +76,7 @@ struct NotesScreen: View {
 private struct PlaceRow: View {
     let symbol: String
     let name: String
-    let count: Int
+    var count: Int?
     var level = 0
     let open: () -> Void
 
@@ -85,7 +86,7 @@ private struct PlaceRow: View {
                 Image(systemName: symbol).foregroundStyle(Color(\.secondary)).frame(width: 24)
                 Text(name).lineLimit(1)
                 Spacer(minLength: 0)
-                Text("\(count)").font(.subheadline).foregroundStyle(Color(\.secondary)).monospacedDigit()
+                if let count { Text("\(count)").font(.subheadline).foregroundStyle(Color(\.secondary)).monospacedDigit() }
                 Image(systemName: "chevron.right").font(.caption.weight(.semibold)).foregroundStyle(Color(\.ring)).accessibilityHidden(true)
             }
             .padding(.leading, CGFloat(level) * 20).frame(minHeight: 36).contentShape(Rectangle())

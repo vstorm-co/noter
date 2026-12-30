@@ -45,8 +45,8 @@ struct Palette: View {
             actions.append(Item(id: "export-md", title: tr("Export as Markdown"), detail: "", symbol: "arrow.up.doc") { await model.export(note, as: .markdown) })
             actions.append(Item(id: "history", title: tr("Version history"), detail: "", symbol: "clock.arrow.circlepath") { model.panel = .history })
         }
-        if model.git?.connected == true {
-            actions.append(Item(id: "sync", title: tr("Sync"), detail: "Git", symbol: "arrow.triangle.2.circlepath") { await model.sync() })
+        if model.syncs {
+            actions.append(Item(id: "sync", title: tr("Sync"), detail: "", symbol: "arrow.triangle.2.circlepath") { await model.syncEverything() })
         }
         actions += (model.tools ?? []).map { tool in
             let folder = model.document?.folder ?? ""

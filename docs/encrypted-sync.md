@@ -1,14 +1,28 @@
 # Encrypted sync (experimental)
 
 !!! danger "Not reviewed"
-    Nobody outside the project has checked this design or its code. It is off by default and has no screen in the app yet.
+    Nobody outside the project has checked this design or its code. It is off by default. The Mac and the iPhone
+    app have a screen for it, the Windows and Linux app does not.
     Do not rely on it for notes whose disclosure would hurt you, and keep a backup.
 
 Notes sync through a server that you can run yourself. They are encrypted on your device, and the server keeps only
 ciphertext. Changes from two devices are merged on the device, by the same rules as everywhere else in Noter.
 
-This page describes what is protected, what is not, and how it works. It is written for the people who build the screens
-and for a reviewer.
+## Turn it on
+
+Run the server first, see [Run a server](#run-a-server). Then open **Settings › Synchronization** on the Mac, or **Settings › Encrypted
+sync** on the iPhone.
+
+- **First device:** give the address and the password of the server. Write down the 24 recovery words: they are shown once.
+- **Another device:** choose **Add a device** on the first one and copy its code to the new one. Compare the number on both screens
+  before you confirm.
+- **No device left:** use the recovery words.
+
+Noter syncs a few seconds after you stop writing and every three minutes. When the same line was changed on two devices, a warning
+appears in the corner of the sidebar and you choose what stays. When many files are gone from the folder at once, Noter sends
+nothing until you confirm.
+
+This page describes what is protected, what is not, and how it works. It is written for a reviewer.
 
 ## What it protects
 

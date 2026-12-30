@@ -10,6 +10,15 @@
   recovery after a crash
 - Transcripts with times and speakers, on this Mac (Parakeet v3) or with your own OpenAI or ElevenLabs key; optional summary
   and next steps
+- Recording with the microphone of the iPhone, also with a locked screen; it waits during a phone call and goes on after it
+- Photos, the camera, files and copied pictures go into a note on the iPhone
+- The `/` menu on the iPhone, also behind a button above the keyboard
+- Calendar on the iPhone with a day, a week and a month
+- Graph on the iPhone, for all notes or around one
+- Cards can be dragged within a column and to another one on the iPhone
+- Save texts, links and pictures from the share menu of other iPhone apps
+- Widgets for the iPhone: today's tasks, which can be completed there, and buttons for a new task or note
+- A recording shows on the locked screen and in the Dynamic Island of the iPhone, with pause and stop
 - Listen in Noter: click a time in a transcript to hear it, with the spoken paragraph marked, on the Mac and the iPhone
 - A note for a meeting that comes back links to the last one and lists what is still open
 - Lines that an agent or another device writes into the open note are tinted for a moment
@@ -40,8 +49,8 @@
   trash, Today, boards and quick capture, in English and Polish
 - Notes in iCloud Drive: notes that are not downloaded yet are shown and fetched, and a note changed on two devices is merged or
   shown as a conflict
-- The core can sync end-to-end encrypted through a server you run yourself. Experimental, not reviewed by anyone outside the project,
-  and without a screen in the apps yet
+- End-to-end encrypted sync through a server you run yourself, on the Mac and the iPhone: recovery words, devices added with a code. Experimental and
+  not reviewed by anyone outside the project
 
 ## 0.1.0 (2026-12-30)
 

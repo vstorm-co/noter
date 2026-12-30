@@ -35,8 +35,11 @@ class NotesModel {
     @ObservationIgnored let reminders = Reminders(center: SystemReminderCenter())
     @ObservationIgnored let events: Events
     @ObservationIgnored let playback = Playback()
+    @ObservationIgnored private(set) lazy var encrypted = EncryptedSync(notes: self)
     @ObservationIgnored private(set) var core: Noter?
     @ObservationIgnored private(set) var access: FileAccess?
+    /// Files of this folder that stay on this device, such as the index.
+    @ObservationIgnored private(set) var data: URL?
     @ObservationIgnored private var preparing: Task<Void, Never>?
     @ObservationIgnored private var pictureTask: Task<Void, Never>?
     @ObservationIgnored private var saveTask: Task<Void, Never>?
@@ -66,7 +69,7 @@ class NotesModel {
         waitTask?.cancel()
         pictureTask?.cancel()
         pictureTask = nil
-        (core, vault, document, board, self.access) = (opened, url, nil, nil, access)
+        (core, vault, document, board, self.access, self.data) = (opened, url, nil, nil, access, URL(filePath: data))
         (waiting, conflicted) = ([], [])
         pictures.removeAll()
         playback.close()
@@ -172,6 +175,12 @@ class NotesModel {
             await reload()
             await followSync()
         } while refreshAgain
+    }
+
+    /// After something other than an edit changed many notes at once.
+    func reloadAll() async {
+        for document in openDocuments { await reloadDocument(document) }
+        await reload()
     }
 
     func reloadDocument(_ document: Document) async {
@@ -314,6 +323,7 @@ class NotesModel {
         let outcome = await attempt(.writing([path])) { try $0.save(path: path, base: base, text: text) }
         saving = false
         apply(outcome, saved: text, to: document)
+        encrypted.changed()
         await reload()
     }
 
@@ -385,8 +395,9 @@ class NotesModel {
 
     // MARK: Tasks
 
-    func complete(_ item: DatedTask) async -> TaskChange? {
-        let (path, task, today) = (item.path, item.task, Day.iso())
+    /// A task that repeats goes on from `today`.
+    func complete(_ item: DatedTask, today: String = Day.iso()) async -> TaskChange? {
+        let (path, task) = (item.path, item.task)
         return await changeTask(in: path) { try $0.completeTask(path: path, line: task.line, source: task.source, today: today) }
     }
 
