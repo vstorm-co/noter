@@ -2,20 +2,23 @@
 
 use similar::{Algorithm, DiffOp, capture_diff_slices};
 
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum, serde::Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum MergeChunk {
     Agreed { text: String },
     Conflict { base: String, ours: String, theirs: String },
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub enum LineKind {
     Same,
     Added,
     Removed,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct DiffLine {
     pub kind: LineKind,
     pub text: String,

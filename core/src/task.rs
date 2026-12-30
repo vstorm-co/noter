@@ -28,7 +28,8 @@ pattern!(IDENTITY, r"\s*(?:🆔|⛔)\u{FE0F}?\s*[A-Za-z0-9_-]+(?:\s*,\s*[A-Za-z0
 pattern!(TIME, r"^\d{1,2}:\d{2}$");
 
 /// One edit of a note's lines, kept so that it can be undone.
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct TaskChange {
     pub path: String,
     /// First changed line, counted from 0 in the file.
@@ -40,7 +41,8 @@ pub struct TaskChange {
 }
 
 /// A task to be written.
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct QuickTask {
     pub text: String,
     pub due: String,
@@ -48,7 +50,8 @@ pub struct QuickTask {
 }
 
 /// What a typed phrase such as "Send offer tomorrow 15:00" says. The caller decides what a missing date means.
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct QuickPhrase {
     pub text: String,
     pub due: Option<String>,

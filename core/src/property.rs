@@ -28,7 +28,8 @@ pub const STANDARD: [(&str, PropertyKind); 7] = [
     ("summary", PropertyKind::Text),
 ];
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, uniffi::Enum)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, uniffi::Enum, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub enum PropertyKind {
     Text,
     List,
@@ -39,7 +40,8 @@ pub enum PropertyKind {
     Other,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Property {
     pub name: String,
     pub values: Vec<String>,
@@ -48,14 +50,16 @@ pub struct Property {
     pub standard: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct NoteProperties {
     pub properties: Vec<Property>,
     /// Why the block could not be read. It is never rewritten then.
     pub error: Option<String>,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum)]
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Enum, serde::Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum PropertyEdit {
     /// Adds the property when it is missing.
     Set {

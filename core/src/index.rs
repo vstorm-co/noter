@@ -21,7 +21,8 @@ const PREVIEW_CHARS: usize = 140;
 /// Values of one property worth offering.
 const SUGGESTED_VALUES: usize = 50;
 
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct NoteSummary {
     pub path: String,
     pub title: String,
@@ -34,20 +35,23 @@ pub struct NoteSummary {
     pub board: bool,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct TagCount {
     pub tag: String,
     pub notes: u32,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Backlink {
     pub path: String,
     pub title: String,
     pub sentence: String,
 }
 
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct DatedTask {
     pub path: String,
     pub title: String,
@@ -55,7 +59,8 @@ pub struct DatedTask {
 }
 
 /// A property that notes use, or that Noter offers before they do.
-#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record)]
+#[derive(Debug, Clone, PartialEq, Eq, uniffi::Record, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct KnownProperty {
     pub name: String,
     pub kind: PropertyKind,
