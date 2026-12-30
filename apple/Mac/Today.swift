@@ -29,6 +29,14 @@ enum Day {
     }
 }
 
+extension QuickTask {
+    /// Words that say no day or hour take the given ones. Nil without any text.
+    static func read(_ text: String, today: String, day: String? = nil, time: String? = nil) -> Self? {
+        guard let phrase = (try? readQuickPhrase(input: text, today: today)) ?? nil else { return nil }
+        return Self(text: phrase.text, due: phrase.due ?? day ?? today, time: phrase.time ?? (phrase.due == nil ? time : nil))
+    }
+}
+
 extension AppModel {
     func open(_ item: DatedTask) async {
         await show(item.path)
@@ -180,6 +188,7 @@ struct TodayView: View {
     let model: AppModel
     @State private var tasks: TodayTasks
     @State private var today = Day.iso()
+    @State private var events: [CalendarEvent] = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(model: AppModel) {
@@ -194,10 +203,11 @@ struct TodayView: View {
                 header
                 QuickAdd(model: model, today: today)
                 if let problem = model.reminders.problem { ReminderProblem(problem: problem) }
+                agenda
                 group(tr("Overdue"), rows.filter { ($0.item.task.due ?? "") < today })
                 group(tr("Today"), rows.filter { $0.item.task.due == today })
                 group(tr("Next 7 days"), rows.filter { ($0.item.task.due ?? "") > today })
-                if rows.isEmpty {
+                if rows.isEmpty, events.isEmpty {
                     EmptyState(symbol: "sun.max", title: tr("Nothing is due in the next 7 days"), detail: tr("Add a task above, or a date next to a checkbox in a note.")).padding(.top, 60)
                 }
             }
@@ -206,6 +216,10 @@ struct TodayView: View {
         }
         .background(PaneBackground(color: \.content, from: .window))
         .overlay(alignment: .bottom) { if model.message == nil { undoBar } }
+        .task(id: "\(today)|\(model.events.revision)") {
+            let day = CalendarSpan(mode: .day, anchor: Day.date(today)).range
+            events = await model.events.events(in: day)
+        }
         .onReceive(NotificationCenter.default.publisher(for: .NSCalendarDayChanged).receive(on: RunLoop.main)) { _ in
             today = Day.iso()
             Task { await model.reload() }
@@ -213,6 +227,18 @@ struct TodayView: View {
         .onReceive(NotificationCenter.default.publisher(for: NSApplication.didBecomeActiveNotification)) { _ in
             // The user may be back from allowing notifications in System Settings.
             if model.reminders.problem != nil { Task { await model.updateReminders() } }
+            if model.events.isOn { model.events.refresh() }
+        }
+    }
+
+    /// What is in the calendars of the Mac today. Finished meetings stay, only quieter.
+    @ViewBuilder private var agenda: some View {
+        if model.events.isOn, model.events.denied { EventsProblem() }
+        if !events.isEmpty {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(tr("Calendar")).font(.system(size: 13, weight: .semibold)).foregroundStyle(Color(\.secondary)).padding(.bottom, 8)
+                ForEach(events) { AgendaRow(model: model, event: $0) }
+            }
         }
     }
 
@@ -230,6 +256,7 @@ struct TodayView: View {
                         await model.updateReminders()
                     }
                 }))
+                Toggle(tr("Show events from my calendars"), isOn: Binding(get: { model.events.isOn }, set: { on in Task { await model.events.turn(on: on) } }))
             } label: {
                 Image(systemName: "ellipsis").font(.system(size: 14.5)).frame(width: 34, height: 34).contentShape(Circle())
             }
@@ -252,18 +279,36 @@ struct TodayView: View {
 
     @ViewBuilder private var undoBar: some View {
         if let notice = tasks.notice {
-            HStack(spacing: 12) {
-                Text(notice.text).font(.system(size: 13)).lineLimit(1)
-                Button(tr("Undo")) { tasks.undo(notice.id) }
-                    .buttonStyle(.plain).font(.system(size: 13, weight: .semibold)).foregroundStyle(Color(\.accent)).frame(height: 34).contentShape(Rectangle())
-            }
-            .padding(.horizontal, 18).padding(.vertical, 3)
-            .floating().frame(maxWidth: 480).padding(.bottom, 24).transition(.opacity)
-            .task(id: notice.id) {
-                try? await Task.sleep(for: .seconds(6))
-                if !Task.isCancelled, tasks.notice == notice { tasks.notice = nil }
-            }
+            UndoBar(text: notice.text, id: notice.id) { tasks.undo(notice.id) } end: { if tasks.notice == notice { tasks.notice = nil } }
         }
+    }
+}
+
+private struct AgendaRow: View {
+    let model: AppModel
+    let event: CalendarEvent
+    @State private var showing = false
+
+    var body: some View {
+        TimelineView(.everyMinute) { context in
+            let (over, now) = (event.end <= context.date && !event.allDay, !event.allDay && event.start <= context.date && context.date < event.end)
+            Button { showing = true } label: {
+                HStack(spacing: 12) {
+                    Text(event.allDay ? tr("all day") : CalendarRow.time(event.start)).font(.system(size: 13)).monospacedDigit()
+                        .foregroundStyle(Color(now ? \.accent : \.secondary)).frame(width: 52, alignment: .leading)
+                    Capsule().fill(Color(now ? \.accent : \.ring)).frame(width: 3, height: 26)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(event.title.isEmpty ? tr("No title") : event.title).font(.system(size: 15)).lineLimit(1)
+                        if let place = event.place { Text(place).font(.system(size: 13)).foregroundStyle(Color(\.secondary)).lineLimit(1) }
+                    }
+                    Spacer()
+                }
+                .frame(minHeight: 44).opacity(over ? 0.5 : 1).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .popover(isPresented: $showing) { EventDetails(model: model, event: event) { showing = false } }
+        }
+        .overlay(alignment: .top) { Color(\.line).frame(height: 1) }
     }
 }
 
@@ -364,7 +409,7 @@ private struct QuickAdd: View {
     @State private var saving = false
 
     var body: some View {
-        let task = try? readQuickTask(input: text, today: today)
+        let task = QuickTask.read(text, today: today)
         VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 10) {
                 Image(systemName: "plus").font(.system(size: 13)).foregroundStyle(Color(\.secondary)).frame(width: 17)

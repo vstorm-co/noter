@@ -29,7 +29,7 @@ pub use index::{Backlink, DatedTask, Graph, GraphKind, GraphLink, GraphNode, Kno
 pub use merge::{DiffLine, LineKind, MergeChunk};
 pub use parse::Checkbox;
 pub use property::{NoteProperties, Property, PropertyEdit, PropertyKind};
-pub use task::{QuickTask, TaskChange};
+pub use task::{QuickPhrase, QuickTask, TaskChange};
 pub use trash::TrashItem;
 
 use history::History;
@@ -135,9 +135,9 @@ pub fn edit_property(text: String, edit: PropertyEdit) -> Result<String> {
     property::edit(&text, &edit)
 }
 
-/// What a phrase typed into the quick-add field means. None when it holds no task yet.
+/// What a phrase typed as a quick task says. None when it holds no text yet.
 #[uniffi::export]
-pub fn read_quick_task(input: String, today: String) -> Result<Option<QuickTask>> {
+pub fn read_quick_phrase(input: String, today: String) -> Result<Option<QuickPhrase>> {
     Ok(task::quick(&input, task::iso_date(&today)?))
 }
 

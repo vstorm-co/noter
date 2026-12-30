@@ -147,6 +147,8 @@ private struct GeneralSettings: View {
     let model: AppModel
     @AppStorage(Language.key) private var language = Language.en.rawValue
 
+    @Environment(QuickCapture.self) private var capture
+
     var body: some View {
         ProfileCard()
         Card(note: tr("System menus change after Noter is opened again.")) {
@@ -167,7 +169,42 @@ private struct GeneralSettings: View {
             }))
             if let problem = model.reminders.problem { ReminderProblem(problem: problem).settingRow() }
         }
+        CaptureCard(capture: capture)
+        CalendarCard(events: model.events)
         NewNotesCard(model: model)
+    }
+}
+
+private struct CaptureCard: View {
+    let capture: QuickCapture
+
+    var body: some View {
+        Card(title: tr("Quick capture"), note: tr("Noter then stays in the menu bar after its window is closed.")) {
+            SwitchRow(title: tr("Capture from any app"), detail: tr("A small window for a note or a task, over whatever you are doing"),
+                      isOn: Binding(get: { capture.isOn }, set: { capture.turn(on: $0) }))
+            if capture.isOn {
+                SettingRow(title: tr("Shortcut"), detail: capture.taken ? tr("Another app already uses these keys. Choose different ones.") : nil) { ShortcutField(capture: capture) }
+            }
+        }
+    }
+}
+
+/// Which calendars of the Mac are shown.
+private struct CalendarCard: View {
+    let events: Events
+
+    var body: some View {
+        Card(title: tr("Calendar"), note: tr("Accounts such as iCloud, Google and Microsoft are added in System Settings › Internet Accounts. Noter only reads events.")) {
+            SwitchRow(title: tr("Show events from my calendars"), detail: tr("In Today and in the calendar, next to tasks"),
+                      isOn: Binding(get: { events.isOn }, set: { on in Task { await events.turn(on: on) } }))
+            if events.isOn {
+                if events.denied { EventsProblem().settingRow() }
+                ForEach(events.calendars) { calendar in
+                    SwitchRow(title: calendar.title, detail: calendar.account, isOn: Binding(get: { !events.hidden.contains(calendar.id) }, set: { events.show(calendar, $0) }))
+                }
+            }
+        }
+        .task { events.refresh() }
     }
 }
 

@@ -11,6 +11,7 @@ struct NoterApp: App {
     var body: some Scene {
         Window("Noter", id: "main") {
             MainView(model: delegate.model)
+                .environment(delegate.capture)
                 .id(language)
                 .environment(\.locale, Language.current.locale)
                 .preferredColorScheme(Preference.colorScheme(appearance))
@@ -18,14 +19,26 @@ struct NoterApp: App {
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1320, height: 860)
-        .commands { NoterCommands(model: delegate.model, language: language) }
+        .commands { NoterCommands(model: delegate.model, capture: delegate.capture, language: language) }
+
+        MenuBarExtra(isInserted: Binding(get: { delegate.capture.isOn }, set: { delegate.capture.turn(on: $0) })) {
+            StatusMenu(model: delegate.model, capture: delegate.capture).id(language)
+        } label: {
+            Image(systemName: "square.and.pencil").accessibilityLabel("Noter")
+        }
     }
 }
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
     let model = AppModel()
+    private(set) lazy var capture = QuickCapture(model: model)
 
-    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
+    func applicationDidFinishLaunching(_ notification: Notification) {
+        // Tests run inside the app and must not take keys from the user.
+        if NSClassFromString("XCTestCase") == nil { capture.start() }
+    }
+
+    func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { !capture.isOn }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         // A card or title still being typed is kept when its field loses focus, which SwiftUI reports a moment later.
@@ -43,6 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
 private struct NoterCommands: Commands {
     let model: AppModel
+    let capture: QuickCapture
     /// Only to build the menus again after a change.
     let language: String
 
@@ -58,6 +72,8 @@ private struct NoterCommands: Commands {
                 }
             }
             .disabled(model.templates.isEmpty)
+            // Its keys work in every app, so the menu only names them.
+            Button(tr("Quick capture") + (capture.isOn ? "   \(capture.shortcut.name)" : "")) { capture.open() }
             Divider()
             Button(tr("Open Folder…")) { Task { await model.chooseVault() } }.keyboardShortcut("o")
         }
@@ -77,6 +93,7 @@ private struct NoterCommands: Commands {
             Button(tr("Checkbox")) { model.editor.toggleCheckbox() }.keyboardShortcut("l")
         }
         CommandGroup(before: .sidebar) {
+            Button(SidebarPart.calendar.name) { model.place = .calendar }.keyboardShortcut("k", modifiers: [.command, .control]).disabled(model.vault == nil)
             Button(SidebarPart.graph.name) { model.place = .graph }.keyboardShortcut("g", modifiers: [.command, .control]).disabled(model.vault == nil)
             Button(tr("Version history")) { model.panel = model.panel == .history ? nil : .history }
                 .keyboardShortcut("h", modifiers: [.command, .shift])

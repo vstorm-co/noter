@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Calendar with a day, a week and a month: tasks with a date and events from the calendars of the Mac; add a task by
+  double-clicking an hour, drag it to another day, create a note for a meeting
+- Today shows the events of the day
+- Quick capture: ⌃⌥N in any app opens a small window for a note or a task, and Noter stays in the menu bar
+- App icon
+
 - Mac app: folders of Markdown notes, live-preview editor, smart lists, `/` menu, properties, tags, links and backlinks,
   templates, pictures and PDFs, search, version history, trash
 - Boards: columns and cards in Markdown compatible with the Obsidian Kanban plugin, with dragging, keyboard control, undo
