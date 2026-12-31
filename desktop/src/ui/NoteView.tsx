@@ -46,6 +46,7 @@ function Paper({ app, note, nonce }: { app: AppModel; note: OpenNote; nonce: str
         <Properties app={app} note={note} />
         <div ref={place} class="editor" />
         <Backlinks app={app} note={note} />
+        <Length note={note} />
       </div>
       {/* A click below the text goes on writing it. */}
       <div class="below" onMouseDown={(event) => { event.preventDefault(); app.editor?.focus(); }} />
@@ -72,6 +73,12 @@ function Title({ app, note }: { app: AppModel; note: OpenNote }) {
       }}
     />
   );
+}
+
+/** How long the note is, from when it was last read or written. */
+function Length({ note }: { note: OpenNote }) {
+  const info = note.info.value;
+  return info && info.words > 0 ? <p class="length">{tr("Words: {0} · Reading: {1} min", info.words, info.minutes)}</p> : null;
 }
 
 function Backlinks({ app, note }: { app: AppModel; note: OpenNote }) {

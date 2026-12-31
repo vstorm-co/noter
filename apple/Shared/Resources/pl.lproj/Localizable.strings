@@ -827,3 +827,15 @@
 "Other (CalDAV)" = "Inne (CalDAV)";
 "Usually signed in already" = "Zwykle już zalogowane";
 "macOS opens Internet Accounts. Choose the service, sign in and turn on Calendars. The events then appear here by themselves; the first time can take a few minutes." = "macOS otworzy Konta internetowe. Wybierz usługę, zaloguj się i włącz Kalendarze. Wydarzenia pojawią się tu same; za pierwszym razem może to potrwać kilka minut.";
+"Pinned" = "Przypięte";
+"Pin to top" = "Przypnij na górze";
+"Unpin" = "Odepnij";
+"Words: %lld · Reading: %lld min" = "Słowa: %lld · Czytanie: %lld min";
+"Add row above" = "Dodaj wiersz powyżej";
+"Add row below" = "Dodaj wiersz poniżej";
+"Delete row" = "Usuń wiersz";
+"Add column before" = "Dodaj kolumnę przed";
+"Add column after" = "Dodaj kolumnę po";
+"Align left" = "Wyrównaj do lewej";
+"Align center" = "Wyśrodkuj";
+"Align right" = "Wyrównaj do prawej";

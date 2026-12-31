@@ -10,6 +10,7 @@ final class MarkdownEngine: NSObject, @preconcurrency NSLayoutManagerDelegate, @
     var replacing = false
     private var hasSound = false
     private var width = CGFloat.infinity
+    private var tableWidth: CGFloat
     /// Lines that are new while a list gets new numbers. Everything else keeps its look.
     var renumbered: () -> [NSRange]? = { nil }
     var picture: (LinkTarget, @escaping @MainActor () -> Void) -> PlatformImage? = { _, _ in nil }
@@ -22,6 +23,7 @@ final class MarkdownEngine: NSObject, @preconcurrency NSLayoutManagerDelegate, @
         container = NSTextContainer(size: CGSize(width: width, height: CGFloat.greatestFiniteMagnitude))
         container.widthTracksTextView = true
         container.lineFragmentPadding = 0
+        tableWidth = width
         super.init()
         layout.addTextContainer(container)
         storage.addLayoutManager(layout)
@@ -133,7 +135,7 @@ final class MarkdownEngine: NSObject, @preconcurrency NSLayoutManagerDelegate, @
     // MARK: Styling
 
     private var style: MarkdownStyle {
-        MarkdownStyle(look: look, hasSound: hasSound, width: width) { [weak self] target in
+        MarkdownStyle(look: look, hasSound: hasSound, width: width, tableWidth: tableWidth) { [weak self] target in
             guard let self else { return nil }
             return picture(target) { [weak self] in self?.restyleLines(naming: target) }
         }
@@ -185,6 +187,13 @@ final class MarkdownEngine: NSObject, @preconcurrency NSLayoutManagerDelegate, @
         restyleLines(with: .picture) { _ in true }
     }
 
+    /// Tables have to be laid out again when the page is wider or narrower.
+    func fitTables() {
+        guard abs(container.size.width - tableWidth) > 0.5, container.size.width > 0 else { return }
+        tableWidth = container.size.width
+        restyleLines(with: .table) { _ in true }
+    }
+
     private func restyleLines(naming target: LinkTarget) {
         restyleLines(with: .target) { ($0 as? LinkTarget)?.name == target.name }
     }
@@ -194,7 +203,9 @@ final class MarkdownEngine: NSObject, @preconcurrency NSLayoutManagerDelegate, @
         let text = storage.mutableString
         storage.enumerateAttribute(name, in: NSRange(location: 0, length: storage.length)) { value, range, _ in
             guard let value, isAffected(value) else { return }
-            lines.append(text.lineRange(for: range))
+            let line = text.lineRange(for: range)
+            // Rows of a table are measured together.
+            if let last = lines.last, NSMaxRange(last) >= line.location { lines[lines.count - 1] = NSUnionRange(last, line) } else { lines.append(line) }
         }
         guard !lines.isEmpty else { return }
         storage.beginEditing()
@@ -237,7 +248,13 @@ final class MarkdownEngine: NSObject, @preconcurrency NSLayoutManagerDelegate, @
         var plainUntil = 0
         for i in 0..<range.length where characterIndexes[i] >= plainUntil {
             let at = characterIndexes[i]
-            var (widget, date, marker) = (NSRange(), NSRange(), NSRange())
+            var (widget, date, marker, table) = (NSRange(), NSRange(), NSRange(), NSRange())
+            let row = storage.attribute(.table, at: at, effectiveRange: &table) as? TableRow
+            if let row, let sign = tableSign(at, in: row) {
+                result[i] = sign == at ? .controlCharacter : .null
+                changed = true
+                continue
+            }
             let isWidget = storage.attribute(.widget, at: at, effectiveRange: &widget) != nil
             let label = storage.attribute(.date, at: at, effectiveRange: &date) as? FieldLabel
             let isDate = label != nil
@@ -249,7 +266,7 @@ final class MarkdownEngine: NSObject, @preconcurrency NSLayoutManagerDelegate, @
                 result[i] = isFirst ? .controlCharacter : .null
                 changed = true
             } else if !isDate, !isMarker {
-                plainUntil = min(NSMaxRange(widget), NSMaxRange(date), NSMaxRange(marker))
+                if row == nil { plainUntil = min(NSMaxRange(widget), NSMaxRange(date), NSMaxRange(marker), NSMaxRange(table)) }
             } else if layout.active.location != NSNotFound, layout.active.contains(at) {
                 continue
             } else if isDate {
@@ -268,6 +285,31 @@ final class MarkdownEngine: NSObject, @preconcurrency NSLayoutManagerDelegate, @
         return range.length
     }
 
+    // MARK: Tables
+
+    /// The first of the hidden characters that `at` belongs to: a sign between cells, or a whole line that is drawn.
+    private func tableSign(_ at: Int, in row: TableRow) -> Int? {
+        let line = storage.mutableString.lineRange(for: NSRange(location: at, length: 0)).location
+        if layout.isDrawn(row, at: at) { return storage.mutableString.character(at: at) == 10 ? nil : line }
+        guard row.kind != .separator, !row.grid.wraps else { return nil }
+        return row.parts.gaps.first { NSLocationInRange(at - line, $0) }.map { line + $0.location }
+    }
+
+    /// How far a hidden sign moves the text after it. Nil when the character is not such a sign.
+    private func tableStop(at index: Int) -> CGFloat? {
+        guard let row = storage.attribute(.table, at: index, effectiveRange: nil) as? TableRow, tableSign(index, in: row) == index else { return nil }
+        guard !layout.isDrawn(row, at: index) else { return 0 }
+        let line = storage.mutableString.lineRange(for: NSRange(location: index, length: 0)).location
+        return row.parts.gaps.firstIndex { $0.location == index - line }.map { row.stop(after: $0, scale: look.scale) }
+    }
+
+    /// The line under the header has no height, so the caret goes past it.
+    func pastSeparator(from old: NSRange, to new: NSRange) -> NSRange {
+        guard new.length == 0, new.location < storage.length, new != old, let row = storage.attribute(.table, at: new.location, effectiveRange: nil) as? TableRow, row.kind == .separator,
+              let table = TableEdit(in: storage, at: new.location) else { return new }
+        return table.pastSeparator(down: old.location < new.location && table.hasRows).map { NSRange(location: $0, length: 0) } ?? new
+    }
+
     private func startsLine(_ at: Int) -> Bool {
         at == 0 || storage.mutableString.character(at: at - 1) == 10
     }
@@ -280,12 +322,14 @@ final class MarkdownEngine: NSObject, @preconcurrency NSLayoutManagerDelegate, @
 
     func layoutManager(_ manager: NSLayoutManager, shouldUse action: NSLayoutManager.ControlCharacterAction, forControlCharacterAt index: Int) -> NSLayoutManager.ControlCharacterAction {
         let drawn = storage.attribute(.widget, at: index, effectiveRange: nil) ?? storage.attribute(.date, at: index, effectiveRange: nil)
-        return drawn == nil && !isHidden(index) ? action : .whitespace
+        return drawn == nil && !isHidden(index) && tableStop(at: index) == nil ? action : .whitespace
     }
 
     func layoutManager(_ manager: NSLayoutManager, boundingBoxForControlGlyphAt glyph: Int, for container: NSTextContainer, proposedLineFragment proposed: CGRect, glyphPosition position: CGPoint, characterIndex index: Int) -> CGRect {
         let width = if let label = storage.attribute(.date, at: index, effectiveRange: nil) as? FieldLabel {
             MarkdownLayoutManager.dateWidth(label, scale: look.scale)
+        } else if let stop = tableStop(at: index) {
+            max(stop - position.x, 0)
         } else {
             storage.attribute(.widget, at: index, effectiveRange: nil) == nil ? 0 : MarkdownStyle.widgetWidth * look.scale
         }
@@ -302,6 +346,13 @@ final class MarkdownEngine: NSObject, @preconcurrency NSLayoutManagerDelegate, @
             rect.pointee.size.height -= style.minimumLineHeight - 1
             used.pointee.size.height = 1
             baselineOffset.pointee = 1
+            return true
+        }
+        if let row = storage.attribute(.table, at: at, effectiveRange: nil) as? TableRow, layout.isDrawn(row, at: at) {
+            let height = row.kind == .separator ? 1 : row.height + TableRow.padding * look.scale
+            rect.pointee.size.height += height - style.minimumLineHeight
+            used.pointee.size.height = rect.pointee.height
+            baselineOffset.pointee = rect.pointee.height / 2
             return true
         }
         if storage.mutableString.character(at: at) == 10 {

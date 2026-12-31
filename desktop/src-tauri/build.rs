@@ -12,6 +12,7 @@ const COMMANDS: &[&str] = &[
     "create_vault",
     "delete_forever",
     "delete_note",
+    "set_pinned",
     "edit_board",
     "edit_property",
     "first_value",

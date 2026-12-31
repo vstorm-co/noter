@@ -390,6 +390,11 @@ class NotesModel {
         }
     }
 
+    func pin(_ note: NoteSummary) async {
+        let (path, pinned) = (note.path, !note.pinned)
+        _ = await changeFile(in: path) { try $0.setPinned(path: path, pinned: pinned) }
+    }
+
     /// A file has a new path.
     func moved(_ path: String, to new: String) {}
 
@@ -398,26 +403,26 @@ class NotesModel {
     /// A task that repeats goes on from `today`.
     func complete(_ item: DatedTask, today: String = Day.iso()) async -> TaskChange? {
         let (path, task) = (item.path, item.task)
-        return await changeTask(in: path) { try $0.completeTask(path: path, line: task.line, source: task.source, today: today) }
+        return await changeFile(in: path) { try $0.completeTask(path: path, line: task.line, source: task.source, today: today) }
     }
 
     func move(_ item: DatedTask, to due: String) async -> TaskChange? {
         let (path, task) = (item.path, item.task)
-        return await changeTask(in: path) { try $0.moveTask(path: path, line: task.line, source: task.source, due: due) }
+        return await changeFile(in: path) { try $0.moveTask(path: path, line: task.line, source: task.source, due: due) }
     }
 
     /// Without `time` the task is for the whole day.
     func schedule(_ item: DatedTask, to due: String, at time: String?) async -> TaskChange? {
         let (path, task) = (item.path, item.task)
-        return await changeTask(in: path) { try $0.scheduleTask(path: path, line: task.line, source: task.source, due: due, time: time) }
+        return await changeFile(in: path) { try $0.scheduleTask(path: path, line: task.line, source: task.source, due: due, time: time) }
     }
 
-    func undo(_ change: TaskChange) async -> Bool { await changeTask(in: change.path) { try $0.undoTaskChange(change: change) } != nil }
+    func undo(_ change: TaskChange) async -> Bool { await changeFile(in: change.path) { try $0.undoTaskChange(change: change) } != nil }
 
-    func add(_ task: QuickTask) async -> Bool { await changeTask(in: tasksNote()) { try $0.addTask(task: task) } != nil }
+    func add(_ task: QuickTask) async -> Bool { await changeFile(in: tasksNote()) { try $0.addTask(task: task) } != nil }
 
     /// Saves unsaved writing first and then reads the open note and board again, so that both changes stay.
-    private func changeTask<T: Sendable>(in path: String, _ work: @escaping @Sendable (Noter) throws -> T) async -> T? {
+    private func changeFile<T: Sendable>(in path: String, _ work: @escaping @Sendable (Noter) throws -> T) async -> T? {
         await saveNow()
         let result = await attempt(.writing([path]), work)
         for document in openDocuments { await reloadDocument(document) }

@@ -23,7 +23,7 @@ is Tauri 2 with CodeMirror 6. Android comes later. No web app.
 | `core/tests/` | behaviour through the public API, including a real Git remote |
 | `apple/Shared/NotesModel.swift`, `Document.swift` | both apps: the open folder and note, autosave, conflicts |
 | `apple/Shared/FileAccess.swift` | both apps: file coordination, downloads and versions of a synced folder |
-| `apple/Shared/MarkdownEngine.swift`, `MarkdownStyle.swift`, `MarkdownLayout.swift`, `MarkdownEdit.swift`, `Lists.swift` | both apps: how Markdown looks and is edited |
+| `apple/Shared/MarkdownEngine.swift`, `MarkdownStyle.swift`, `MarkdownTable.swift`, `MarkdownLayout.swift`, `MarkdownEdit.swift`, `Lists.swift` | both apps: how Markdown looks and is edited |
 | `apple/Shared/BoardState.swift`, `Cards.swift`, `Tasks.swift`, `Events.swift`, `Reminders.swift` | both apps: boards, tasks, events, reminders |
 | `apple/iPhone/PhoneModel.swift`, `VaultStore.swift` | the iPhone app: screens on top of each other; the chosen folder and its bookmark |
 | `apple/iPhone/NoteEditor.swift`, `*Screen.swift` | the iPhone app: the editor and the screens |

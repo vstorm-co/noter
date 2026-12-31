@@ -20,6 +20,7 @@
     "allow-create-vault",
     "allow-delete-forever",
     "allow-delete-note",
+    "allow-set-pinned",
     "allow-edit-board",
     "allow-edit-property",
     "allow-first-value",

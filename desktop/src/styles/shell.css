@@ -222,6 +222,17 @@
   font-weight: 600;
 }
 
+.note-row .pinned {
+  float: right;
+  color: var(--secondary);
+}
+
+.length {
+  margin: 24px 0 0;
+  color: var(--secondary);
+  font-size: 12.5px;
+}
+
 .note-row > span {
   color: var(--secondary);
   font-size: 12.5px;

@@ -47,9 +47,13 @@ Everything in this table belongs to 0.1. The milestone says when it is built.
 | First run | New folder, existing folder, empty states | M2, M5 |
 
 **0.2, released for the Mac on 2026-12-30:** MCP server for agents, Siri and Shortcuts, meeting notes prepared from the last meeting, click a time to hear it, local models through Ollama, similar notes, text search in images, Apple Notes import, files in folders, export to PDF and Markdown, encrypted sync (experimental), the first Windows and Linux app.
+**0.3, being built:** tables drawn as tables, pinned notes, number of words, words such as `@tomorrow` on cards, more services and models
+for speech and summaries. Chosen on 2026-12-31 and not built yet: outline and folding, several notes at once, two notes side by side,
+saved searches, links that open Noter (`noter://`), notes in Spotlight, backup, saving web pages, LaTeX, Mermaid, tasks from a meeting on a
+board, time a task takes, writing events, dictation, noticing a call, a lock with Touch ID, updates from inside the app.
 **Next:** a check on a real iPhone, a trial on Windows and Linux with a signing certificate, an outside review of encrypted sync.
-**Later:** Android; recording, calendar, graph and terminal on Windows and Linux; handwriting on iPad; shared folders.
-**Not planned:** plugin marketplace, database tables, chat as the home screen, answers about notes inside the app (an agent in the terminal does that).
+**Later:** Android; recording, calendar, graph and terminal on Windows and Linux.
+**Not planned:** plugin marketplace, database tables, handwriting on iPad, shared folders, publishing notes, accounts of Google in the app, chat as the home screen, answers about notes inside the app (an agent in the terminal does that).
 
 ## 3. Architecture
 

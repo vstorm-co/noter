@@ -4,6 +4,11 @@
 
 Folders in the sidebar are folders on disk. Move a note from its **More** menu; links to it are updated.
 
+## Pinned notes
+
+Right-click a note and choose **Pin to top** to keep it first in lists; on iPhone, swipe it to the right. Noter writes
+`pinned: true` in the properties of the note, so it is pinned on every device.
+
 ## Tags
 
 Write `#work` or `#work/plan` in the text, or `tags:` in the properties. Both end up in one list in the sidebar.

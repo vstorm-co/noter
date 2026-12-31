@@ -92,6 +92,7 @@ struct NoteScreen: View {
                     }
                     MoveMenu(model: model, path: document.path)
                     if let file = model.vault?.appending(path: document.path) { ShareLink(item: file) { Label(tr("Share"), systemImage: "square.and.arrow.up") } }
+                    if let length = document.length { Section { Text(length) } }
                     Divider()
                     Button(tr("Move to Trash"), systemImage: "trash", role: .destructive) { dismiss(); Task { await model.delete(document.path) } }
                 }

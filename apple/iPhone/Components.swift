@@ -134,6 +134,7 @@ struct NoteRow: View {
                     .font(.subheadline).foregroundStyle(Color(\.secondary))
                 }
                 Spacer(minLength: 0)
+                if note.pinned { Image(systemName: "pin.fill").font(.caption).foregroundStyle(Color(\.secondary)).accessibilityLabel(tr("Pinned")) }
                 if model.waiting.contains(note.path) {
                     Image(systemName: "icloud.and.arrow.down").foregroundStyle(Color(\.secondary)).accessibilityHidden(true)
                 } else if model.conflicted.contains(note.path) {
@@ -144,10 +145,16 @@ struct NoteRow: View {
         }
         .buttonStyle(.plain).disabled(!note.readable && !model.waiting.contains(note.path)).listRow()
         .swipeActions { Button(tr("Move to Trash"), systemImage: "trash") { Task { await model.delete(note.path) } }.tint(Color(\.secondary)) }
+        .swipeActions(edge: .leading) { pin.tint(Color(\.accent)) }
         .contextMenu {
+            pin
             MoveMenu(model: model, path: note.path)
             Button(tr("Move to Trash"), systemImage: "trash") { Task { await model.delete(note.path) } }
         }
+    }
+
+    private var pin: some View {
+        Button(note.pinned ? tr("Unpin") : tr("Pin to top"), systemImage: note.pinned ? "pin.slash" : "pin") { Task { await model.pin(note) } }
     }
 }
 

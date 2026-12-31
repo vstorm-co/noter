@@ -131,8 +131,23 @@ final class NoteEditorCoordinator: NSObject, UITextViewDelegate {
         updateActive()
     }
 
+    /// Where the caret was before it moved.
+    private var caret = NSRange()
+
+    func textView(_ view: UITextView, editMenuForTextIn range: NSRange, suggestedActions: [UIMenuElement]) -> UIMenu? {
+        guard let table = TableEdit(in: engine.storage, at: range.location) else { return nil }
+        let actions = TableEdit.Action.allCases.map { action in
+            UIAction(title: action.name, image: UIImage(systemName: action.symbol), attributes: table.applying(action) == nil ? .disabled : []) { [weak self] _ in self?.textView.change(table, action) }
+        }
+        return UIMenu(children: [UIMenu(title: tr("Table"), children: actions)] + suggestedActions)
+    }
+
     func textViewDidChangeSelection(_ view: UITextView) {
         guard !engine.replacing else { return }
+        let place = engine.pastSeparator(from: caret, to: view.selectedRange)
+        caret = place
+        // Setting it calls this again.
+        if place != view.selectedRange { return view.selectedRange = place }
         // Otherwise the line after a heading would start with the letters of a heading.
         view.typingAttributes = engine.look.base
         updateActive()
@@ -219,6 +234,7 @@ final class NoteTextView: UITextView, UIGestureRecognizerDelegate {
         if textContainerInset != insets { textContainerInset = insets }
         super.layoutSubviews()
         engine.fitPictures(in: width)
+        engine.fitTables()
         header.frame = CGRect(x: left, y: 8, width: width, height: top)
         engine.layout.ensureLayout(for: engine.container)
         let end = insets.top + engine.layout.usedRect(for: engine.container).height
@@ -464,6 +480,11 @@ final class NoteTextView: UITextView, UIGestureRecognizerDelegate {
     func insertReturn(at caret: NSRange) -> Bool {
         let line = characters.lineRange(for: NSRange(location: caret.location, length: 0))
         guard caret.length == 0 else { return true }
+        if let table = TableEdit(in: engine.storage, at: caret.location) {
+            // In an empty last row Return leaves the table, as an empty item leaves its list.
+            if table.isEmptyRow, table.isLastRow { edit(table.rowRange, with: "\n") } else { change(table, .rowBelow) }
+            return false
+        }
         switch MarkdownEdit.afterReturn(in: content(of: line), column: caret.location - line.location, isCode: isCode(line)) {
         case .plain: return true
         case .insert(let text): edit(caret, with: text)
@@ -477,10 +498,20 @@ final class NoteTextView: UITextView, UIGestureRecognizerDelegate {
     /// The marker looks like one sign, so one key removes it. Returns whether the system should delete itself.
     func deleteBackward(_ range: NSRange) -> Bool {
         let (caret, line) = (selectedRange, caretLine)
+        if caret.length == 0, range.length == 1, let table = TableEdit(in: engine.storage, at: caret.location), table.startsCell(caret.location) {
+            if table.isEmptyRow { change(table, .deleteRow) }
+            return false
+        }
         guard caret.length == 0, range.length == 1, NSMaxRange(range) == caret.location, !isCode(line),
               let item = ListItem(content(of: line)), caret.location == line.location + item.length else { return true }
         leave(item, in: line)
         return false
+    }
+
+    func change(_ table: TableEdit, _ action: TableEdit.Action) {
+        guard let new = table.applying(action) else { return }
+        undoManager?.startNewGroup()
+        edit(table.range, with: new.text, caret: NSRange(location: table.range.location + new.caret, length: 0))
     }
 
     private func leave(_ item: ListItem, in line: NSRange) {

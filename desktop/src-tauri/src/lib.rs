@@ -36,6 +36,7 @@ pub fn with_commands<R: Runtime>(builder: tauri::Builder<R>) -> tauri::Builder<R
         commands::complete_task,
         commands::create_board,
         commands::create_folder,
+        commands::set_pinned,
         commands::create_note,
         commands::create_vault,
         commands::delete_forever,

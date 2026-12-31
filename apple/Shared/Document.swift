@@ -23,6 +23,11 @@ final class Document {
     var folder: String { path.contains("/") ? String(path[..<path.lastIndex(of: "/")!]) : "" }
     var title: String { NotesModel.title(of: path) }
 
+    /// How long the note is, from when it was last read or written. Counting on each key press would slow writing down.
+    var length: String? {
+        info.flatMap { $0.words == 0 ? nil : tr("Words: \(Int($0.words)) · Reading: \(Int($0.minutes)) min") }
+    }
+
     func load(_ text: String) {
         write(text)
         base = text

@@ -15,6 +15,7 @@ extension Property {
         case "source": tr("Source")
         case "summary": tr("Summary")
         case "template-for": tr("Template for")
+        case "pinned": tr("Pinned")
         default: name
         }
     }

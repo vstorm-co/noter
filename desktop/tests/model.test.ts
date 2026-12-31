@@ -15,7 +15,7 @@ const settings: Settings = {
 const empty: Overview = { notes: [], folders: [], tags: [], templates: [], folderTemplates: [], knownProperties: [], trash: [], tasks: [] };
 
 /** Only the commands a test names exist; any other call fails it. */
-const fake = (commands: Partial<Api>): Api => ({ overview: async () => empty, noteInfo: async () => ({ tags: [], backlinks: [] }), ...commands }) as Api;
+const fake = (commands: Partial<Api>): Api => ({ overview: async () => empty, noteInfo: async () => ({ tags: [], backlinks: [], words: 0, characters: 0, minutes: 0 }), ...commands }) as Api;
 const split = async (text: string) => ({ frontmatter: "", body: text });
 const later = <T>() => {
   let resolve!: (value: T) => void;
@@ -80,6 +80,17 @@ describe("saving", () => {
     await app.resolve(note, resolved([...chunks], new Map([[1, "both"]])));
     expect(saveNote.mock.calls[1]).toEqual(["a.md", "a\nt", "a\no\nt"]);
     expect(await app.settled()).toBe(true);
+  });
+
+  it("pins the open note after saving it, and reads it again", async () => {
+    const setPinned = vi.fn<Api["setPinned"]>().mockResolvedValue();
+    Object.assign(app.api, { setPinned, readNote: async () => ({ frontmatter: "---\npinned: true\n---\n", body: "new" }) });
+    saveNote.mockResolvedValue({ kind: "saved" });
+    note.type("new");
+    await app.pin({ path: "a.md", title: "a", preview: "", modifiedMs: 1, tags: [], readable: true, board: false, pinned: false });
+    expect(saveNote.mock.invocationCallOrder[0]).toBeLessThan(setPinned.mock.invocationCallOrder[0] ?? 0);
+    expect(setPinned.mock.calls).toEqual([["a.md", true]]);
+    expect([note.text, note.dirty]).toEqual(["---\npinned: true\n---\nnew", false]);
   });
 
   it("keeps unsaved words after a failure and does not leave the note or delete it", async () => {

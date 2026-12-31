@@ -16,6 +16,8 @@ pub const UPDATED: &str = "updated";
 pub const TAGS: &str = "tags";
 /// In a template: the folders whose new notes are made from it.
 pub const TEMPLATE_FOR: &str = "template-for";
+/// Set to `true` in a note that stays at the top of lists.
+pub const PINNED: &str = "pinned";
 
 /// Offered before the notes use any, with what they hold.
 pub const STANDARD: [(&str, PropertyKind); 7] = [
@@ -284,6 +286,12 @@ pub fn edit(text: &str, edit: &PropertyEdit) -> Result<String> {
         && after.properties.len() == wanted.len()
         && after.properties.iter().zip(&wanted).all(|(p, (name, values))| p.name == *name && p.values == *values);
     if same { Ok(new) } else { Err(NoterError::InvalidEdit) }
+}
+
+/// Whether the note stays at the top of lists.
+pub fn is_pinned(properties: &[Property]) -> bool {
+    let pinned = properties.iter().find(|p| p.name == PINNED);
+    pinned.is_some_and(|p| p.kind == PropertyKind::Checkbox && p.values.iter().any(|v| v == "true"))
 }
 
 /// A new note with the standard properties it does not have yet. A block that cannot be read stays as it is.

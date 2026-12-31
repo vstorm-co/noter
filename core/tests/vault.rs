@@ -472,3 +472,24 @@ fn what_is_left_to_do_is_told_without_dates() {
     let text = "---\na: b\n---\n- [ ] Send the offer 📅 2027-01-02 🆔 ab1\n- [x] Book a room\n- [ ] \n  - [ ] Ask [[Ola]]\n- [-] Cancelled\n```\n- [ ] code\n```\n";
     assert_eq!(open_tasks(text.into()), ["Send the offer", "Ask Ola"]);
 }
+
+#[test]
+fn a_pinned_note_says_so_in_its_file() {
+    let s = Setup::new(&[("Plan.md", "---\nstatus: szkic\n---\nDwa słowa.\n"), ("Inna.md", "tekst\n")]);
+    let pinned =
+        || -> Vec<String> { s.noter.notes().unwrap().into_iter().filter(|n| n.pinned).map(|n| n.path).collect() };
+    assert!(pinned().is_empty());
+    s.noter.set_pinned("Plan.md".into(), true).unwrap();
+    s.noter.set_pinned("Inna.md".into(), true).unwrap();
+    assert_eq!(pinned().len(), 2);
+    assert_eq!(s.disk("Plan.md"), "---\nstatus: szkic\npinned: true\n---\nDwa słowa.\n");
+    s.noter.set_pinned("Inna.md".into(), false).unwrap();
+    s.noter.set_pinned("Inna.md".into(), false).unwrap();
+    assert_eq!(s.disk("Inna.md"), "tekst\n");
+    assert_eq!(pinned(), ["Plan.md"]);
+    // The other one is newer.
+    assert_eq!(s.noter.notes().unwrap()[0].path, "Plan.md");
+    // It is a switch of the app, not something to offer for other notes.
+    assert!(s.noter.known_properties().unwrap().iter().all(|p| p.name != "pinned"));
+    assert_eq!(s.noter.info("Plan.md".into()).unwrap().words, 2);
+}

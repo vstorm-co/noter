@@ -112,6 +112,7 @@ fn nothing_outside_of_the_folder_is_read_or_written() {
         ("delete_note", json!({ "path": "../secret.md" })),
         ("rename_note", json!({ "path": "a.md", "folder": "..", "title": "b" })),
         ("create_folder", json!({ "path": "../new" })),
+        ("set_pinned", json!({ "path": "../secret.md", "pinned": true })),
         ("reveal", json!({ "path": "../secret.md" })),
         ("open_file", json!({ "path": "../secret.png" })),
         ("picture", json!({ "from": "a.md", "target": "../secret.png", "wiki": false })),

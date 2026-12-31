@@ -4,6 +4,7 @@ import { changed } from "../days";
 import { tr } from "../i18n";
 import { type AppModel, keys } from "../model/app";
 import { titleOf } from "../text";
+import { Icon } from "./icons";
 import { type MenuItem, openMenu } from "./overlays";
 import { EmptyState, IconButton } from "./parts";
 import { fileMenu, NOTE } from "./Sidebar";
@@ -73,7 +74,7 @@ function Row({ app, note, selected }: { app: AppModel; note: NoteSummary; select
       onDragStart={(event) => { event.dataTransfer?.setData(NOTE, note.path); }}
       onClick={() => void app.show(note.path)} onContextMenu={(event) => openMenu(event, noteMenu(app, note))}
     >
-      <strong>{note.title}</strong>
+      <strong>{note.title}{note.pinned && <span class="pinned" role="img" aria-label={tr("Pinned")}><Icon name="pin" size={11} filled /></span>}</strong>
       <span><time>{changed(note.modifiedMs)}</time>{note.readable ? note.preview : tr("Cannot be opened as text")}</span>
     </button>
   );
@@ -81,6 +82,7 @@ function Row({ app, note, selected }: { app: AppModel; note: NoteSummary; select
 
 function noteMenu(app: AppModel, note: NoteSummary): MenuItem[] {
   return [
+    { title: note.pinned ? tr("Unpin") : tr("Pin to top"), icon: "pin", run: () => void app.pin(note) },
     {
       title: tr("Move to"), icon: "folder", items: [
         { title: tr("Main folder"), run: () => void app.move(note.path, "") },
