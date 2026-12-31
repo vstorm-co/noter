@@ -27,15 +27,24 @@ struct FilesTests {
             await model.add([other.appending(path: "Umowa.docx"), other.appending(path: "Dane.csv")], to: model.currentFolder)
             #expect(Set(model.visibleFiles.map(\.path)) == ["Praca/Umowa.docx", "Praca/Dane.csv"])
             #expect(model.message != nil && model.document != nil)
+            model.panel = .history
+            #expect(model.shownPanel == .history)
 
             await model.show(file: "Praca/Umowa.docx")
             #expect(model.openFile?.name == "Umowa.docx" && model.document == nil)
+            // A file has no versions; the panel is back with the next note.
+            #expect(model.shownPanel == nil)
             await model.move("Praca/Umowa.docx", to: "", title: "Umowa 2027")
             #expect(model.openFile?.path == "Umowa 2027.docx")
             await model.delete("Umowa 2027.docx")
             #expect(model.openFile == nil)
             #expect(model.trash.count == 1)
             #expect(FileManager.default.fileExists(atPath: other.appending(path: "Umowa.docx").path(percentEncoded: false)))
+
+            await model.show("Praca/Plan.md")
+            #expect(model.shownPanel == .history)
+            model.place = .today
+            #expect(model.shownPanel == nil)
 
             // A file that is gone does not stop the others.
             await model.add([other.appending(path: "brak.txt"), other.appending(path: "Umowa.docx")], to: "")

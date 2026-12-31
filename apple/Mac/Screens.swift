@@ -26,7 +26,6 @@ struct Palette: View {
             Item(id: "today", title: tr("Today"), detail: "", symbol: "sun.max") { model.place = .today },
             Item(id: "calendar", title: SidebarPart.calendar.name, detail: "⌃⌘K", symbol: SidebarPart.calendar.symbol) { model.place = .calendar },
             Item(id: "graph", title: SidebarPart.graph.name, detail: "⌃⌘G", symbol: SidebarPart.graph.symbol) { model.place = .graph },
-            Item(id: "ask", title: tr("Ask your notes"), detail: "⇧⌘K", symbol: "questionmark.bubble") { model.askNotes(query) },
             Item(id: "files", title: tr("Add Files…"), detail: "⇧⌘A", symbol: "doc.badge.plus") { model.chooseFiles(for: model.currentFolder) },
             Item(id: "trash", title: tr("Trash"), detail: "", symbol: "trash") { model.place = .trash },
             Item(id: "settings", title: tr("Settings"), detail: "⌘,", symbol: "gearshape") { model.openSettings() },
@@ -68,13 +67,7 @@ struct Palette: View {
         let files = model.files.filter { $0.name.localizedStandardContains(query) }.prefix(8).map { file in
             Item(id: file.path, title: file.name, detail: file.path.contains("/") ? String(file.path[..<file.path.lastIndex(of: "/")!]) : "", symbol: file.symbol) { await model.show(file: file.path) }
         }
-        var matching = actions.dropFirst().filter { $0.title.localizedStandardContains(query) }
-        // A question is offered as one, also when no note has all its words.
-        if query.contains(" "), let ask = actions.first(where: { $0.id == "ask" }) {
-            matching.removeAll { $0.id == ask.id }
-            let item = Item(id: ask.id, title: tr("Ask your notes: “\(query)”"), detail: ask.detail, symbol: ask.symbol, run: ask.run)
-            return matching + notes + files + (query.hasSuffix("?") ? [item, actions[0]] : [actions[0], item])
-        }
+        let matching = actions.dropFirst().filter { $0.title.localizedStandardContains(query) }
         return matching + notes + files + [actions[0]]
     }
 

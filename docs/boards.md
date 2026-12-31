@@ -34,7 +34,7 @@ checklist progress. A card with a link to a note can also show the beginning of 
 `status`. The name of the card is always there.
 
 The choice belongs to the board and is saved in its file as `card-fields`, so it is synced with it. The width of columns
-is a setting of this Mac.
+is a setting of this Mac, wide at first.
 
 ## Columns
 

@@ -88,6 +88,27 @@ struct EditorTests {
         }
     }
 
+    @Test func aWordAfterAtBecomesADate() {
+        let (today, tomorrow) = (Day.iso(), Day.iso(adding: 1))
+        for (keys, expected) in [
+            ("- [ ] Oferta @jutro dla Oli", "- [ ] Oferta 📅 \(tomorrow) dla Oli"), ("Od @today, do @tomorrow.", "Od \(today), do \(tomorrow)."),
+            ("- [ ] raz @dziś\ndwa", "- [ ] raz 📅 \(today)\n- [ ] dwa"), ("1. @jutro\ndwa", "1. \(tomorrow)\n2. dwa"),
+            ("ola@today ", "ola@today "), ("@ola ", "@ola "), ("```\n@today ", "```\n@today "),
+        ] {
+            let (coordinator, _) = editor("")
+            type(keys, in: coordinator.textView)
+            #expect(coordinator.textView.string == expected, "\(keys)")
+            #expect(coordinator.textView.selectedRange().location == expected.utf16.count, "\(keys)")
+        }
+        let (coordinator, _) = editor("")
+        let view = coordinator.textView
+        type("raz @jutro ", in: view)
+        view.undoManager?.undo()
+        #expect(view.string == "raz @jutro ")
+        type("dwa ", in: view)
+        #expect(view.string == "raz @jutro dwa ")
+    }
+
     @Test func slashMenuFollowsTheKeyboard() {
         let (coordinator, _) = editor("")
         let view = coordinator.textView

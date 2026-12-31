@@ -29,8 +29,7 @@ pub use git::{GitConflict, GitOutcome, GitStatus, Side};
 pub use history::{Version, VersionReason};
 pub use import::{ForeignFile, ForeignNote};
 pub use index::{
-    Backlink, DatedTask, Graph, GraphKind, GraphLink, GraphNode, KnownProperty, NoteSummary, Passage, TagCount,
-    VaultFile,
+    Backlink, DatedTask, Graph, GraphKind, GraphLink, GraphNode, KnownProperty, NoteSummary, TagCount, VaultFile,
 };
 pub use merge::{DiffLine, LineKind, MergeChunk};
 pub use parse::Checkbox;
@@ -39,7 +38,7 @@ pub use sync::{
     PairingCode, PairingRequest, SkipReason, SkippedFile, SyncCreated, SyncDevice, SyncOutcome, SyncProblem,
     SyncReport, SyncState, SyncStatus,
 };
-pub use task::{QuickPhrase, QuickTask, TaskChange};
+pub use task::{QuickPhrase, QuickTask, TaskChange, TypedDate};
 pub use trash::TrashItem;
 
 use history::History;
@@ -159,6 +158,13 @@ pub fn edit_property(text: String, edit: PropertyEdit) -> Result<String> {
 #[uniffi::export]
 pub fn read_quick_phrase(input: String, today: String) -> Result<Option<QuickPhrase>> {
     Ok(task::quick(&input, task::iso_date(&today)?))
+}
+
+/// The date for a word such as `@tomorrow` or `@jutro` that ends at this column of the line, counted in UTF-16. None when
+/// the word is something else.
+#[uniffi::export]
+pub fn read_typed_date(line: String, column: u32, today: String) -> Result<Option<TypedDate>> {
+    Ok(task::typed_date(&line, column, task::iso_date(&today)?))
 }
 
 /// What is still to do in a note, without dates and other fields.
@@ -353,11 +359,6 @@ impl Noter {
     /// Notes about the same things that are not linked with this one.
     pub fn similar_notes(&self, path: String, limit: u32) -> Result<Vec<NoteSummary>> {
         self.lock().index.similar(&path, limit)
-    }
-
-    /// Parts of notes that may answer a question.
-    pub fn passages(&self, question: String, limit: u32) -> Result<Vec<Passage>> {
-        self.lock().index.passages(&question, limit)
     }
 
     /// Pictures whose text the app has not read yet. What it finds goes to [`Noter::set_picture_text`].

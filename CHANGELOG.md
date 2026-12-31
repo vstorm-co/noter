@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- Fixed: after opening or closing a panel, the title of the note could take the keyboard, so typing renamed the note
+- Fixed: version history stayed open beside files and screens that have no versions
+- Write `@tomorrow`, `@jutro`, `@friday` or `@piątek` in a note and it becomes the date; in a task it becomes the due date
+- Columns of a board are wide by default. A width you chose stays
+- Removed **Ask your notes**. Start Claude Code, Codex or another agent in the terminal to ask about notes
+- Clearer icons for the three headings in the `/` menu
+
 ## 0.2.0 (2026-12-30)
 
 - Calendar with a day, a week and a month: tasks with a date and events from the calendars of the Mac; add a task by

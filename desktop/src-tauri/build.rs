@@ -28,6 +28,7 @@ const COMMANDS: &[&str] = &[
     "read_note",
     "read_phrase",
     "read_properties",
+    "read_typed_date",
     "refresh",
     "rename_note",
     "resolve_link",

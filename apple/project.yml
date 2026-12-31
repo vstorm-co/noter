@@ -62,7 +62,8 @@ targets:
       - package: FluidAudio
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: co.vstorm.noter
+        # Tests open and close folders, so they run as another app with settings of its own.
+        PRODUCT_BUNDLE_IDENTIFIER: co.vstorm.noter$(NOTER_ID_SUFFIX)
         SWIFT_DEFAULT_ACTOR_ISOLATION: MainActor
         ENABLE_HARDENED_RUNTIME: YES
         CODE_SIGN_IDENTITY: "-"

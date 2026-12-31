@@ -19,7 +19,6 @@ struct SidePanel: View {
             case .changes: ChangesPanel(model: model)
             case .sync: GitConflictsPanel(model: model)
             case .devices: DeviceConflictsPanel(model: model)
-            case .ask: AskPanel(model: model)
             }
         }
         // Two panels fading into each other would show their texts one over the other.
@@ -34,7 +33,6 @@ struct SidePanel: View {
         case .terminal: "Terminal"
         case .changes: tr("Changes since the terminal opened")
         case .sync, .devices: tr("Sync conflicts")
-        case .ask: tr("Ask your notes")
         }
     }
 }

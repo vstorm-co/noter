@@ -35,6 +35,7 @@
     "allow-read-note",
     "allow-read-phrase",
     "allow-read-properties",
+    "allow-read-typed-date",
     "allow-refresh",
     "allow-rename-note",
     "allow-resolve-link",

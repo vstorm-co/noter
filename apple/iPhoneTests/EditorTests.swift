@@ -123,6 +123,20 @@ import UIKit
         }
     }
 
+    @Test func aWordAfterAtBecomesADate() throws {
+        let tomorrow = Day.iso(adding: 1)
+        for (keys, expected) in [
+            ("- [ ] Oferta @jutro dla Oli", "- [ ] Oferta 📅 \(tomorrow) dla Oli"), ("Do @tomorrow. Tak", "Do \(tomorrow). Tak"),
+            ("- [ ] raz @jutro\ndwa", "- [ ] raz 📅 \(tomorrow)\n- [ ] dwa"), ("@jutro\ndwa", "\(tomorrow)\ndwa"), ("ola@today ", "ola@today "), ("```\n@today ", "```\n@today "),
+        ] {
+            let (view, coordinator, window) = try editor("")
+            defer { withExtendedLifetime(coordinator) { window.isHidden = true } }
+            type(keys, in: view)
+            #expect(view.text == expected, "\(keys)")
+            #expect(view.selectedRange.location == expected.utf16.count, "\(keys)")
+        }
+    }
+
     @Test func slashAsksForWhatCannotBeTyped() throws {
         let (view, coordinator, window) = try editor("")
         defer { withExtendedLifetime(coordinator) { window.isHidden = true } }

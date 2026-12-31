@@ -1,4 +1,4 @@
-//! Undated tasks, similar notes, questions, text in pictures and import, through the public API.
+//! Undated tasks, similar notes, text in pictures and import, through the public API.
 
 #![allow(clippy::unwrap_used, reason = "a failed step should fail the test")]
 
@@ -64,21 +64,6 @@ fn similar_notes_share_rare_words_and_are_not_linked_yet() {
     assert_eq!(similar("Ogród.md"), Vec::<String>::new());
     assert_eq!(similar("x1.md"), Vec::<String>::new());
     assert_eq!(similar("nie ma.md"), Vec::<String>::new());
-}
-
-#[test]
-fn passages_come_from_the_part_that_answers() {
-    let long = "Nic ciekawego tutaj nie ma. ".repeat(60);
-    let s = Setup::new(&[
-        ("Dom.md", &format!("---\ntags: [dom]\n---\n# Dom\n{long}\n## Piec\nSerwis pieca robi Jan, telefon 600.\n")),
-        ("Auto.md", "Serwis auta w maju."),
-        ("Pusta.md", ""),
-    ]);
-    let found = s.noter.passages("Kto robi serwis pieca?".into(), 3).unwrap();
-    assert_eq!(found[0].path, "Dom.md");
-    assert!(found[0].text.starts_with("## Piec") && found[0].text.contains("Jan"));
-    assert!(found.iter().all(|p| !p.text.contains("tags:")));
-    assert_eq!(s.noter.passages("?".into(), 3).unwrap(), []);
 }
 
 #[test]

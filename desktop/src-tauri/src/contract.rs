@@ -136,6 +136,7 @@ fn types_of_the_pages_match() {
     }
     c.sent("NoteProperties", NoteProperties { properties: vec![property.clone()], error: None });
     c.sent("QuickPhrase", QuickPhrase { text: text("a"), due: None, time: Some(text("15:00")) });
+    c.sent("TypedDate", TypedDate { length: 6, text: text("2026-12-30") });
     c.received::<QuickTask>("QuickTask", &json!({"text": "a", "due": "2026-12-30", "time": null}));
     let change = TaskChange { path: text("a.md"), line: 1, before: text("a"), after: text("b"), added_lines: 1 };
     c.received::<TaskChange>("TaskChange", &serde_json::to_value(change).unwrap());

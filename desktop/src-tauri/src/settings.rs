@@ -52,7 +52,7 @@ impl Default for Settings {
             theme: Theme::System,
             text_size: 16.0,
             line_width: 580.0,
-            column_width: 270.0,
+            column_width: 340.0,
             sidebar_shown: true,
             sidebar_width: 224.0,
             list_width: 260.0,

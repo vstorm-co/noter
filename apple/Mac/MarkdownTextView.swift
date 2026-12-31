@@ -49,6 +49,7 @@ final class MarkdownTextView: CaretTextView {
         if let picked = slash.start.map({ _ in slash.items[slash.selected] }) { return insert(picked) }
         let (caret, line) = (selectedRange(), caretLine)
         guard caret.length == 0 else { return super.insertNewline(sender) }
+        defer { writeDate(endingAt: caret.location) }
         switch MarkdownEdit.afterReturn(in: content(of: line), column: caret.location - line.location, isCode: isCode(line)) {
         case .plain: super.insertNewline(sender)
         case .insert(let text): insertText(text, replacementRange: caret)
@@ -136,7 +137,21 @@ final class MarkdownTextView: CaretTextView {
         if typed == " ", let start = slash.start, let exact = slash.items.first(where: { $0.isCalled(slashText(from: start)) }) {
             return insert(exact)
         }
+        let end = selectedRange().location
         super.insertText(string, replacementRange: replacementRange)
+        if let typed, replacementRange.location == NSNotFound, MarkdownEdit.endsWord(typed) { writeDate(endingAt: end) }
+    }
+
+    /// Turns `@tomorrow` into the date once the word has ended. Undo brings the word back and leaves what was typed after it.
+    private func writeDate(endingAt end: Int) {
+        guard !hasMarkedText(), let date = MarkdownEdit.date(in: characters, endingAt: end), !isCode(characters.lineRange(for: date.range)) else { return }
+        breakUndoCoalescing()
+        undoManager?.startNewGroup()
+        // Undo selects the word it brings back, and the next letter would replace it. What is registered first is undone last.
+        let caret = selectedRange()
+        undoManager?.registerUndo(withTarget: self) { view in MainActor.assumeIsolated { view.setSelectedRange(caret) } }
+        replace(date.range, with: date.text)
+        breakUndoCoalescing()
     }
 
     private var slashTyped = false

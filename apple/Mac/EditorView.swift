@@ -34,6 +34,10 @@ final class EditorProxy {
     func wrap(_ mark: String) { textView?.wrapSelection(in: mark) }
     func insert(_ text: String) { textView?.insertText(text, replacementRange: textView?.selectedRange() ?? NSRange()) }
     func chooseFiles() { textView?.chooseFiles() }
+    /// After a panel opened or closed, the title may hold a focus nobody gave it.
+    func releaseTitle() {
+        DispatchQueue.main.async { [weak self] in (self?.textView?.enclosingScrollView?.documentView as? EditorColumn)?.releaseTitle() }
+    }
     func focus() { textView.map { _ = $0.window?.makeFirstResponder($0) } }
 }
 
@@ -253,7 +257,7 @@ final class EditorColumn: NSView {
         DispatchQueue.main.async { [weak self] in self?.releaseTitle() }
     }
 
-    private func releaseTitle() {
+    func releaseTitle() {
         guard let window, let focused = window.firstResponder as? NSView, focused.isDescendant(of: header.view) else { return }
         window.makeFirstResponder(nil)
     }

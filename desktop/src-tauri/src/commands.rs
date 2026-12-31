@@ -5,7 +5,7 @@
 use noter_core::{
     Board, BoardEdit, CardNote, DatedTask, DiffLine, FolderTemplate, KnownProperty, NewNote, NoteInfo, NoteParts,
     NoteProperties, NoteSummary, NoterError, PropertyEdit, QuickPhrase, QuickTask, RenameReport, SaveOutcome, TagCount,
-    TaskChange, TrashItem, Version,
+    TaskChange, TrashItem, TypedDate, Version,
 };
 use serde::Serialize;
 use tauri::{
@@ -296,6 +296,11 @@ pub fn open_link(url: String) -> Result<()> {
 #[tauri::command(async)]
 pub fn read_phrase(input: String, today: String) -> Result<Option<QuickPhrase>> {
     Ok(noter_core::read_quick_phrase(input, today)?)
+}
+
+#[tauri::command(async)]
+pub fn read_typed_date(line: String, column: u32, today: String) -> Result<Option<TypedDate>> {
+    Ok(noter_core::read_typed_date(line, column, today)?)
 }
 
 #[tauri::command(async)]

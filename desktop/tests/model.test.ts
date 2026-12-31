@@ -9,7 +9,7 @@ import { TodayTasks } from "../src/model/today";
 import { folded } from "../src/ui/History";
 
 const settings: Settings = {
-  vault: "/notes", language: "en", theme: "system", textSize: 16, lineWidth: 580, columnWidth: 270, sidebarShown: true, sidebarWidth: 224, listWidth: 260,
+  vault: "/notes", language: "en", theme: "system", textSize: 16, lineWidth: 580, columnWidth: 340, sidebarShown: true, sidebarWidth: 224, listWidth: 260,
   panelWidth: 432, hiddenParts: [], foldedParts: [], counts: true, standardProperties: true, propertiesOpen: false, capture: true, shortcut: "Alt+Shift+KeyN",
 };
 const empty: Overview = { notes: [], folders: [], tags: [], templates: [], folderTemplates: [], knownProperties: [], trash: [], tasks: [] };

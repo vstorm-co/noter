@@ -34,6 +34,21 @@ test.describe("notes", () => {
     await expect(editor(page)).toContainText("Slowly.");
   });
 
+  test("turns a word after @ into the date, and undo brings it back", async ({ app: { page, notes } }) => {
+    const day = (adding: number): Promise<string> => page.evaluate((days) => { const d = new Date(); d.setDate(d.getDate() + days); return [d.getFullYear(), d.getMonth() + 1, d.getDate()].map((part) => String(part).padStart(2, "0")).join("-"); }, adding);
+    await show(page, "Bread");
+    await page.locator(".cm-line", { hasText: "Flour," }).click();
+    await page.keyboard.press("End");
+    await page.keyboard.type(" From @today to @jutro, a@today");
+    await expect.poll(() => notes.read("Recipes/Bread.md")).toContain(`From ${await day(0)} to ${await day(1)}, a@today`);
+    await page.keyboard.press("Enter");
+    await page.keyboard.type("- [ ] Bake @tomorrow");
+    await page.keyboard.press("Enter");
+    await expect.poll(() => notes.read("Recipes/Bread.md")).toContain(`- [ ] Bake 📅 ${await day(1)}\n- [ ] `);
+    await page.keyboard.press("ControlOrMeta+z");
+    await expect.poll(() => notes.read("Recipes/Bread.md")).toContain("- [ ] Bake @tomorrow\n- [ ] ");
+  });
+
   test("asks when two changes do not fit, and loses neither", async ({ app: { page, notes } }) => {
     await show(page, "Bread");
     await disagree(page, notes, "Recipes/Bread.md", "500 g flour", " wholemeal", "550 g flour");
@@ -220,6 +235,8 @@ test.describe("tasks and boards", () => {
   });
 
   test("drags cards and columns", async ({ app: { page, notes } }) => {
+    // Room for three columns, as a drag has to begin on the screen.
+    await page.setViewportSize({ width: 1500, height: 780 });
     await page.getByRole("button", { name: "Website", exact: true }).click();
     const drag = async (from: string, to: string): Promise<void> => {
       const [start, end] = [await page.locator(from).boundingBox(), await page.locator(to).boundingBox()];

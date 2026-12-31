@@ -38,7 +38,7 @@ you see the date and time Noter understood. Return adds the task to the end of `
 
 | Write | Meaning |
 |---|---|
-| `today`, `tomorrow`, `dziś`, `jutro` | that day |
+| `today`, `tomorrow`, `dziś`, `jutro`, also with `@` | that day |
 | `friday`, `on Friday`, `piątek`, `w piątek`, `do piątku` | the next Friday, never today |
 | `2026-12-30` | that date |
 | `15:00`, `at 9:30`, `o 9:30` | the time |

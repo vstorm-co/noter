@@ -84,6 +84,10 @@ fn is_tag(tag: &str) -> bool {
     tag.chars().any(|c| !c.is_ascii_digit() && c != '/')
 }
 
+pub fn is_task(line: &str) -> bool {
+    TASK.is_match(line)
+}
+
 /// The Markdown of a task up to its dates and other fields.
 pub fn task_name(content: &str) -> &str {
     const MARKS: [char; 20] = [

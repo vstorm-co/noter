@@ -142,6 +142,7 @@ final class NoteEditorCoordinator: NSObject, UITextViewDelegate {
         reported = view.text
         view.typingAttributes = engine.look.base
         onChange(reported)
+        textView.writeDate()
         textView.openSlash()
         textView.refreshSlash()
         textView.bar.update()
@@ -152,6 +153,7 @@ final class NoteEditorCoordinator: NSObject, UITextViewDelegate {
         textView.slashTyped = text == "/"
         guard view.markedTextRange == nil else { return true }
         if textView.pickFromSlash(with: text) { return false }
+        textView.wordEnd = text == "\n" || MarkdownEdit.endsWord(text) ? range.location : nil
         if text == "\n" { return textView.insertReturn(at: range) }
         return text.isEmpty ? textView.deleteBackward(range) : true
     }
@@ -324,6 +326,18 @@ final class NoteTextView: UITextView, UIGestureRecognizerDelegate {
         replace(place, withText: text)
         if let caret { selectedRange = caret }
         delegate?.textViewDidChange?(self)
+    }
+
+    /// Where a word ended with the key that is being typed.
+    fileprivate var wordEnd: Int?
+
+    /// Turns `@tomorrow` into the date once the word has ended. Undo brings the word back and leaves what was typed after it.
+    fileprivate func writeDate() {
+        guard let end = wordEnd else { return }
+        wordEnd = nil
+        guard let date = MarkdownEdit.date(in: characters, endingAt: end), !isCode(characters.lineRange(for: date.range)) else { return }
+        undoManager?.startNewGroup()
+        edit(date.range, with: date.text, caret: NSRange(location: selectedRange.location + date.text.utf16.count - date.range.length, length: 0))
     }
 
     // MARK: Components after "/"

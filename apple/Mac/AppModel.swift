@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 @Observable
 final class AppModel: NotesModel, MeetingModel {
     enum Place: Hashable { case all, today, calendar, graph, folder(String), tag(String), board(String), trash, settings }
-    enum Panel: Equatable { case history, terminal, changes, sync, devices, ask }
+    enum Panel: Equatable { case history, terminal, changes, sync, devices }
 
     private(set) var git: GitStatus?
     private(set) var syncing = false
@@ -29,6 +29,16 @@ final class AppModel: NotesModel, MeetingModel {
     /// The graph shows only what is linked to this note.
     var graphAround: String?
     var panel: Panel?
+    /// Versions belong to a note or a board. The panel waits while the screen shows something else, such as a file or Today.
+    var shownPanel: Panel? { panel == .history && !showsVersions ? nil : panel }
+    var showsVersions: Bool {
+        switch place {
+        case .today, .calendar, .trash, .settings: false
+        case .graph: noteBeside && document != nil
+        case .board: true
+        case .all, .folder, .tag: document != nil
+        }
+    }
     /// The path of a file shown in place of a note.
     var file: String?
     var paletteOpen = false
@@ -38,7 +48,6 @@ final class AppModel: NotesModel, MeetingModel {
     @ObservationIgnored let speech: SpeechSettings
     @ObservationIgnored let language: LanguageSettings
     @ObservationIgnored let transcription: Transcription
-    @ObservationIgnored let question = NotesQuestion()
     @ObservationIgnored let appleNotes = NotesImport()
     var recordingWish: RecordingWish?
     @ObservationIgnored var finishingRecording: Task<Void, Never>?
@@ -57,8 +66,6 @@ final class AppModel: NotesModel, MeetingModel {
         super.init(events: events)
         transcription.change = { [weak self] note, edit in await self?.change(note, edit) ?? false }
     }
-
-    func languageModel() throws -> any LanguageModel { try language.languageModel { try speech.key(for: .openAI) } }
 
     // MARK: Opening a folder
 

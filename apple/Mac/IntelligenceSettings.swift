@@ -1,13 +1,13 @@
 import SwiftUI
 
-/// The language model for summaries and answers, and agents that use the notes from outside.
+/// The language model for summaries, and agents that use the notes from outside.
 struct IntelligenceSettings: View {
     let model: AppModel
 
     var body: some View {
         let (language, speech) = (model.language, model.speech)
         Card(title: tr("Language model"), note: note(language.service)) {
-            SettingRow(title: tr("Write with"), detail: tr("Summaries of recordings and answers about your notes")) {
+            SettingRow(title: tr("Write with"), detail: tr("Summaries of recordings")) {
                 Choice(label: tr("Write with"), value: Binding(get: { language.service }, set: { language.use($0) }), options: LanguageService.allCases.map { ($0, $0.name) })
             }
             switch language.service {
@@ -21,7 +21,7 @@ struct IntelligenceSettings: View {
 
     private func note(_ service: LanguageService) -> String {
         switch service {
-        case .openAI: tr("Transcripts and the parts of notes found for a question are sent to OpenAI, which charges your account. Check the result: it can be wrong.")
+        case .openAI: tr("Transcripts are sent to OpenAI, which charges your account. Check the result: it can be wrong.")
         case .ollama: tr("Ollama is a free app that runs models on this Mac; nothing leaves it. Larger models write better but need more memory. Check the result: it can be wrong.")
         }
     }

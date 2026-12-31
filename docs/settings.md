@@ -68,7 +68,7 @@ See [Recording](recording.md) for what each choice sends where.
 
 ## AI
 
-- **Write with:** OpenAI with your key, or a model of Ollama on this Mac. See [Ask and AI](ai.md).
+- **Write with:** OpenAI with your key, or a model of Ollama on this Mac. See [AI](ai.md).
 - **AI agents:** commands that let Claude Code, Codex and others use your notes. See [Terminal and agents](agents.md).
 
 ## Sync
