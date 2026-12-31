@@ -5,6 +5,7 @@ import SwiftUI
 import AppKit
 typealias PlatformColor = NSColor
 typealias PlatformFont = NSFont
+typealias PlatformFontDescriptor = NSFontDescriptor
 typealias PlatformImage = NSImage
 typealias PlatformPath = NSBezierPath
 typealias PlatformTextEdits = NSTextStorageEditActions
@@ -12,6 +13,7 @@ typealias PlatformTextEdits = NSTextStorageEditActions
 import UIKit
 typealias PlatformColor = UIColor
 typealias PlatformFont = UIFont
+typealias PlatformFontDescriptor = UIFontDescriptor
 typealias PlatformImage = UIImage
 typealias PlatformPath = UIBezierPath
 typealias PlatformTextEdits = NSTextStorage.EditActions

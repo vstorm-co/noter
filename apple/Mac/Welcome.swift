@@ -20,7 +20,7 @@ struct Welcome: View {
                 WayIn(symbol: "folder.badge.plus", title: tr("Start with a new folder"), detail: tr("With a short note that shows the basics")) { Task { await model.createVault() } }
                 WayIn(symbol: "folder", title: tr("Open a folder with notes"), detail: tr("Also from Obsidian. Noter moves nothing and renames nothing.")) { Task { await model.chooseVault() } }
             }
-            Choice(label: tr("Language"), value: $language, options: Language.allCases.map { ($0.rawValue, $0.name) })
+            Select(label: tr("Language"), value: $language, options: Language.allCases.map { ($0.rawValue, $0.name) })
                 .onChange(of: language) { Language.current.apply() }.padding(.top, 34)
         }
         .frame(width: 440).frame(maxWidth: .infinity, maxHeight: .infinity)

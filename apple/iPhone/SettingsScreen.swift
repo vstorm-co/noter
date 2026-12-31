@@ -7,6 +7,8 @@ struct SettingsScreen: View {
     @AppStorage(Preference.appearance) private var appearance = "system"
     @AppStorage(Preference.textSize) private var textSize = PhoneText.standard
     @AppStorage(Preference.standardProperties) private var standard = true
+    @AppStorage(Preference.dateWords) private var dateWords = true
+    private let text = TextStyleSetting()
     @State private var choosing = false
     @State private var showsNotices = false
     @Environment(\.dismiss) private var dismiss
@@ -26,8 +28,34 @@ struct SettingsScreen: View {
                 } footer: { Text(tr("System menus change after Noter is opened again.")) }
                 Section {
                     Picker(tr("Text size"), selection: $textSize) { ForEach(PhoneText.sizes, id: \.self) { Text("\(Int($0))").tag($0) } }.pickerStyle(.segmented)
-                    Text(tr("A note looks like this.")).font(.system(size: PhoneText.scale(textSize, typeSize) * MarkdownStyle.size)).padding(.vertical, 6)
-                } header: { Text(tr("Text size")) } footer: { Text(tr("It also follows the text size of the iPhone.")) }
+                    Text(tr("A note looks like this.")).font(Font(text.face.font(PhoneText.scale(textSize, typeSize) * MarkdownStyle.size))).padding(.vertical, 6)
+                    Picker(tr("Font"), selection: text.$face) { ForEach(TextFace.allCases) { Text($0.name).tag($0) } }
+                    Picker(tr("Headings"), selection: text.$headings) {
+                        Text(tr("Small")).tag(0.85)
+                        Text(tr("Normal")).tag(1.0)
+                        Text(tr("Large")).tag(1.25)
+                    }
+                    Picker(tr("Line spacing"), selection: text.$lines) {
+                        Text(tr("Tight")).tag(0.88)
+                        Text(tr("Normal")).tag(1.0)
+                        Text(tr("Loose")).tag(1.18)
+                    }
+                    Picker(tr("Space between paragraphs"), selection: text.$paragraphs) {
+                        Text(tr("Small")).tag(0.55)
+                        Text(tr("Normal")).tag(1.0)
+                        Text(tr("Large")).tag(1.7)
+                    }
+                } header: { Text(tr("Text")) } footer: { Text(tr("It also follows the text size of the iPhone.")) }
+                Section {
+                    Toggle(isOn: text.$showsSigns) {
+                        Text(tr("Always show Markdown signs"))
+                        Text(tr("Otherwise only in the paragraph with the cursor"))
+                    }
+                    Toggle(isOn: $dateWords) {
+                        Text(tr("Words into dates"))
+                        Text(tr("Turns @today, @tomorrow or @friday into the date"))
+                    }
+                } header: { Text(tr("Writing")) }
                 Section {
                     Toggle(tr("Remind me about tasks with a time"), isOn: Binding(get: { model.reminders.isOn }, set: { on in
                         Task {
@@ -56,7 +84,7 @@ struct SettingsScreen: View {
                                 Text(model.speech.service.name)
                                 Image(systemName: "chevron.right").font(.footnote.weight(.semibold)).foregroundStyle(Color(\.ring)).accessibilityHidden(true)
                             }
-                        } label: { Text(tr("Transcription")) }
+                        } label: { Text(tr("Transcription and summaries")) }
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)

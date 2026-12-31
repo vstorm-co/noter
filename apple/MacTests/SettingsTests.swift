@@ -105,21 +105,24 @@ struct SettingsTests {
             window.orderBack(nil)
             defer { window.close() }
             try await Task.sleep(for: .milliseconds(600))
-            @MainActor func click(_ x: CGFloat, _ y: CGFloat) async throws {
+            window.layoutIfNeeded()
+            window.displayIfNeeded()
+            // One click each. Only its effect may take longer while other tests keep the computer busy.
+            @MainActor func click(_ x: CGFloat, _ y: CGFloat, until done: () -> Bool) async throws {
                 for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
                     let place = NSPoint(x: x, y: window.frame.height - y), number = window.windowNumber
                     let event = try #require(NSEvent.mouseEvent(with: type, location: place, modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                                                                windowNumber: number, context: nil, eventNumber: 0, clickCount: 1, pressure: 1))
                     NSApp.postEvent(event, atStart: false)
                 }
-                try await Task.sleep(for: .milliseconds(400))
+                for _ in 0..<200 where !done() { try await Task.sleep(for: .milliseconds(20)) }
             }
             // A window on a small screen, as in CI, is narrower than asked for.
-            try await click(window.frame.width - 98, 26)
+            try await click(window.frame.width - 98, 26) { model.panel == .history }
             #expect(model.panel == .history, "\(window.frame)")
             model.panel = nil
             try await Task.sleep(for: .milliseconds(500))
-            try await click(426, 26)
+            try await click(426, 26) { model.paletteOpen }
             #expect(model.paletteOpen)
         }
     }

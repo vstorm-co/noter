@@ -190,13 +190,14 @@ class CaretTextView: NSTextView {
         // The place of a line is a guess until everything above it on the screen is laid out. Drawing needs that anyway.
         layout.ensureLayout(forBoundingRect: visibleRect.offsetBy(dx: -textContainerOrigin.x, dy: -textContainerOrigin.y), in: container)
         let line = text.lineRange(for: NSRange(location: location, length: 0))
-        var size = MarkdownStyle.size
+        let look = (self as? MarkdownTextView)?.look ?? .standard
+        var size = look.size
         var (x, baseline): (CGFloat, CGFloat)
         if line.length == 0 {
             // Nothing is here yet, so this is where the first letter will stand.
             if location > 0 { layout.ensureLayout(forCharacterRange: NSRange(location: location - 1, length: 1)) }
             let rest = layout.extraLineFragmentRect
-            (x, baseline) = (rest.minX, rest.minY + layout.middleBaseline(of: .systemFont(ofSize: size), height: MarkdownStyle.lineHeight))
+            (x, baseline) = (rest.minX, rest.minY + layout.middleBaseline(of: look.body, height: look.line() * look.scale))
         } else {
             // Small text, as in code, keeps the usual caret; only headings are larger.
             if let font = storage.attribute(.font, at: line.location, effectiveRange: nil) as? NSFont { size = max(size, font.pointSize) }

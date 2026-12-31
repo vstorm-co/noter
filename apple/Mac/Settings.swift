@@ -7,7 +7,7 @@ struct SettingsView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     enum Part: String, CaseIterable, Identifiable {
-        case general, appearance, sidebar, editor, recording, intelligence, sync
+        case general, appearance, sidebar, editor, calendar, recording, intelligence, sync
         var id: String { rawValue }
         var name: String {
             switch self {
@@ -15,6 +15,7 @@ struct SettingsView: View {
             case .appearance: tr("Appearance")
             case .sidebar: tr("Sidebar")
             case .editor: tr("Editor")
+            case .calendar: tr("Calendar")
             case .recording: tr("Recording")
             case .intelligence: tr("AI")
             case .sync: tr("Synchronization")
@@ -51,6 +52,7 @@ struct SettingsView: View {
         case .appearance: AppearanceSettings()
         case .sidebar: SidebarSettings()
         case .editor: EditorSettings()
+        case .calendar: CalendarSettings(events: model.events)
         case .recording: RecordingSettings(model: model)
         case .intelligence: IntelligenceSettings(model: model)
         case .sync: SyncSettings(model: model)
@@ -105,7 +107,7 @@ struct SwitchRow: View {
     }
 }
 
-private extension View {
+extension View {
     /// The line above the first row falls outside the card and is cut off.
     func settingRow() -> some View {
         padding(.horizontal, 16).padding(.vertical, 10).frame(minHeight: 54)
@@ -134,6 +136,25 @@ struct Select<Value: Hashable>: View {
     }
 }
 
+/// Fills the width with the same room around every name. Equal columns would squeeze the long ones.
+private struct EvenGaps: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        let least = sizes.reduce(0) { $0 + $1.width }
+        return CGSize(width: max(proposal.width ?? least, least), height: sizes.map(\.height).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let widths = subviews.map { $0.sizeThatFits(.unspecified).width }
+        let extra = max(bounds.width - widths.reduce(0, +), 0) / CGFloat(max(subviews.count, 1))
+        var x = bounds.minX
+        for (view, width) in zip(subviews, widths) {
+            view.place(at: CGPoint(x: x, y: bounds.minY), proposal: ProposedViewSize(width: width + extra, height: bounds.height))
+            x += width + extra
+        }
+    }
+}
+
 /// A few options side by side, with the chosen one sliding under the pointer.
 struct Choice<Value: Hashable>: View {
     let label: String
@@ -144,7 +165,8 @@ struct Choice<Value: Hashable>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: 2) {
+        let row = wide ? AnyLayout(EvenGaps()) : AnyLayout(HStackLayout(spacing: 2))
+        row {
             ForEach(options, id: \.value) { option in
                 let selected = option.value == value
                 Button { value = option.value } label: {
@@ -197,7 +219,6 @@ private struct GeneralSettings: View {
             if let problem = model.reminders.problem { ReminderProblem(problem: problem).settingRow() }
         }
         CaptureCard(capture: capture)
-        CalendarCard(events: model.events)
         NewNotesCard(model: model)
         ImportCard(model: model)
     }
@@ -214,25 +235,6 @@ private struct CaptureCard: View {
                 SettingRow(title: tr("Shortcut"), detail: capture.taken ? tr("Another app already uses these keys. Choose different ones.") : nil) { ShortcutField(capture: capture) }
             }
         }
-    }
-}
-
-/// Which calendars of the Mac are shown.
-private struct CalendarCard: View {
-    let events: Events
-
-    var body: some View {
-        Card(title: tr("Calendar"), note: tr("Accounts such as iCloud, Google and Microsoft are added in System Settings › Internet Accounts. Noter only reads events.")) {
-            SwitchRow(title: tr("Show events from my calendars"), detail: tr("In Today and in the calendar, next to tasks"),
-                      isOn: Binding(get: { events.isOn }, set: { on in Task { await events.turn(on: on) } }))
-            if events.isOn {
-                if events.denied { EventsProblem().settingRow() }
-                ForEach(events.calendars) { calendar in
-                    SwitchRow(title: calendar.title, detail: calendar.account, isOn: Binding(get: { !events.hidden.contains(calendar.id) }, set: { events.show(calendar, $0) }))
-                }
-            }
-        }
-        .task { events.refresh() }
     }
 }
 
@@ -474,27 +476,47 @@ private struct EditorSettings: View {
     @AppStorage(Preference.caretColor) private var color = CaretColor.blue.rawValue
     @AppStorage(Preference.caretBlinks) private var blinks = true
     @AppStorage(Preference.similarNotes) private var similar = true
+    private let text = TextStyleSetting()
+    private let writing = WritingHelpSetting()
 
     var body: some View {
         Card {
-            HStack(spacing: 1) {
-                Text(tr("This is how you write")).font(.system(size: textSize))
-                CaretPreview().frame(width: CGFloat(width), height: CaretLook.rect(x: 0, baseline: 0, size: textSize, width: 1).height)
-            }
-            .frame(maxWidth: .infinity).frame(height: 84).accessibilityHidden(true)
+            StylePreview(text: Self.sample, look: MarkdownLook(scale: textSize / MarkdownStyle.size, style: text.style))
+                .padding(.horizontal, 24).padding(.top, 6).padding(.bottom, 18).accessibilityHidden(true)
         }
         Card(title: tr("Text")) {
+            SettingRow(title: tr("Font")) { Select(label: tr("Font"), value: text.$face, options: TextFace.allCases.map { ($0, $0.name) }) }
             SettingRow(title: tr("Text size")) {
                 HStack(spacing: 10) {
-                    Slider(value: $textSize, in: 13...20, step: 1) { Text(tr("Text size")) }.labelsHidden().frame(width: 220)
+                    Slider(value: $textSize, in: 12...24, step: 1) { Text(tr("Text size")) }.labelsHidden().frame(width: 220)
                     Text("\(Int(textSize))").font(.system(size: 13)).monospacedDigit().foregroundStyle(Color(\.secondary)).frame(width: 20, alignment: .trailing)
                 }
             }
+            SettingRow(title: tr("Headings")) { Choice(label: tr("Headings"), value: text.$headings, options: [(0.85, tr("Small")), (1, tr("Normal")), (1.25, tr("Large"))]) }
+            SettingRow(title: tr("Line spacing")) { Choice(label: tr("Line spacing"), value: text.$lines, options: [(0.88, tr("Tight")), (1, tr("Normal")), (1.18, tr("Loose"))]) }
+            SettingRow(title: tr("Space between paragraphs")) {
+                Choice(label: tr("Space between paragraphs"), value: text.$paragraphs, options: [(0.55, tr("Small")), (1, tr("Normal")), (1.7, tr("Large"))])
+            }
             SettingRow(title: tr("Line width")) {
-                Choice(label: tr("Line width"), value: $lineWidth, options: [(480, tr("Narrow")), (Double(EditorColumn.widest), tr("Normal")), (760, tr("Wide"))])
+                Choice(label: tr("Line width"), value: $lineWidth, options: [(480, tr("Narrow")), (Double(EditorColumn.widest), tr("Normal")), (760, tr("Wide")), (980, tr("Widest"))])
             }
         }
+        Card(title: tr("Writing")) {
+            SwitchRow(title: tr("Always show Markdown signs"), detail: tr("Otherwise only in the paragraph with the cursor"), isOn: text.$showsSigns)
+            SwitchRow(title: tr("Words into dates"), detail: tr("Turns @today, @tomorrow or @friday into the date"), isOn: writing.$dates)
+            SwitchRow(title: tr("Check spelling"), isOn: writing.$spelling)
+            SwitchRow(title: tr("Check grammar"), detail: tr("Only in languages that macOS supports"), isOn: writing.$grammar)
+            SwitchRow(title: tr("Correct spelling automatically"), isOn: writing.$correction)
+            SwitchRow(title: tr("Replace text"), detail: tr("Your replacements from System Settings › Keyboard"), isOn: writing.$replacements)
+            SwitchRow(title: tr("Smart quotes"), detail: tr("Not in code"), isOn: writing.$quotes)
+            SwitchRow(title: tr("Smart dashes"), detail: tr("Two hyphens become a dash. Not in code"), isOn: writing.$dashes)
+        }
         Card(title: tr("Text cursor"), note: CaretLook.systemStopsBlinking ? tr("The system is set to a cursor that does not blink.") : nil) {
+            HStack(spacing: 1) {
+                Text(tr("This is how you write")).font(Font(text.face.font(textSize)))
+                CaretPreview().frame(width: CGFloat(width), height: CaretLook.rect(x: 0, baseline: 0, size: textSize, width: 1).height)
+            }
+            .frame(maxWidth: .infinity).frame(height: 72).accessibilityHidden(true)
             SettingRow(title: tr("Thickness")) { Choice(label: tr("Thickness"), value: $width, options: CaretWidth.allCases.map { ($0.rawValue, $0.name) }) }
             SettingRow(title: tr("Color")) { Choice(label: tr("Color"), value: $color, options: CaretColor.allCases.map { ($0.rawValue, $0.name) }) }
             SwitchRow(title: tr("Blinking"), isOn: $blinks).disabled(CaretLook.systemStopsBlinking)
@@ -502,6 +524,57 @@ private struct EditorSettings: View {
         Card(title: tr("Below a note")) {
             SwitchRow(title: tr("Similar notes"), detail: tr("Notes about the same things that are not linked yet"), isOn: $similar)
         }
+        Card {
+            SettingRow(title: tr("Standard look")) {
+                Button(tr("Reset"), action: reset).buttonStyle(MainButton(quiet: true)).fixedSize()
+                    .disabled(text.style == TextStyle() && textSize == Double(MarkdownStyle.size) && lineWidth == Double(EditorColumn.widest))
+            }
+        }
+    }
+
+    private static var sample: String {
+        "## \(tr("Trip to the mountains"))\n\(tr("We leave **early in the morning**, before the traffic, and stop for breakfast on the way."))\n\n- [ ] \(tr("Buy the tickets"))\n- [x] \(tr("Check the weather"))"
+    }
+
+    private func reset() {
+        (textSize, lineWidth) = (Double(MarkdownStyle.size), Double(EditorColumn.widest))
+        let standard = TextStyle()
+        (text.face, text.lines, text.paragraphs, text.headings, text.showsSigns) = (standard.face, standard.lines, standard.paragraphs, standard.headings, standard.showsSigns)
+    }
+}
+
+/// A piece of a note, drawn by the engine of the editor.
+private struct StylePreview: NSViewRepresentable {
+    let text: String
+    let look: MarkdownLook
+
+    final class Holder {
+        let engine = MarkdownEngine(width: 400)
+        lazy var view = NSTextView(frame: .zero, textContainer: engine.container)
+    }
+
+    func makeCoordinator() -> Holder { Holder() }
+
+    func makeNSView(context: Context) -> NSTextView {
+        let view = context.coordinator.view
+        (view.isEditable, view.isSelectable, view.drawsBackground) = (false, false, false)
+        (view.isVerticallyResizable, view.isHorizontallyResizable, view.textContainerInset) = (true, false, .zero)
+        context.coordinator.engine.forgetCaret()
+        return view
+    }
+
+    func updateNSView(_ view: NSTextView, context: Context) {
+        let engine = context.coordinator.engine
+        if view.string != text { view.string = text }
+        engine.set(look: look)
+    }
+
+    func sizeThatFits(_ proposal: ProposedViewSize, nsView: NSTextView, context: Context) -> CGSize? {
+        guard let width = proposal.width, width > 0, width < .infinity else { return nil }
+        let engine = context.coordinator.engine
+        engine.container.size = CGSize(width: width, height: .greatestFiniteMagnitude)
+        engine.layout.ensureLayout(for: engine.container)
+        return CGSize(width: width, height: engine.layout.usedRect(for: engine.container).height)
     }
 }
 

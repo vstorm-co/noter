@@ -41,6 +41,7 @@ final class PhoneModel: NotesModel, MeetingModel {
     @ObservationIgnored let store: VaultStore
     @ObservationIgnored let recorder: Recorder
     @ObservationIgnored let speech: SpeechSettings
+    @ObservationIgnored let language: LanguageSettings
     @ObservationIgnored let transcription: Transcription
     var recordingWish: RecordingWish?
     /// Shared with the extensions. Tests and copies without the App Group have none.
@@ -51,13 +52,13 @@ final class PhoneModel: NotesModel, MeetingModel {
     @ObservationIgnored private let versions: any VersionSource
 
     init(store: VaultStore = VaultStore(), versions: any VersionSource = SystemVersions(), events: Events = Events(source: SystemEventSource()),
-         recorder: Recorder = Recorder(capture: SystemAudioCapture()), speech: SpeechSettings = SpeechSettings(), services: Transcription.Services? = nil, group: AppGroup? = nil) {
+         recorder: Recorder = Recorder(capture: SystemAudioCapture()), speech: SpeechSettings = SpeechSettings(), language: LanguageSettings = LanguageSettings(), services: Transcription.Services? = nil, group: AppGroup? = nil) {
         self.group = group
-        (self.store, self.versions, self.recorder, self.speech) = (store, versions, recorder, speech)
+        (self.store, self.versions, self.recorder, self.speech, self.language) = (store, versions, recorder, speech, language)
         transcription = Transcription(services: services ?? Transcription.Services(transcriber: speech.transcriber, summariser: {
             guard speech.summarises else { return nil }
-            let writer = SummaryWriter(model: OpenAILanguage(key: try speech.key(for: .openAI)))
-            return { try await writer($0) }
+            let writer = try language.writer(speech.accounts)
+            return { try await writer($0, day: $1) }
         }))
         super.init(events: events)
         transcription.change = { [weak self] note, edit in await self?.change(note, edit) ?? false }

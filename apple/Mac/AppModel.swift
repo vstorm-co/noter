@@ -60,8 +60,8 @@ final class AppModel: NotesModel, MeetingModel {
         (self.recorder, self.speech, self.language) = (recorder, speech, language)
         transcription = Transcription(services: services ?? Transcription.Services(transcriber: speech.transcriber, summariser: {
             guard speech.summarises else { return nil }
-            let writer = SummaryWriter(model: try language.languageModel { try speech.key(for: .openAI) })
-            return { try await writer($0) }
+            let writer = try language.writer(speech.accounts)
+            return { try await writer($0, day: $1) }
         }))
         super.init(events: events)
         transcription.change = { [weak self] note, edit in await self?.change(note, edit) ?? false }

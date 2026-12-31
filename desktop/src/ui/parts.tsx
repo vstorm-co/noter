@@ -51,6 +51,20 @@ export function Choice<Value extends string | number | boolean>({ label, value, 
   );
 }
 
+type SelectProps<Value extends string> = { label: string; value: Value; options: readonly (readonly [Value, string])[]; onChange: (value: Value) => void };
+
+/** One of several options, in the menu of the system. */
+export function Select<Value extends string>({ label, value, options, onChange }: SelectProps<Value>) {
+  return (
+    <span class="select">
+      <select aria-label={label} value={value} onChange={(event) => { const next = options[event.currentTarget.selectedIndex]; if (next) onChange(next[0]); }}>
+        {options.map(([option, name]) => <option key={option} value={option}>{name}</option>)}
+      </select>
+      <Icon name="down" size={12} />
+    </span>
+  );
+}
+
 export function Switch({ label, on, onChange }: { label: string; on: boolean; onChange: (on: boolean) => void }) {
   return <button type="button" class="switch" role="switch" aria-checked={on} aria-label={label} onClick={() => onChange(!on)}><span /></button>;
 }

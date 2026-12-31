@@ -14,6 +14,10 @@ packages:
     url: https://github.com/FluidInference/FluidAudio
     exactVersion: 0.18.8
     traits: []
+  # Only the providers. The rest of the SDK, with its gateway and telemetry, is not linked.
+  SwiftAISDK:
+    url: https://github.com/teunlao/swift-ai-sdk
+    exactVersion: 0.20.0
 settings:
   base:
     SWIFT_VERSION: "6.0"
@@ -60,6 +64,8 @@ targets:
         embed: false
       - package: SwiftTerm
       - package: FluidAudio
+      - package: SwiftAISDK
+        products: [OpenAIProvider, AnthropicProvider, GoogleProvider, OpenAICompatibleProvider, MistralProvider, GroqProvider, XAIProvider, DeepgramProvider, AssemblyAIProvider, GladiaProvider, AISDKProvider, AISDKProviderUtils]
     settings:
       base:
         # Tests open and close folders, so they run as another app with settings of its own.
@@ -104,6 +110,8 @@ targets:
       - framework: Generated/NoterCoreFFI.xcframework
         embed: false
       - package: FluidAudio
+      - package: SwiftAISDK
+        products: [OpenAIProvider, AnthropicProvider, GoogleProvider, OpenAICompatibleProvider, MistralProvider, GroqProvider, XAIProvider, DeepgramProvider, AssemblyAIProvider, GladiaProvider, AISDKProvider, AISDKProviderUtils]
       - target: NoterShare
       - target: NoterWidgets
     settings:

@@ -10,7 +10,7 @@ nonisolated struct FieldLabel: Hashable {
 }
 
 nonisolated extension NSAttributedString.Key {
-    /// Markdown markers that disappear while the caret is in another paragraph.
+    /// Markdown markers that disappear while the caret is in another paragraph. False for what is only for programs and never stays visible.
     static let marker = Self("noter.marker")
     /// A checkbox or bullet drawn in place of its characters.
     static let widget = Self("noter.widget")
@@ -42,6 +42,57 @@ nonisolated final class LinkTarget: NSObject, Sendable {
     var isSound: Bool { UTType(filenameExtension: (name as NSString).pathExtension)?.conforms(to: .audio) == true }
 }
 
+nonisolated enum TextFace: String, CaseIterable, Identifiable, Sendable {
+    case system, serif, rounded, mono
+
+    var id: String { rawValue }
+    var name: String {
+        switch self {
+        case .system: tr("System")
+        case .serif: tr("Serif")
+        case .rounded: tr("Rounded")
+        case .mono: tr("Monospaced")
+        }
+    }
+
+    func font(_ size: CGFloat, _ weight: PlatformFont.Weight = .regular) -> PlatformFont {
+        let font = PlatformFont.systemFont(ofSize: size, weight: weight)
+        let design: PlatformFontDescriptor.SystemDesign = switch self {
+        case .system: .default
+        case .serif: .serif
+        case .rounded: .rounded
+        case .mono: .monospaced
+        }
+        guard self != .system, let descriptor = font.fontDescriptor.withDesign(design) else { return font }
+        #if os(macOS)
+        return PlatformFont(descriptor: descriptor, size: size) ?? font
+        #else
+        return PlatformFont(descriptor: descriptor, size: size)
+        #endif
+    }
+}
+
+/// How the user wants notes to look. The numbers multiply the standard distances.
+nonisolated struct TextStyle: Equatable, Sendable {
+    var face = TextFace.system
+    var lines = 1.0
+    var paragraphs = 1.0
+    var headings = 1.0
+    /// Markdown signs stay visible everywhere, not only in the paragraph with the caret.
+    var showsSigns = false
+}
+
+/// `TextStyle` as it is saved, for views.
+struct TextStyleSetting: DynamicProperty {
+    @AppStorage("textFace") var face = TextFace.system
+    @AppStorage("lineSpacing") var lines = 1.0
+    @AppStorage("paragraphSpacing") var paragraphs = 1.0
+    @AppStorage("headingSize") var headings = 1.0
+    @AppStorage("showsMarkdown") var showsSigns = false
+
+    var style: TextStyle { TextStyle(face: face, lines: lines, paragraphs: paragraphs, headings: headings, showsSigns: showsSigns) }
+}
+
 /// Fonts and distances of Markdown. The Mac draws the standard ones larger when the user wants; the iPhone makes its own
 /// for the text size of the system.
 final class MarkdownLook {
@@ -49,6 +100,7 @@ final class MarkdownLook {
     static let blockInset: CGFloat = 16
 
     let scale: CGFloat
+    let style: TextStyle
     var size: CGFloat { MarkdownStyle.size * scale }
     let body: PlatformFont
     let mono: PlatformFont
@@ -61,22 +113,25 @@ final class MarkdownLook {
     private(set) var blank = NSParagraphStyle()
     private(set) var base: [NSAttributedString.Key: Any] = [:]
 
-    init(scale: CGFloat) {
-        self.scale = scale
-        body = .systemFont(ofSize: MarkdownStyle.size * scale)
+    init(scale: CGFloat, style: TextStyle = TextStyle()) {
+        (self.scale, self.style) = (scale, style)
+        body = style.face.font(MarkdownStyle.size * scale)
         mono = .monospacedSystemFont(ofSize: 13.5 * scale, weight: .regular)
-        quote = .systemFont(ofSize: 15.5 * scale)
+        quote = style.face.font(15.5 * scale)
         fence = .monospacedSystemFont(ofSize: 10 * scale, weight: .regular)
-        digits = .monospacedDigitSystemFont(ofSize: MarkdownStyle.size * scale, weight: .regular)
-        (plain, blank) = (paragraph(), paragraph(height: MarkdownStyle.gap))
+        digits = style.face == .system ? .monospacedDigitSystemFont(ofSize: MarkdownStyle.size * scale, weight: .regular) : body
+        (plain, blank) = (paragraph(), paragraph(height: MarkdownStyle.gap * style.paragraphs))
         base = [.font: body, .foregroundColor: Theme.text, .paragraphStyle: plain]
     }
 
-    func heading(_ size: CGFloat) -> PlatformFont { .systemFont(ofSize: size * scale, weight: .semibold) }
+    func heading(_ size: CGFloat) -> PlatformFont { style.face.font(size * scale * style.headings, .semibold) }
+
+    /// The height of a line of text.
+    func line(_ height: CGFloat = MarkdownStyle.lineHeight) -> CGFloat { height * style.lines }
 
     /// Distances at the standard size.
-    func paragraph(height: CGFloat = MarkdownStyle.lineHeight, first: CGFloat = 0, indent: CGFloat = 0, tail: CGFloat = 0, before: CGFloat = 0, after: CGFloat = 0) -> NSParagraphStyle {
-        let style = NSMutableParagraphStyle()
+    func paragraph(height: CGFloat? = nil, first: CGFloat = 0, indent: CGFloat = 0, tail: CGFloat = 0, before: CGFloat = 0, after: CGFloat = 0) -> NSParagraphStyle {
+        let (style, height) = (NSMutableParagraphStyle(), height ?? line())
         (style.minimumLineHeight, style.maximumLineHeight) = (height * scale, height * scale)
         (style.firstLineHeadIndent, style.headIndent, style.tailIndent) = (first * scale, indent * scale, -tail * scale)
         (style.paragraphSpacingBefore, style.paragraphSpacing) = (before * scale, after * scale)
@@ -139,9 +194,6 @@ struct MarkdownStyle {
     static let priorities = ["🔺", "⏫", "🔼", "🔽", "⏬"]
     static func priorityName(_ level: Int) -> String { [tr("Highest"), tr("High"), tr("Medium"), tr("Low"), tr("Lowest")][level] }
 
-    static let plain = MarkdownLook.standard.plain
-    static let base = MarkdownLook.standard.base
-
     /// `range` must cover whole lines. Returns the end of what was styled.
     func apply(to storage: NSTextStorage, in range: NSRange) {
         let text = storage.mutableString
@@ -169,7 +221,7 @@ struct MarkdownStyle {
         let isFence = trimmed.hasPrefix("```") || trimmed.hasPrefix("~~~")
         if fenced != nil || isFence {
             // The fence lines are the padding of the block; their characters return with the caret.
-            let style = look.paragraph(height: isFence ? 13 : 22, first: MarkdownLook.blockInset, indent: MarkdownLook.blockInset, tail: MarkdownLook.blockInset)
+            let style = look.paragraph(height: isFence ? 13 : look.line(22), first: MarkdownLook.blockInset, indent: MarkdownLook.blockInset, tail: MarkdownLook.blockInset)
             storage.addAttributes([.font: look.mono, .paragraphStyle: style, .block: Block.code.rawValue], range: line)
             if isFence {
                 storage.addAttributes([.foregroundColor: Theme.secondary, .font: look.fence], range: line)
@@ -221,15 +273,15 @@ struct MarkdownStyle {
                 // At the end of the note the next line is about to be written, and should not move then.
                 let isApart = !next.isEmpty && next.allSatisfy(\.isWhitespace)
                 storage.addAttributes([
-                    .font: look.heading(size), .kern: -0.01 * size * look.scale,
-                    .paragraphStyle: look.paragraph(height: level == 1 ? 30 : 24, before: Self.gap, after: isApart ? 0 : 7),
+                    .font: look.heading(size), .kern: look.style.face == .mono ? 0 : -0.01 * size * look.scale,
+                    .paragraphStyle: look.paragraph(height: look.line((level == 1 ? 30 : 24) * look.style.headings), before: Self.gap * look.style.paragraphs, after: isApart ? 0 : 7),
                 ], range: line)
                 hide(found.range)
             }
         case ">":
             if let found = first(Self.quote) {
                 let style = look.paragraph(
-                    height: 24, first: MarkdownLook.blockInset, indent: MarkdownLook.blockInset, tail: MarkdownLook.blockInset,
+                    height: look.line(24), first: MarkdownLook.blockInset, indent: MarkdownLook.blockInset, tail: MarkdownLook.blockInset,
                     before: neighbour(line.location - 1).hasPrefix(">") ? 0 : 13, after: neighbour(NSMaxRange(line)).hasPrefix(">") ? 0 : 13)
                 storage.addAttributes([.block: Block.quote.rawValue, .paragraphStyle: style, .font: look.quote], range: line)
                 hide(found.range)
@@ -296,7 +348,10 @@ struct MarkdownStyle {
             }
             guard let label else {
                 // The day a task was written and its number are for programs.
-                if "➕🆔".contains(ns.substring(with: found.range(at: 1))) { hide(found.range) }
+                if "➕🆔".contains(ns.substring(with: found.range(at: 1))) {
+                    hide(found.range)
+                    storage.addAttribute(.marker, value: false, range: NSRange(location: line.location + found.range.location, length: found.range.length))
+                }
                 continue
             }
             let start = found.range(at: 1).location

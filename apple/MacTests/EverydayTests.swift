@@ -166,18 +166,21 @@ nonisolated private final class LocalServer: Sendable {
         let defaults = try #require(UserDefaults(suiteName: "noter-language-test"))
         defer { defaults.removePersistentDomain(forName: "noter-language-test") }
         let settings = LanguageSettings(ollama: Ollama(address: server.address), defaults: defaults)
+        let accounts = Accounts(keys: FakeKeys(), defaults: defaults)
         settings.use(.ollama)
-        #expect(throws: LocalModelProblem.noModel) { try settings.languageModel { "" } }
-        await settings.findModels()
+        #expect(throws: LocalModelProblem.noModel) { try settings.languageModel(accounts) }
+        await settings.findModels(accounts)
         #expect(settings.found == .models(["bielik:11b"]) && settings.model == "bielik:11b")
-        let writer = SummaryWriter(model: try settings.languageModel { throw SpeechProblem.noKey(.openAI) })
-        let long = [Speech(start: 0, end: 1, text: String(repeating: "słowo ", count: 6000), speaker: .me)]
-        #expect(try await writer(long) == MeetingSummary(text: "S", nextSteps: []))
+        let writer = try settings.writer(accounts)
+        let long = [Speech(start: 0, end: 1, text: String(repeating: "słowo ", count: 4000), speaker: .me)]
+        #expect(try await writer(long) == MeetingSummary(text: "S"))
         let sent = try #require(server.requests.withLock { $0.last })
         let body = try #require(try JSONSerialization.jsonObject(with: Data(sent[sent.range(of: "\r\n\r\n")!.upperBound...].utf8)) as? [String: Any])
         #expect((body["options"] as? [String: Any])?["num_ctx"] as? Int == 16_384 && body["format"] is [String: Any] && body["stream"] as? Bool == false)
         let endless = [Speech(start: 0, end: 1, text: String(repeating: "słowo ", count: 20_000), speaker: .me)]
-        await #expect(throws: LocalModelProblem.tooLong) { try await writer(endless) }
+        // Two parts and then one answer from both, instead of a text that Ollama would cut without saying so.
+        #expect(try await writer(endless) == MeetingSummary(text: "S"))
+        #expect(server.requests.withLock { $0.count } == 5)
         #expect(LanguageSettings(defaults: defaults).service == .ollama)
     }
 
@@ -186,12 +189,35 @@ nonisolated private final class LocalServer: Sendable {
         defer { defaults.removePersistentDomain(forName: "noter-language-test-2") }
         let server = try await LocalServer { _ in (500, "") }
         let settings = LanguageSettings(ollama: Ollama(address: server.address), defaults: defaults)
-        await settings.findModels()
+        let accounts = Accounts(keys: FakeKeys(), defaults: defaults)
+        settings.use(.ollama)
+        await settings.findModels(accounts)
         #expect(settings.found == .problem(LocalModelProblem.failed(status: 500).localizedDescription))
         server.listener.cancel()
         try await Task.sleep(for: .milliseconds(50))
-        await settings.findModels()
+        await settings.findModels(accounts)
         #expect(settings.found == .problem(LocalModelProblem.notRunning.localizedDescription))
+    }
+
+    @Test func ollamaDownloadsAModelThatWasChosen() async throws {
+        let defaults = try testDefaults()
+        let server = try await LocalServer { request in
+            if request.hasPrefix("GET /api/tags") { return (200, #"{"models":[{"name":"qwen3.5:4b"},{"name":"gemma4:e4b"}]}"#) }
+            return (200, "{\"status\":\"pulling\",\"total\":10,\"completed\":5}\n" + (request.contains("gemma4:e4b") ? "{\"status\":\"success\"}\n" : "{\"error\":\"no space left\"}\n"))
+        }
+        defer { server.listener.cancel() }
+        let (settings, accounts) = (LanguageSettings(ollama: Ollama(address: server.address), defaults: defaults), Accounts(keys: FakeKeys(), defaults: defaults))
+        settings.use(.ollama)
+        let good = try #require(OllamaChoice.all.first { $0.id == "gemma4:e4b" })
+        settings.download(good, accounts)
+        #expect(settings.downloads[good.id] == 0)
+        await settings.finishDownload(of: good.id)
+        #expect(settings.model == good.id && settings.downloads.isEmpty && settings.downloadProblem == nil)
+        let bad = try #require(OllamaChoice.all.first { $0.id == "qwen3.5:4b" })
+        settings.download(bad, accounts)
+        await settings.finishDownload(of: bad.id)
+        #expect(settings.model == good.id && settings.downloadProblem == LocalModelProblem.notDownloaded.localizedDescription)
+        #expect(good.fits(memory: 16 << 30) && OllamaChoice.all.last?.fits(memory: 16 << 30) == false)
     }
 
     // MARK: Pictures

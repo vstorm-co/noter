@@ -27,14 +27,28 @@ nonisolated struct Speech: Equatable, Sendable {
 }
 
 nonisolated struct MeetingSummary: Equatable, Sendable {
+    struct Topic: Equatable, Sendable { let title: String; let points: [String] }
+    struct Step: Equatable, Sendable {
+        let text: String
+        var owner = ""
+        /// A day as `2026-12-31`, or empty.
+        var due = ""
+    }
+
     let text: String
-    let nextSteps: [String]
+    var topics: [Topic] = []
+    var decisions: [String] = []
+    var questions: [String] = []
+    var nextSteps: [Step] = []
 }
 
 /// How a recording, its transcript and its summary look in a note. Everything is plain Markdown.
 nonisolated enum RecordingText {
     /// The name says when, down to a second, so that two recordings never share it.
     static func fileName(at date: Date) -> String { tr("Recording \(stamp(date, "yyyy-MM-dd HH.mm.ss"))") + ".m4a" }
+
+    /// The day in the name of a recording, for words such as "tomorrow" in it.
+    static func day(of name: String) -> String? { name.firstMatch(of: #/\d{4}-\d\d-\d\d/#).map { String($0.0) } }
 
     static func noteTitle(at date: Date) -> String { tr("Meeting \(stamp(date, "yyyy-MM-dd HH.mm"))") }
 
@@ -68,9 +82,27 @@ nonisolated enum RecordingText {
     }
 
     static func adding(summary: MeetingSummary, of name: String, to note: String) -> String {
-        let text = summary.text.split(separator: "\n").map { oneLine(String($0)) }.filter { !$0.isEmpty }.joined(separator: "\n\n")
-        let note = text.isEmpty ? note : inserting("### \(tr("Summary"))\n\n\(text)", below: name, in: note)
-        return adding(steps: summary.nextSteps.map(oneLine).filter { !$0.isEmpty }, to: note)
+        let overview = summary.text.split(separator: "\n").map { oneLine(String($0)) }.filter { !$0.isEmpty }
+        let lists = summary.topics.map { ($0.title, $0.points) } + [(tr("Decisions"), summary.decisions), (tr("Open questions"), summary.questions)]
+        let blocks = overview + lists.flatMap { title, points -> [String] in
+            let (title, points) = (item(title).replacing("*", with: ""), points.map(item).filter { !$0.isEmpty })
+            guard !points.isEmpty else { return [] }
+            return (title.isEmpty ? [] : ["**\(title)**"]) + [points.map { "- \($0)" }.joined(separator: "\n")]
+        }
+        let note = blocks.isEmpty ? note : inserting("### \(tr("Summary"))\n\n\(blocks.joined(separator: "\n\n"))", below: name, in: note)
+        return adding(steps: summary.nextSteps.compactMap(task), to: note)
+    }
+
+    /// Text of a list, without signs that would make it something else.
+    private static func item(_ text: String) -> String { oneLine(text).replacing(#/^(?:[-*+•>]\s+|#+\s+|\[[ xX]?\]\s*)+/#, with: "") }
+
+    private static func task(_ step: MeetingSummary.Step) -> String? {
+        let (text, owner) = (item(step.text), item(step.owner))
+        guard !text.isEmpty else { return nil }
+        // The tasks are in the notes of the person who recorded, so only others are named.
+        let isOwn = owner.isEmpty || Language.allCases.contains { tr("Me", in: $0).lowercased() == owner.lowercased() } || text.localizedCaseInsensitiveContains(owner)
+        let due = step.due.wholeMatch(of: #/\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])/#) == nil ? "" : " 📅 \(step.due)"
+        return text + (isOwn ? "" : " (\(owner))") + due
     }
 
     private static func inserting(_ block: String, below name: String, in note: String) -> String {

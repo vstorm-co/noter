@@ -1,40 +1,22 @@
 import Foundation
 
-/// Where speech becomes text.
-nonisolated enum SpeechService: String, CaseIterable, Identifiable, Sendable {
-    case local, openAI, elevenLabs
-
-    var id: String { rawValue }
-    var name: String {
-        switch self {
-        case .local: Self.localName
-        case .openAI: "OpenAI"
-        case .elevenLabs: "ElevenLabs"
-        }
-    }
-
-    private static var localName: String {
-        #if os(macOS)
-        tr("On this Mac")
-        #else
-        tr("On this iPhone")
-        #endif
-    }
-}
-
-/// Why there is no transcript. The recording is never touched, so each of these can be tried again.
+/// Why a service did not do its work. The recording is never touched, so each of these can be tried again.
 nonisolated enum SpeechProblem: LocalizedError, Equatable {
     case noModel
-    case noKey(SpeechService)
-    case refusedKey(SpeechService)
-    case noCredit(SpeechService)
+    case noKey(AIService)
+    case refusedKey(AIService)
+    /// The own server of the user has no usable address.
+    case noAddress
+    case noModelChosen(AIService)
+    case noSuchModel(AIService)
+    case noCredit(AIService)
     /// Too many requests or a broken server, also after waiting.
-    case busy(SpeechService)
-    case tooLarge(SpeechService)
-    case unreachable(SpeechService)
+    case busy(AIService)
+    case tooLarge(AIService)
+    case unreachable(AIService)
     /// `code` is a short word from the service. Its sentences are not shown, because they can repeat parts of a key.
-    case refused(SpeechService, status: Int, code: String?)
-    case badAnswer(SpeechService)
+    case refused(AIService, status: Int, code: String?)
+    case badAnswer(AIService)
     case unreadable
     case noSpeech
     case noteNotChanged
@@ -44,6 +26,9 @@ nonisolated enum SpeechProblem: LocalizedError, Equatable {
         case .noModel: tr("Download the speech model first.")
         case .noKey(let service): tr("Add your \(service.name) key first.")
         case .refusedKey(let service): tr("\(service.name) did not accept the key.")
+        case .noAddress: tr("Add the address of your server first.")
+        case .noModelChosen(let service): tr("Choose a model of \(service.name) first.")
+        case .noSuchModel(let service): tr("\(service.name) does not know the chosen model.")
         case .noCredit(let service): tr("Your \(service.name) account has no credit left or has reached its limit.")
         case .busy(let service): tr("\(service.name) is busy. Try again in a few minutes.")
         case .tooLarge(let service): tr("The recording is too large for \(service.name).")
@@ -59,7 +44,7 @@ nonisolated enum SpeechProblem: LocalizedError, Equatable {
     /// The settings are the place to solve it.
     var isAboutSettings: Bool {
         switch self {
-        case .noModel, .noKey, .refusedKey: true
+        case .noModel, .noKey, .refusedKey, .noAddress, .noModelChosen, .noSuchModel: true
         default: false
         }
     }

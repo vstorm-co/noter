@@ -43,7 +43,7 @@ Everything in this table belongs to 0.1. The milestone says when it is built.
 | Quick capture | Global shortcut on Mac; share sheet and widget on iPhone | M4, M5 |
 | iPhone app | Today, calendar, notes, boards, graph, writing, pictures, recording, share menu, widgets, Live Activity. Built; the last five need a check on a real iPhone | M5 |
 | iCloud | Sync through iCloud Drive | M5 |
-| Recording | Local or own-key transcription; speakers from the two sides of a call, or from ElevenLabs; optional summary and next steps with an own key | M6 |
+| Recording | Choice of microphone and output; local or own-key transcription; speakers from the two sides of a call, or from services that tell them apart; optional summary with points, decisions and next steps | M6 |
 | First run | New folder, existing folder, empty states | M2, M5 |
 
 **0.2, released for the Mac on 2026-12-30:** MCP server for agents, Siri and Shortcuts, meeting notes prepared from the last meeting, click a time to hear it, local models through Ollama, similar notes, text search in images, Apple Notes import, files in folders, export to PDF and Markdown, encrypted sync (experimental), the first Windows and Linux app.
@@ -79,8 +79,8 @@ SwiftUI views (macOS, iPhone)
 | Editor layout | TextKit 1: its glyph API hides markers without changing the text. TextKit 2 has reported stutter in long documents |
 | Terminal | SwiftTerm |
 | Calendar, reminders | EventKit, local notifications |
-| Local transcription | FluidAudio with Parakeet v3 (Polish supported), without its speaker model: that one has an unclear licence |
-| Own-key transcription | OpenAI `gpt-transcribe` (text only, so Noter cuts the recording at pauses to get times), ElevenLabs `scribe_v3` |
+| Local transcription | FluidAudio with Parakeet (Ultra recommended, v3, Redux, v2) and Cohere Transcribe 2 Nano, each pinned to a checked revision; without its speaker model: that one has an unclear licence |
+| Services for speech and language | Swift AI SDK, only its providers, behind `Transcriber` and `LanguageModel`; one own `fetch` for retries and errors. Most return text only, so Noter cuts the recording at pauses to get times. ElevenLabs, OpenAI-style speech and Ollama are asked directly |
 | Windows, Linux | Tauri 2, Preact and CodeMirror 6 on the same core |
 
 ## 4. Files

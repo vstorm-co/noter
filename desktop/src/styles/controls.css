@@ -122,6 +122,38 @@
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.12);
 }
 
+.select {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+}
+
+.select select {
+  height: 32px;
+  padding: 0 32px 0 14px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--selection);
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+  appearance: none;
+}
+
+/* The list opens in the colours of the system, which can differ from those of the app. */
+.select option {
+  background: var(--raised);
+  color: var(--text);
+}
+
+.select svg {
+  position: absolute;
+  right: 12px;
+  color: var(--secondary);
+  pointer-events: none;
+}
+
 .switch {
   flex: none;
   width: 38px;

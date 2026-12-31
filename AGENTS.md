@@ -33,8 +33,10 @@ is Tauri 2 with CodeMirror 6. Android comes later. No web app.
 | `apple/Mac/EditorView.swift`, `MarkdownTextView.swift`, `Caret.swift`, `SlashMenu.swift` | the editor |
 | `apple/Mac/Board.swift`, `BoardColumn.swift`, `BoardCard.swift`, `CardFields.swift`, `Today.swift` | boards and tasks |
 | `apple/Mac/CalendarView.swift`, `apple/Shared/CalendarLayout.swift` | the calendar: screen, days and overlapping times |
-| `apple/Shared/Recorder.swift`, `AudioCapture.swift`, `RecordingParts.swift`; `RecordingBar.swift` of each app | recording: states and silence, sound from the microphone and the Mac, the bar |
-| `apple/Shared/Transcriber.swift`, `SpeechPieces.swift`, `LocalSpeech.swift`, `SpeechServices.swift`, `Keychain.swift` | the contract for transcription, its three services and their keys |
+| `apple/Shared/Recorder.swift`, `AudioCapture.swift`, `AudioDevices.swift`, `RecordingParts.swift`; `RecordingBar.swift` of each app | recording: states and silence, sound from the microphone and the Mac, the bar |
+| `apple/Shared/AIService.swift`, `Keychain.swift` | every service for speech and language, its keys and address |
+| `apple/Shared/Transcriber.swift`, `SpeechPieces.swift`, `LocalSpeech.swift`, `CloudSpeech.swift`, `SpeechServices.swift` | the contract for transcription, models on the device, services |
+| `apple/Shared/LanguageModels.swift`, `Summary.swift`; `apple/Mac/IntelligenceSettings.swift` | the contract for language models, the instructions for summaries, the AI page |
 | `apple/Shared/Meetings.swift`, `Transcription.swift`, `Transcript.swift`; `RecordingSettings.swift` of each app | recordings and transcripts in notes, waiting work, Markdown, settings |
 | `apple/Mac/Files.swift`, `Export.swift` | files in folders and in notes, dropping them; PDF, Markdown and print |
 | `apple/Mac/Press.swift` | how buttons and menus answer to a press, swipes, widths of panes |

@@ -7,29 +7,51 @@ final class SpeechSettings {
     private static let serviceKey = "speechService"
     private static let automaticKey = "transcribeAfterRecording"
     private static let summaryKey = "meetingSummary"
+    private static let localKey = "speechModel"
+    private static let ownKey = "customSpeechModel"
 
-    private(set) var service: SpeechService
+    private(set) var service: AIService
     /// Transcribe as soon as a recording ends.
     private(set) var isAutomatic: Bool
     private(set) var summarises: Bool
-    /// Services with a key. The keys themselves are read only when they are used.
-    private(set) var withKey: Set<SpeechService> = []
-    private(set) var keyProblem: String?
-    let download: ModelDownload
-    @ObservationIgnored private let keys: any KeyStore
+    /// The models of this device, each with its own download.
+    let models: [ModelDownload]
+    private(set) var localModel: String
+    /// What the server of the user calls its model.
+    private(set) var ownModel: String
+    let accounts: Accounts
     @ObservationIgnored private let defaults: UserDefaults
 
-    init(keys: any KeyStore = Keychain(), model: any LocalSpeechModel = ParakeetModel(), defaults: UserDefaults = .standard) {
-        (self.keys, self.defaults) = (keys, defaults)
-        download = ModelDownload(model: model)
-        service = defaults.string(forKey: Self.serviceKey).flatMap(SpeechService.init) ?? .local
+    init(keys: any KeyStore = Keychain(), models: [any LocalSpeechModel] = LocalSpeechModels.all, defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+        accounts = Accounts(keys: keys, defaults: defaults)
+        self.models = models.map(ModelDownload.init)
+        let saved = defaults.string(forKey: Self.serviceKey).flatMap(AIService.init) ?? .local
+        service = AIService.speech.contains(saved) ? saved : .local
         isAutomatic = defaults.object(forKey: Self.automaticKey) as? Bool ?? true
         summarises = defaults.bool(forKey: Self.summaryKey)
+        ownModel = defaults.string(forKey: Self.ownKey) ?? "whisper-1"
+        // Whoever has downloaded a model keeps it, whatever is recommended now.
+        let chosen = self.models.first { $0.id == defaults.string(forKey: Self.localKey) } ?? self.models.first { $0.state == .installed } ?? self.models.first { $0.facts.isRecommended }
+        localModel = (chosen ?? self.models[0]).id
     }
 
-    func use(_ service: SpeechService) {
+    /// The chosen model of this device.
+    var download: ModelDownload { models.first { $0.id == localModel } ?? models[0] }
+
+    func use(_ service: AIService) {
         self.service = service
         defaults.set(service.rawValue, forKey: Self.serviceKey)
+    }
+
+    func use(localModel: String) {
+        self.localModel = localModel
+        defaults.set(localModel, forKey: Self.localKey)
+    }
+
+    func use(ownModel: String) {
+        self.ownModel = ownModel.trimmingCharacters(in: .whitespacesAndNewlines)
+        defaults.set(self.ownModel, forKey: Self.ownKey)
     }
 
     func transcribeAutomatically(_ on: Bool) {
@@ -42,37 +64,16 @@ final class SpeechSettings {
         defaults.set(on, forKey: Self.summaryKey)
     }
 
-    /// Asked only by the settings, which show it.
-    func findKeys() {
-        attempt { withKey = Set(try [SpeechService.openAI, .elevenLabs].filter { try keys.hasKey(named: $0.rawValue) }) }
-    }
-
-    func save(key: String?, for service: SpeechService) {
-        let key = key?.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard key != "" else { return }
-        attempt {
-            try keys.save(key, named: service.rawValue)
-            if key == nil { withKey.remove(service) } else { withKey.insert(service) }
-        }
-    }
-
-    private func attempt(_ work: () throws -> Void) {
-        do {
-            try work()
-            keyProblem = nil
-        } catch { keyProblem = error.localizedDescription }
-    }
-
-    func key(for service: SpeechService) throws -> String {
-        guard let key = try keys.key(named: service.rawValue) else { throw SpeechProblem.noKey(service) }
-        return key
-    }
-
     func transcriber() async throws -> any Transcriber {
         switch service {
-        case .local: PieceTranscriber(engine: try await download.model.engine())
-        case .openAI: PieceTranscriber(engine: OpenAISpeech(key: try key(for: .openAI)))
-        case .elevenLabs: ElevenLabsSpeech(key: try key(for: .elevenLabs))
+        case .local: return PieceTranscriber(engine: try await download.model.engine())
+        case .custom:
+            guard let address = try accounts.address(of: .custom) else { throw SpeechProblem.noAddress }
+            guard !ownModel.isEmpty else { throw SpeechProblem.noModelChosen(.custom) }
+            return PieceTranscriber(engine: OpenAISpeech(key: try accounts.key(for: .custom), model: ownModel, address: address, requests: SpeechRequests(service: .custom, session: SpeechRequests.session)))
+        default:
+            guard let key = try accounts.key(for: service) else { throw SpeechProblem.noKey(service) }
+            return try CloudSpeech.transcriber(service, key: key)
         }
     }
 }
@@ -93,7 +94,7 @@ final class Transcription {
     /// How it reaches a service. Replaced in tests.
     struct Services {
         var transcriber: () async throws -> any Transcriber
-        var summariser: () throws -> (@Sendable ([Speech]) async throws -> MeetingSummary)?
+        var summariser: () throws -> (@Sendable (_ speeches: [Speech], _ day: String?) async throws -> MeetingSummary)?
     }
 
     private(set) var state = State.idle
@@ -174,7 +175,7 @@ final class Transcription {
         }
         guard let speeches = job?.speeches, let summariser = try services.summariser() else { return }
         state = .summarising
-        let summary = try await summariser(speeches)
+        let summary = try await summariser(speeches, RecordingText.day(of: name))
         try Task.checkCancellation()
         try await write { RecordingText.adding(summary: summary, of: name, to: $0) }
     }

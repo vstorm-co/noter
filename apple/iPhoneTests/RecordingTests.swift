@@ -41,7 +41,7 @@ nonisolated private struct NoKeys: KeyStore {
 
 nonisolated private struct NoModel: LocalSpeechModel {
     let isInstalled = false
-    let size: Int64 = 1
+    let facts = SpeechModelFacts(id: "none", name: "None", maker: "", licence: "", size: 1, accuracy: 1, languages: "", goodFor: "")
     func download(_ progress: @escaping @Sendable (Double) -> Void) async throws {}
     func delete() throws {}
     func engine() async throws -> any SpeechEngine { throw SpeechProblem.noModel }
@@ -57,12 +57,12 @@ nonisolated private struct FakeTranscriber: Transcriber {
     }
 
     private func model(at place: Place, desk: Desk = Desk()) async -> PhoneModel {
-        let capture = SystemAudioCapture { samples, _ in
+        let capture = SystemAudioCapture { samples, _, _ in
             if desk.isTaken { throw Desk.Taken() }
             return FakeMicrophone(samples)
         }
         let recorder = Recorder(capture: Allowed(capture), defaults: place.defaults)
-        let speech = SpeechSettings(keys: NoKeys(), model: NoModel(), defaults: place.defaults)
+        let speech = SpeechSettings(keys: NoKeys(), models: [NoModel()], defaults: place.defaults)
         let model = PhoneModel(store: place.store(), recorder: recorder, speech: speech, services: .init(transcriber: { FakeTranscriber() }, summariser: { nil }))
         await model.choose(place.elsewhere)
         return model
@@ -73,7 +73,7 @@ nonisolated private struct FakeTranscriber: Transcriber {
         let capture: SystemAudioCapture
         init(_ capture: SystemAudioCapture) { self.capture = capture }
         func isAllowed() async -> Bool { true }
-        func start(into file: URL, macAudio: Bool) async throws -> String? { try await capture.start(into: file, macAudio: macAudio) }
+        func start(into file: URL, from sources: AudioSources) async throws -> String? { try await capture.start(into: file, from: sources) }
         func pause() async { await capture.pause() }
         func resume() async throws { try await capture.resume() }
         func stop() async { await capture.stop() }

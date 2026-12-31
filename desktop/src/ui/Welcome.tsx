@@ -2,7 +2,7 @@ import { tr } from "../i18n";
 import type { AppModel } from "../model/app";
 import icon from "../../icon.svg";
 import { Icon, type IconName } from "./icons";
-import { Choice } from "./parts";
+import { Select } from "./parts";
 
 /** The first screen: a new folder, or one that already holds notes. */
 export function Welcome({ app }: { app: AppModel }) {
@@ -13,7 +13,7 @@ export function Welcome({ app }: { app: AppModel }) {
       <p>{tr("Your notes are ordinary Markdown files in a folder you choose. They stay yours and open in any editor.")}</p>
       <WayIn icon="addFolder" title={tr("Start with a new folder")} detail={tr("With a short note that shows the basics")} run={() => void app.createVault()} />
       <WayIn icon="folder" title={tr("Open a folder with notes")} detail={tr("Also from Obsidian. Noter moves nothing and renames nothing.")} run={() => void app.chooseVault()} />
-      <Choice label={tr("Language")} value={app.settings.value.language} options={LANGUAGES} onChange={(language) => app.set({ language })} />
+      <Select label={tr("Language")} value={app.settings.value.language} options={LANGUAGES} onChange={(language) => app.set({ language })} />
     </main>
   );
 }

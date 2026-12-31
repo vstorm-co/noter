@@ -90,6 +90,21 @@ nonisolated final class RecordingReader {
         return levels.enumerated().flatMap { SpeechPieces.find(in: $1, channel: $0) }.sorted { ($0.start, $0.channel) < ($1.start, $1.channel) }
     }
 
+    /// Writes one side with the sample rate of recordings.
+    func copy(_ channel: Int, into target: RecordingFile) throws {
+        let format = file.processingFormat
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(format.sampleRate * 10)),
+              let resampler = Resampler(from: format.sampleRate, to: RecordingFile.rate) else { throw SpeechProblem.unreadable }
+        file.framePosition = 0
+        while file.framePosition < file.length {
+            try Task.checkCancellation()
+            try file.read(into: buffer)
+            guard buffer.frameLength > 0, let data = buffer.floatChannelData else { break }
+            let samples = Array(UnsafeBufferPointer(start: data[channel], count: Int(buffer.frameLength)))
+            try target.write([try resampler.convert(samples, isLast: file.framePosition >= file.length)])
+        }
+    }
+
     func samples(of piece: SpeechPiece) throws -> [Float] {
         let format = file.processingFormat
         file.framePosition = min(AVAudioFramePosition(piece.start * format.sampleRate), file.length)

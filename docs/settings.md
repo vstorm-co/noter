@@ -49,26 +49,38 @@ whole sidebar.
 
 ## Editor
 
-- **Text size:** from 13 to 20 points. Headings, checkboxes and pictures in the text grow with it; the title of the note
-  does not.
-- **Line width:** narrow, normal or wide.
-- **Text cursor:** thin, regular or thick; blue, the color of the text, or gray; blinking or steady. Changes show at once
-  in the preview and in the open note. The cursor has the same height in every line, empty or not, and is taller only in
+The piece of a note at the top shows each change at once.
+
+- **Font:** the one of the system, serif, rounded or monospaced. Code is always monospaced.
+- **Text size:** from 12 to 24 points. Checkboxes and pictures in the text grow with it; the title of the note does not.
+- **Headings**, **Line spacing**, **Space between paragraphs:** each in three steps.
+- **Line width:** narrow, normal, wide or widest.
+- **Always show Markdown signs:** also outside the paragraph with the cursor.
+- **Words into dates:** see [Writing](writing.md). Turn it off to keep `@tomorrow` as you typed it.
+- **Spelling, grammar, replacements, smart quotes and dashes:** done by macOS. What would change the text while you type is off
+  at first, and never touches code.
+- **Text cursor:** thin, regular or thick; blue, the color of the text, or gray; blinking or steady. The cursor has the same height in every line, empty or not, and is taller only in
   headings. If the system is set to a cursor that does not blink, it stays steady in Noter too.
 - **Similar notes:** the list below a note, see [Links](organising.md#links).
+- **Standard look:** puts the font, sizes and spacing back.
+
+## Calendar
+
+Accounts of Google, Apple, Microsoft and others, and which calendars are shown. See [Calendar](calendar.md#events-from-your-mac).
 
 ## Recording
 
+- **Input:** the microphone.
 - **Record the sound of the Mac:** the other people in a call. Without it only your microphone is recorded.
-- **Transcribe with:** this Mac, OpenAI or ElevenLabs, with the model or the key it needs.
-- **Transcribe when a recording ends:** otherwise you start it in the menu of the note.
-- **Summary and next steps:** written by the model chosen under AI. Off at first.
+- **Output:** everything the Mac plays, or only what goes to one device.
 
-See [Recording](recording.md) for what each choice sends where.
+See [Recording](recording.md#choose-the-microphone-and-the-sound).
 
 ## AI
 
-- **Write with:** OpenAI with your key, or a model of Ollama on this Mac. See [AI](ai.md).
+- **Transcription:** the service, with its key or a model on this Mac, and whether it starts when a recording ends.
+- **Language model:** the service that writes summaries, its key and the model. See [AI](ai.md).
+- **Summaries:** on or off, their length and your instructions. Off at first.
 - **AI agents:** commands that let Claude Code, Codex and others use your notes. See [Terminal and agents](agents.md).
 
 ## Sync

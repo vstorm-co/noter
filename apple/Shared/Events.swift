@@ -46,11 +46,16 @@ final class Events {
     private(set) var revision = 0
     @ObservationIgnored private let source: any EventSource
     @ObservationIgnored private let defaults: UserDefaults
+    @ObservationIgnored private var observer: (any NSObjectProtocol)?
 
     init(source: any EventSource, defaults: UserDefaults = .standard) {
         (self.source, self.defaults) = (source, defaults)
         isOn = defaults.bool(forKey: Self.key)
         hidden = Set(defaults.stringArray(forKey: Self.hiddenKey) ?? [])
+        // Events of a new account arrive minutes after the sign-in, and others change while Noter is open.
+        observer = NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: nil, queue: .main) { [weak self] _ in
+            MainActor.assumeIsolated { if let self, self.isOn { self.refresh() } }
+        }
     }
 
     /// The switch stays on without permission, so that allowing it later is enough.

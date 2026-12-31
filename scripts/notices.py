@@ -71,12 +71,19 @@ def linked_packages() -> list[Entry]:
 
 def mac() -> list[Entry]:
     packages = ROOT / "build/SourcePackages/checkouts"
+    # The licence stands at the top of the file, above its first import.
+    json_parse = packages / "swift-ai-sdk/Sources/AISDKProviderUtils/SecureJsonParse.swift"
+    json_licence = json_parse.read_text().split("\nimport ")[0]
+    json_licence = "\n".join(line.removeprefix("//").strip() for line in json_licence.splitlines()).strip()
     fastcluster = packages / "FluidAudio/ThirdPartyLicenses/fastcluster-LICENSE.md"
     return [
         ("SwiftTerm", "MIT", "https://github.com/migueldeicaza/SwiftTerm", texts(packages / "SwiftTerm")),
         ("FluidAudio", "Apache-2.0", "https://github.com/FluidInference/FluidAudio", texts(packages / "FluidAudio")),
         # Compiled into FluidAudio.
         ("fastcluster", "BSD-2-Clause", "https://github.com/fastcluster/fastcluster", [fastcluster.read_text().strip()]),
+        ("swift-ai-sdk", "Apache-2.0", "https://github.com/teunlao/swift-ai-sdk", texts(packages / "swift-ai-sdk")),
+        # Compiled into swift-ai-sdk.
+        ("secure-json-parse", "BSD-3-Clause", "https://github.com/fastify/secure-json-parse", [json_licence]),
         *linked_crates(ROOT / "core", MAC),
     ]
 
@@ -113,8 +120,8 @@ def main() -> None:
         return
     about = ["Noter for Mac contains the software below. The Claude Code, Codex and Gemini CLI logos come from",
              "[@lobehub/icons-static-svg](https://github.com/lobehub/lobe-icons) (MIT). They identify the tools, belong to",
-             "their owners and imply no affiliation or endorsement.", *MOZILLA, "The speech model Parakeet v3",
-             "by NVIDIA (CC BY 4.0) is not part of the app; the user can download it."]
+             "their owners and imply no affiliation or endorsement.", *MOZILLA, "Speech models are not part of",
+             "the app. The user can download them; the settings show the maker and the licence of each."]
     write(ROOT / "THIRD_PARTY_NOTICES.md", about, mac())
 
 

@@ -55,6 +55,8 @@ struct EditorView<Header: View, Footer: View>: NSViewRepresentable {
     @ViewBuilder let footer: () -> Footer
     @AppStorage(Preference.textSize) var textSize = Double(MarkdownStyle.size)
     @AppStorage(Preference.lineWidth) var lineWidth = Double(EditorColumn.widest)
+    let textStyle = TextStyleSetting()
+    let writingHelp = WritingHelpSetting()
 
     func makeCoordinator() -> EditorCoordinator { EditorCoordinator() }
 
@@ -81,6 +83,8 @@ struct EditorView<Header: View, Footer: View>: NSViewRepresentable {
         coordinator.engine.picture = picture
         // Both follow the document on their own; building them again would cost time on every key.
         if !coordinator.isShowing(document) { coordinator.column.set(header: AnyView(header()), footer: AnyView(footer())) }
+        coordinator.set(style: textStyle.style)
+        coordinator.set(help: writingHelp.help)
         coordinator.show(document.body, of: document)
         coordinator.column.set(textSize: textSize, lineWidth: lineWidth)
         if let line = proxy.line {
@@ -88,6 +92,30 @@ struct EditorView<Header: View, Footer: View>: NSViewRepresentable {
             coordinator.reveal(line: line)
         }
     }
+}
+
+/// What the Mac corrects while somebody writes. Off at first where it would rewrite Markdown signs.
+struct WritingHelp: Equatable {
+    var spelling = true
+    var grammar = false
+    var correction = false
+    var replacements = false
+    var quotes = false
+    var dashes = false
+    var dates = true
+}
+
+/// `WritingHelp` as it is saved, for views.
+struct WritingHelpSetting: DynamicProperty {
+    @AppStorage("checksSpelling") var spelling = true
+    @AppStorage("checksGrammar") var grammar = false
+    @AppStorage("correctsSpelling") var correction = false
+    @AppStorage("replacesText") var replacements = false
+    @AppStorage("smartQuotes") var quotes = false
+    @AppStorage("smartDashes") var dashes = false
+    @AppStorage(Preference.dateWords) var dates = true
+
+    var help: WritingHelp { WritingHelp(spelling: spelling, grammar: grammar, correction: correction, replacements: replacements, quotes: quotes, dashes: dashes, dates: dates) }
 }
 
 final class EditorCoordinator: NSObject, NSTextViewDelegate {
@@ -122,14 +150,33 @@ final class EditorCoordinator: NSObject, NSTextViewDelegate {
         // `CaretView` replaces the system caret, which some versions of macOS draw in a view of their own.
         textView.insertionPointColor = .clear
         textView.addSubview(textView.caret)
-        textView.typingAttributes = MarkdownStyle.base
-        // These would rewrite Markdown markers while typing.
-        textView.isAutomaticQuoteSubstitutionEnabled = false
-        textView.isAutomaticDashSubstitutionEnabled = false
-        textView.isAutomaticTextReplacementEnabled = false
-        textView.isContinuousSpellCheckingEnabled = true
+        textView.typingAttributes = engine.look.base
+        set(help: WritingHelp())
         textView.setAccessibilityLabel(tr("Note text"))
         textView.onFocus = { [weak self] in self?.updateActive() }
+    }
+
+    func set(style: TextStyle) {
+        guard engine.look.style != style else { return }
+        engine.set(look: MarkdownLook(scale: 1, style: style))
+        (textView.look, textView.typingAttributes) = (engine.look, engine.look.base)
+        textView.needsDisplay = true
+        column.needsLayout = true
+    }
+
+    private var help: WritingHelp?
+
+    /// Only a change in the settings is applied: the menu Edit can turn the same things on for a while.
+    func set(help: WritingHelp) {
+        guard self.help != help else { return }
+        self.help = help
+        textView.isContinuousSpellCheckingEnabled = help.spelling
+        textView.isGrammarCheckingEnabled = help.grammar
+        textView.isAutomaticSpellingCorrectionEnabled = help.correction
+        textView.isAutomaticTextReplacementEnabled = help.replacements
+        textView.isAutomaticQuoteSubstitutionEnabled = help.quotes
+        textView.isAutomaticDashSubstitutionEnabled = help.dashes
+        textView.writesDates = help.dates
     }
 
     func makeView() -> NSScrollView {
@@ -204,7 +251,7 @@ final class EditorCoordinator: NSObject, NSTextViewDelegate {
     }
 
     /// Otherwise the line after a heading would start with the caret of a heading.
-    func textView(_ view: NSTextView, shouldChangeTypingAttributes old: [String: Any], toAttributes new: [NSAttributedString.Key: Any]) -> [NSAttributedString.Key: Any] { MarkdownStyle.base }
+    func textView(_ view: NSTextView, shouldChangeTypingAttributes old: [String: Any], toAttributes new: [NSAttributedString.Key: Any]) -> [NSAttributedString.Key: Any] { engine.look.base }
 
     // MARK: Changes
 

@@ -230,6 +230,7 @@ final class MarkdownEngine: NSObject, @preconcurrency NSLayoutManagerDelegate, @
     }
 
     func layoutManager(_ manager: NSLayoutManager, shouldGenerateGlyphs glyphs: UnsafePointer<CGGlyph>, properties: UnsafePointer<NSLayoutManager.GlyphProperty>, characterIndexes: UnsafePointer<Int>, font: PlatformFont, forGlyphRange range: NSRange) -> Int {
+        let showsSigns = look.style.showsSigns
         var changed = false
         var result = Array(UnsafeBufferPointer(start: properties, count: range.length))
         // Most text has none of these attributes, and asking for each character is felt in long lists.
@@ -240,7 +241,8 @@ final class MarkdownEngine: NSObject, @preconcurrency NSLayoutManagerDelegate, @
             let isWidget = storage.attribute(.widget, at: at, effectiveRange: &widget) != nil
             let label = storage.attribute(.date, at: at, effectiveRange: &date) as? FieldLabel
             let isDate = label != nil
-            let isMarker = storage.attribute(.marker, at: at, effectiveRange: &marker) != nil
+            let sign = storage.attribute(.marker, at: at, effectiveRange: &marker) as? Bool
+            let isMarker = sign != nil && !(sign == true && showsSigns)
             if isWidget {
                 guard layout.revealedWidget?.contains(at) != true else { continue }
                 let isFirst = at == widget.location || storage.attribute(.widget, at: at - 1, effectiveRange: nil) == nil
@@ -272,7 +274,8 @@ final class MarkdownEngine: NSObject, @preconcurrency NSLayoutManagerDelegate, @
 
     /// Hidden at the start of a line, with nothing drawn in its place.
     private func isHidden(_ at: Int) -> Bool {
-        storage.attribute(.marker, at: at, effectiveRange: nil) != nil && startsLine(at) && !layout.active.contains(at)
+        guard let sign = storage.attribute(.marker, at: at, effectiveRange: nil) as? Bool, !(sign && look.style.showsSigns) else { return false }
+        return startsLine(at) && !layout.active.contains(at)
     }
 
     func layoutManager(_ manager: NSLayoutManager, shouldUse action: NSLayoutManager.ControlCharacterAction, forControlCharacterAt index: Int) -> NSLayoutManager.ControlCharacterAction {

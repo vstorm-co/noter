@@ -11,9 +11,9 @@ const show = async (page: Page, title: string): Promise<void> => {
 test.describe("first screen", () => {
   test.use({ files: null });
   test("makes a folder with a note that can be ticked", async ({ app: { page, notes } }) => {
-    await page.getByRole("radio", { name: "Polski" }).click();
+    await page.getByRole("combobox", { name: "Language" }).selectOption("pl");
     await expect(page.getByRole("heading")).toHaveText("Witaj w Noterze");
-    await page.getByRole("radio", { name: "English" }).click();
+    await page.getByRole("combobox", { name: "Język" }).selectOption("en");
     await page.getByRole("button", { name: /Start with a new folder/ }).click();
     await page.getByRole("checkbox", { name: "Open task" }).first().click();
     await expect.poll(() => notes.read("Start here.md")).toContain("- [x] Tick this box");
@@ -188,7 +188,7 @@ test.describe("notes", () => {
 
   test("remembers settings", async ({ app: { page } }) => {
     await page.getByRole("button", { name: "Settings" }).click();
-    await page.getByRole("radio", { name: "Polski" }).click();
+    await page.getByRole("combobox", { name: "Language" }).selectOption("pl");
     await page.getByRole("radio", { name: "Wygląd" }).click();
     await page.getByRole("radio", { name: "Ciemny" }).click();
     await page.getByRole("slider", { name: "Wielkość tekstu" }).fill("20");
