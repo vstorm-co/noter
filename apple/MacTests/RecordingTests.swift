@@ -24,13 +24,13 @@ final class FakeCapture: AudioCapture {
     var startError: (any Error)?
     var macProblem: String?
     var next = AudioMeter()
-    private(set) var macAudio: Bool?
+    private(set) var sources: AudioSources?
     private(set) var calls: [String] = []
 
     func isAllowed() async -> Bool { allowed }
-    func start(into file: URL, macAudio: Bool) async throws -> String? {
+    func start(into file: URL, from sources: AudioSources) async throws -> String? {
         calls.append("start")
-        self.macAudio = macAudio
+        self.sources = sources
         if let startError { throw startError }
         try writeTone(to: file, seconds: 3, channels: [[0.5...1], [1.5...2.5]])
         return macProblem
@@ -52,7 +52,7 @@ nonisolated final class FakeKeys: KeyStore, @unchecked Sendable {
 
 nonisolated struct NoModel: LocalSpeechModel {
     let isInstalled = false
-    let size: Int64 = 1
+    let facts = SpeechModelFacts(id: "none", name: "None", maker: "", licence: "", size: 1, accuracy: 1, languages: "", goodFor: "")
     func download(_ progress: @escaping @Sendable (Double) -> Void) async throws {}
     func delete() throws {}
     func engine() async throws -> any SpeechEngine { throw SpeechProblem.noModel }
@@ -86,7 +86,7 @@ nonisolated func temporaryFolder() throws -> URL {
             await recorder.pause()
             #expect(recorder.state == .idle && capture.calls.isEmpty)
             #expect(await recorder.start(for: "a.md", in: folder))
-            #expect(recorder.state == .recording && capture.macAudio == Recorder.canRecordMacAudio)
+            #expect(recorder.state == .recording && capture.sources?.mac == Recorder.canRecordMacAudio)
             #expect(await !recorder.start(for: "b.md", in: folder))
             await recorder.pause()
             #expect(recorder.state == .paused)
@@ -242,7 +242,7 @@ nonisolated func temporaryFolder() throws -> URL {
         let (capture, defaults) = (FakeCapture(), try testDefaults())
         let recorder = Recorder(capture: capture, defaults: defaults)
         recorder.remind()
-        let model = AppModel(recorder: recorder, speech: SpeechSettings(keys: FakeKeys(), model: NoModel(), defaults: defaults),
+        let model = AppModel(recorder: recorder, speech: SpeechSettings(keys: FakeKeys(), models: [NoModel()], defaults: defaults),
                              services: services ?? Transcription.Services(transcriber: { FakeTranscriber() }, summariser: { nil }))
         await model.open(folder)
         try await work(model, folder, capture)
@@ -296,6 +296,22 @@ nonisolated func temporaryFolder() throws -> URL {
         #expect(!recorder.reminded)
         recorder.remind()
         #expect(Recorder(capture: capture, defaults: defaults).reminded)
+    }
+
+    @Test func theChosenDevicesAreRecorded() async throws {
+        let (folder, capture, defaults) = (try temporaryFolder(), FakeCapture(), try testDefaults())
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let recorder = Recorder(capture: capture, defaults: defaults)
+        #expect(recorder.input == nil && recorder.output == nil)
+        recorder.use(input: "desk-mic")
+        recorder.use(output: "headphones")
+        let next = Recorder(capture: capture, defaults: defaults)
+        #expect(await next.start(for: "a.md", in: folder))
+        #expect(capture.sources == AudioSources(mac: Recorder.canRecordMacAudio, input: "desk-mic", output: "headphones"))
+        _ = await next.stop()
+        next.use(input: nil)
+        #expect(Recorder(capture: capture, defaults: defaults).input == nil)
+        #expect(AudioDevice.object("no such device") == nil && AudioDevice.all(.output).allSatisfy { AudioDevice.object($0.id) != nil })
     }
 
     @Test func aDeletedNoteDoesNotTakeTheRecordingWithIt() async throws {

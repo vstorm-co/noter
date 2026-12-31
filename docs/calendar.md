@@ -16,11 +16,16 @@ New tasks go to the note `Tasks`. A task without an hour stands above the hours.
 
 ## Events from your Mac
 
-Turn on **Show events from my calendars** in Settings › General, or in the menu of Today. macOS asks for permission once.
-Below the switch you choose which calendars are shown.
+Open Settings › Calendar and press **Connect…** next to Google, Apple, Microsoft or another service. macOS asks for permission once
+and opens Internet Accounts:
 
-Noter reads the calendars that macOS knows. To see Google, Microsoft or iCloud events, add the account in System Settings ›
-Internet Accounts. Noter never changes, copies or sends events.
+1. Choose the service and sign in. For Microsoft 365 and Outlook choose Microsoft Exchange. For others choose Add Other Account ›
+   CalDAV.
+2. Turn on **Calendars** for the account.
+3. Return to Noter. The calendars appear below, each with a switch. The first events can take a few minutes.
+
+macOS keeps the account, so Noter never sees your password. Noter only reads events; it never changes, copies or sends them.
+**Show events from my calendars** turns all of them off.
 
 ## Meeting notes
 

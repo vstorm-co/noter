@@ -1,8 +1,9 @@
+import AISDKProviderUtils
 import Foundation
 
 /// Requests to a service for which the user has a key.
 nonisolated struct SpeechRequests: Sendable {
-    let service: SpeechService
+    let service: AIService
     let session: URLSession
     /// Replaced in tests, which cannot wait.
     var wait: @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
@@ -24,7 +25,18 @@ nonisolated struct SpeechRequests: Sendable {
 
     /// Tries again when the service says that it is busy or broken. A lost connection is only tried again when `isCheap`:
     /// the service may have done the work already and would charge for it twice.
-    func send(_ request: URLRequest, file: URL? = nil, isCheap: Bool = false) async throws -> Data {
+    func send(_ request: URLRequest, file: URL? = nil, isCheap: Bool = false) async throws -> Data { try await answer(to: request, file: file, isCheap: isCheap).data }
+
+    /// The same for the providers of the AI SDK, so that they all follow one set of rules.
+    func fetch(isCheap: Bool) -> FetchFunction {
+        { request in
+            // Asking how far a job is costs nothing.
+            let (data, response) = try await answer(to: request, isCheap: isCheap || request.httpMethod == "GET")
+            return FetchResponse(body: .data(data), urlResponse: response)
+        }
+    }
+
+    private func answer(to request: URLRequest, file: URL? = nil, isCheap: Bool) async throws -> (data: Data, response: HTTPURLResponse) {
         var attempt = 1
         while true {
             let (data, response): (Data, URLResponse)
@@ -38,7 +50,7 @@ nonisolated struct SpeechRequests: Sendable {
                 continue
             }
             guard let response = response as? HTTPURLResponse else { throw SpeechProblem.badAnswer(service) }
-            if response.statusCode == 200 { return data }
+            if (200..<300).contains(response.statusCode) { return (data, response) }
             let problem = problem(response.statusCode, data)
             guard problem == .busy(service), attempt < Self.attempts, response.value(forHTTPHeaderField: "x-should-retry") != "false" else { throw problem }
             let asked = response.value(forHTTPHeaderField: "Retry-After").flatMap(Double.init) ?? 0
@@ -54,11 +66,16 @@ nonisolated struct SpeechRequests: Sendable {
         // OpenAI calls it `error`, ElevenLabs `detail`.
         let detail = (answer?["error"] ?? answer?["detail"]) as? [String: Any]
         let words = ["code", "type", "status"].compactMap { detail?[$0] as? String }
+        // Two services say in a sentence what the others say with a code. The sentence itself is not shown.
+        let message = (detail?["message"] as? String ?? "").lowercased()
+        if message.contains("api key not valid") { return .refusedKey(service) }
+        if message.contains("credit balance") { return .noCredit(service) }
         let billing: Set = ["insufficient_quota", "credit_balance_exhausted", "organization_spend_limit_exceeded", "project_spend_limit_exceeded",
                             "api_key_spend_limit_exceeded", "organization_usage_limit_exceeded", "quota_exceeded", "payment_required"]
         if status == 402 || !billing.isDisjoint(with: words) { return .noCredit(service) }
         switch status {
         case 401, 403: return .refusedKey(service)
+        case 404: return .noSuchModel(service)
         case 413: return .tooLarge(service)
         case 429, 500...599: return .busy(service)
         default:
@@ -99,28 +116,27 @@ nonisolated struct UploadForm: Sendable {
 }
 
 /// https://developers.openai.com/api/docs/guides/speech-to-text (December 2026). `gpt-transcribe` gives text without times or speakers,
-/// and the older models that gave them end on 26 February 2027. The pieces supply both.
+/// and the older models that gave them end on 26 February 2027. The pieces supply both. Many other services and servers have copied this interface.
 nonisolated struct OpenAISpeech: SpeechEngine {
-    let key: String
+    /// Nil for a server that asks for none.
+    let key: String?
+    let model: String
+    let address: URL
     let requests: SpeechRequests
     let width = 4
-
-    init(key: String, requests: SpeechRequests = SpeechRequests(service: .openAI, session: SpeechRequests.session)) { (self.key, self.requests) = (key, requests) }
 
     private struct Answer: Decodable { let text: String }
 
     func text(of samples: [Float]) async throws -> String {
-        let form = UploadForm(fields: [("model", "gpt-transcribe"), ("response_format", "json")], file: ("piece.wav", "audio/wav"))
+        let form = UploadForm(fields: [("model", model), ("response_format", "json")], file: ("piece.wav", "audio/wav"))
         // The limit is 25 MB. The longest piece takes less than one.
-        var request = URLRequest(url: Self.address("audio/transcriptions"))
+        var request = URLRequest(url: address.appending(path: "audio/transcriptions"))
         request.httpMethod = "POST"
-        request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization")
+        if let key { request.setValue("Bearer \(key)", forHTTPHeaderField: "Authorization") }
         request.setValue(form.contentType, forHTTPHeaderField: "Content-Type")
         request.httpBody = form.head + Self.wave(samples) + form.tail
         return try requests.decode(Answer.self, from: try await requests.send(request, isCheap: true)).text
     }
-
-    static func address(_ path: String) -> URL { URL(string: "https://api.openai.com/v1/")!.appending(path: path) }
 
     /// 16-bit sound with the short header of a WAV file.
     static func wave(_ samples: [Float]) -> Data {
@@ -141,15 +157,7 @@ nonisolated struct ElevenLabsSpeech: Transcriber {
 
     init(key: String, requests: SpeechRequests = SpeechRequests(service: .elevenLabs, session: SpeechRequests.session)) { (self.key, self.requests) = (key, requests) }
 
-    private struct Answer: Decodable { let words: [Word] }
-    struct Word: Decodable {
-        let text: String
-        let type: String
-        var start: Double?
-        var end: Double?
-        var speaker_id: String?
-        var channel_index: Int?
-    }
+    private struct Answer: Decodable { let words: [SpokenWord] }
 
     func transcribe(_ recording: URL, progress: @escaping @Sendable (Double) -> Void) async throws -> [Speech] {
         let twoSides: Bool
@@ -167,13 +175,23 @@ nonisolated struct ElevenLabsSpeech: Transcriber {
         request.setValue(key, forHTTPHeaderField: "xi-api-key")
         request.setValue(form.contentType, forHTTPHeaderField: "Content-Type")
         let answer = try requests.decode(Answer.self, from: try await requests.send(request, file: upload))
-        let speeches = Self.speeches(answer.words, twoSides: twoSides)
+        let speeches = SpokenWord.speeches(answer.words, twoSides: twoSides)
         guard !speeches.isEmpty else { throw SpeechProblem.noSpeech }
         return speeches
     }
+}
+
+/// A word or the space after it, as ElevenLabs sends them. Other services are read into the same shape.
+nonisolated struct SpokenWord: Decodable {
+    let text: String
+    let type: String
+    var start: Double?
+    var end: Double?
+    var speaker_id: String?
+    var channel_index: Int?
 
     /// Joins words until somebody else speaks, a pause comes, or a sentence ends after a while.
-    static func speeches(_ words: [Word], twoSides: Bool) -> [Speech] {
+    static func speeches(_ words: [Self], twoSides: Bool) -> [Speech] {
         var people: [String: Int] = [:]
         // Two people can speak at once, so each side is read on its own.
         let sides = Dictionary(grouping: words) { twoSides ? $0.channel_index ?? 0 : 0 }

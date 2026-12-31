@@ -7,14 +7,16 @@ Noter for Mac contains the software below. The Claude Code, Codex and Gemini CLI
 their owners and imply no affiliation or endorsement.
 The unmodified source of components under MPL-2.0 is at the address in the table; the licence text is at
 https://www.mozilla.org/MPL/2.0/.
-The speech model Parakeet v3
-by NVIDIA (CC BY 4.0) is not part of the app; the user can download it.
+Speech models are not part of
+the app. The user can download them; the settings show the maker and the licence of each.
 
 | Component | Licence | Source |
 |---|---|---|
 | SwiftTerm | MIT | https://github.com/migueldeicaza/SwiftTerm |
 | FluidAudio | Apache-2.0 | https://github.com/FluidInference/FluidAudio |
 | fastcluster | BSD-2-Clause | https://github.com/fastcluster/fastcluster |
+| swift-ai-sdk | Apache-2.0 | https://github.com/teunlao/swift-ai-sdk |
+| secure-json-parse | BSD-3-Clause | https://github.com/fastify/secure-json-parse |
 | aead 0.6.1 | MIT OR Apache-2.0 | https://github.com/RustCrypto/traits |
 | aho-corasick 1.1.5 | Unlicense OR MIT | https://github.com/BurntSushi/aho-corasick |
 | anstyle 1.0.15 | MIT OR Apache-2.0 | https://github.com/rust-cli/anstyle.git |
@@ -206,7 +208,7 @@ OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION
 WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
 ````
 
-### FluidAudio, cmov 0.5.4, codespan-reporting 0.13.1, ctutils 0.4.9, rustls-platform-verifier 0.7.1, siphasher 1.0.6, static_assertions 1.1.0, tinyvec 1.13.3, ureq 3.6.1, ureq-proto 0.7.3, zeroize 1.9.2, zeroize_derive 1.5.0
+### FluidAudio, swift-ai-sdk, cmov 0.5.4, codespan-reporting 0.13.1, ctutils 0.4.9, rustls-platform-verifier 0.7.1, siphasher 1.0.6, static_assertions 1.1.0, tinyvec 1.13.3, ureq 3.6.1, ureq-proto 0.7.3, zeroize 1.9.2, zeroize_derive 1.5.0
 
 ````text
 Apache License
@@ -424,6 +426,33 @@ Redistribution and use in source and binary forms, with or without modification,
 
   * Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
   * Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+````
+
+### secure-json-parse
+
+````text
+Licensed under BSD-3-Clause (this file only)
+Code adapted from https:github.com/fastify/secure-json-parse/blob/783fcb1b5434709466759847cec974381939673a/index.js
+
+Copyright (c) Vercel, Inc. (https:vercel.com)
+Copyright (c) 2019 The Fastify Team
+Copyright (c) 2019, Sideway Inc, and project contributors
+All rights reserved.
+
+The complete list of contributors can be found at:
+- https:github.com/hapijs/bourne/graphs/contributors
+- https:github.com/fastify/secure-json-parse/graphs/contributors
+- https:github.com/vercel/ai/commits/main/packages/provider-utils/src/secure-parse-json.ts
+
+Redistribution and use in source and binary forms, with or without modification, are permitted provided that the following conditions are met:
+
+1. Redistributions of source code must retain the above copyright notice, this list of conditions and the following disclaimer.
+
+2. Redistributions in binary form must reproduce the above copyright notice, this list of conditions and the following disclaimer in the documentation and/or other materials provided with the distribution.
+
+3. Neither the name of the copyright holder nor the names of its contributors may be used to endorse or promote products derived from this software without specific prior written permission.
 
 THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ````

@@ -5,9 +5,22 @@
 - Fixed: after opening or closing a panel, the title of the note could take the keyboard, so typing renamed the note
 - Fixed: version history stayed open beside files and screens that have no versions
 - Write `@tomorrow`, `@jutro`, `@friday` or `@piątek` in a note and it becomes the date; in a task it becomes the due date
+- The language is chosen from a menu on the first screen too, and on Windows and Linux
 - Columns of a board are wide by default. A width you chose stays
 - Removed **Ask your notes**. Start Claude Code, Codex or another agent in the terminal to ask about notes
 - Clearer icons for the three headings in the `/` menu
+- Choose the microphone, and whether everything the Mac plays is recorded or only one device
+- Transcription with Deepgram, AssemblyAI, Google Gemini, Mistral, Groq, xAI, Gladia, Together AI, DeepInfra or your own server
+- Five speech models for this Mac and iPhone, compared by accuracy, languages and size
+- Summaries by Anthropic, Google Gemini, OpenRouter, Mistral, Groq, xAI, DeepSeek and others, LM Studio or your own server; pick any model
+  of the service from a list that can be searched
+- Models of Ollama can be downloaded in Noter, which shows the best one for your Mac
+- Better summaries: main points by subject, decisions, open questions, and tasks with a person and a due date. Three lengths, your own
+  instructions, and no limit on the length of a recording
+- Settings › Calendar connects Google, iCloud, Microsoft and other accounts through macOS, and new events show without a restart
+- Settings › AI holds transcription, models and summaries together
+- More settings for the editor: font, size of headings, spacing of lines and paragraphs, a wider column, Markdown signs that always show,
+  spelling, grammar, smart quotes and dashes
 
 ## 0.2.0 (2026-12-30)
 

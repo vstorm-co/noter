@@ -4,6 +4,7 @@ import SwiftUI
 enum Preference {
     static let appearance = "appearance"
     static let textSize = "textSize"
+    static let dateWords = "dateWords"
     static let standardProperties = "standardProperties"
 
     static func colorScheme(_ appearance: String) -> ColorScheme? {

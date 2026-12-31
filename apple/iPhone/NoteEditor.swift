@@ -36,6 +36,8 @@ struct NoteEditor<Header: View, Footer: View>: UIViewRepresentable {
     @ViewBuilder let header: () -> Header
     @ViewBuilder let footer: () -> Footer
     @AppStorage(Preference.textSize) private var textSize = PhoneText.standard
+    @AppStorage(Preference.dateWords) private var dateWords = true
+    let textStyle = TextStyleSetting()
     // Read here so that a change of the system's text size arrives as an update.
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -54,7 +56,8 @@ struct NoteEditor<Header: View, Footer: View>: UIViewRepresentable {
         coordinator.engine.picture = picture
         (coordinator.textView.onOpen, coordinator.textView.onLink) = (onOpen, onLink)
         (coordinator.textView.onPicture, coordinator.textView.onAttach, coordinator.textView.onRecord) = (onPicture, onAttach, onRecord)
-        coordinator.set(scale: PhoneText.scale(textSize, typeSize))
+        coordinator.set(scale: PhoneText.scale(textSize, typeSize), style: textStyle.style)
+        coordinator.textView.writesDates = dateWords
         // Both follow the document on their own; building them again would cost time on every key.
         if !coordinator.isShowing(document) { coordinator.textView.set(header: AnyView(header()), footer: AnyView(footer())) }
         coordinator.show(document.body, of: document)
@@ -90,9 +93,9 @@ final class NoteEditorCoordinator: NSObject, UITextViewDelegate {
 
     func isShowing(_ document: Document) -> Bool { shown == ObjectIdentifier(document) }
 
-    func set(scale: CGFloat) {
-        guard engine.look.scale != scale else { return }
-        engine.set(look: MarkdownLook(scale: scale))
+    func set(scale: CGFloat, style: TextStyle = TextStyle()) {
+        guard engine.look.scale != scale || engine.look.style != style else { return }
+        engine.set(look: MarkdownLook(scale: scale, style: style))
         (textView.font, textView.typingAttributes) = (nil, engine.look.base)
         textView.setNeedsLayout()
     }
@@ -330,12 +333,13 @@ final class NoteTextView: UITextView, UIGestureRecognizerDelegate {
 
     /// Where a word ended with the key that is being typed.
     fileprivate var wordEnd: Int?
+    var writesDates = true
 
     /// Turns `@tomorrow` into the date once the word has ended. Undo brings the word back and leaves what was typed after it.
     fileprivate func writeDate() {
         guard let end = wordEnd else { return }
         wordEnd = nil
-        guard let date = MarkdownEdit.date(in: characters, endingAt: end), !isCode(characters.lineRange(for: date.range)) else { return }
+        guard writesDates, let date = MarkdownEdit.date(in: characters, endingAt: end), !isCode(characters.lineRange(for: date.range)) else { return }
         undoManager?.startNewGroup()
         edit(date.range, with: date.text, caret: NSRange(location: selectedRange.location + date.text.utf16.count - date.range.length, length: 0))
     }

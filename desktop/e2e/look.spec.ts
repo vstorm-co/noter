@@ -67,7 +67,7 @@ for (const theme of ["light", "dark"] as const) {
     await page.waitForTimeout(400);
     await shot("trash");
     await page.getByRole("button", { name: "Settings" }).click();
-    await page.getByRole("radio", { name: "Polski" }).click();
+    await page.getByRole("combobox", { name: "Language" }).selectOption("pl");
     await shot("settings-polish");
     await page.getByRole("button", { name: /^Dziś/ }).click();
     await shot("today-polish");

@@ -3,7 +3,7 @@ import { useEffect, useState } from "preact/hooks";
 import { tr } from "../i18n";
 import { type AppModel, keys } from "../model/app";
 import { titleOf } from "../text";
-import { Choice, Group, IconButton, MainButton, Switch } from "./parts";
+import { Choice, Group, IconButton, MainButton, Select, Switch } from "./parts";
 import { type Part, PARTS } from "./Sidebar";
 import { LANGUAGES } from "./Welcome";
 
@@ -47,7 +47,7 @@ function General({ app, captureWorks, system }: { app: AppModel; captureWorks: b
   const stays = system === "linux" ? {} : { note: tr("Noter then stays next to the clock after its window is closed.") };
   return (
     <>
-      <Card><Row title={tr("Language")}><Choice label={tr("Language")} value={settings.language} options={LANGUAGES} onChange={(language) => app.set({ language })} /></Row></Card>
+      <Card><Row title={tr("Language")}><Select label={tr("Language")} value={settings.language} options={LANGUAGES} onChange={(language) => app.set({ language })} /></Row></Card>
       <Card>
         <Row title={tr("Notes folder")} detail={app.folder.value ?? undefined}><MainButton quiet onClick={() => void app.chooseVault()}>{tr("Change…")}</MainButton></Row>
       </Card>

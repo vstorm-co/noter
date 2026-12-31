@@ -166,7 +166,7 @@ nonisolated protocol Microphone: AnyObject {
     func stop()
 }
 
-/// The input that the system chose. `changed` comes after headphones were plugged in or taken away.
+/// The chosen input, or the one of the system. `changed` comes after headphones were plugged in or taken away.
 nonisolated final class SystemMicrophone: Microphone {
     private struct Missing: LocalizedError {
         var errorDescription: String? { tr("No microphone was found.") }
@@ -177,10 +177,16 @@ nonisolated final class SystemMicrophone: Microphone {
     private let observer: any NSObjectProtocol
     var isRunning: Bool { engine.isRunning }
 
-    init(_ samples: SampleQueue, changed: @escaping @Sendable () -> Void) throws {
+    init(_ samples: SampleQueue, device: String?, changed: @escaping @Sendable () -> Void) throws {
         #if os(iOS)
         try AVAudioSession.sharedInstance().setCategory(.record)
         try AVAudioSession.sharedInstance().setActive(true)
+        #else
+        // Before anything asks for the format. A device that is not connected leaves the choice to the system.
+        if let device, var object = AudioDevice.object(device), let unit = engine.inputNode.audioUnit {
+            let status = AudioUnitSetProperty(unit, kAudioOutputUnitProperty_CurrentDevice, kAudioUnitScope_Global, 0, &object, UInt32(MemoryLayout<AudioObjectID>.size))
+            if status != noErr { throw NSError(domain: NSOSStatusErrorDomain, code: Int(status)) }
+        }
         #endif
         let format = engine.inputNode.outputFormat(forBus: 0)
         guard format.sampleRate > 0, format.channelCount > 0, format.commonFormat == .pcmFormatFloat32 else { throw Missing() }
@@ -223,6 +229,7 @@ nonisolated final class SystemAudioCapture: AudioCapture, @unchecked Sendable {
     private var microphone = Side()
     private var mac: Side?
     private var source: (any Microphone)?
+    private var sources = AudioSources()
     private let open: OpenMicrophone
     private var tap: (any Sendable)?
     #if os(macOS)
@@ -237,10 +244,10 @@ nonisolated final class SystemAudioCapture: AudioCapture, @unchecked Sendable {
     private var running: (since: SuspendingClock.Instant, frames: Int64)?
     private var lastAttempt = SuspendingClock.now
 
-    typealias OpenMicrophone = @Sendable (SampleQueue, _ changed: @escaping @Sendable () -> Void) throws -> any Microphone
+    typealias OpenMicrophone = @Sendable (SampleQueue, _ device: String?, _ changed: @escaping @Sendable () -> Void) throws -> any Microphone
 
     /// `open` is replaced in tests, which have no microphone.
-    init(open: @escaping OpenMicrophone = { try SystemMicrophone($0, changed: $1) }) { self.open = open }
+    init(open: @escaping OpenMicrophone = { try SystemMicrophone($0, device: $1, changed: $2) }) { self.open = open }
 
     // MARK: Contract
 
@@ -252,13 +259,13 @@ nonisolated final class SystemAudioCapture: AudioCapture, @unchecked Sendable {
         }
     }
 
-    func start(into url: URL, macAudio: Bool) async throws -> String? {
+    func start(into url: URL, from sources: AudioSources) async throws -> String? {
         try await onQueue {
             self.latest.withLock { $0 = AudioMeter() }
-            (self.microphone, self.mac) = (Side(), nil)
+            (self.microphone, self.mac, self.sources) = (Side(), nil, sources)
             try self.startMicrophone()
             var failure: String?
-            if macAudio {
+            if sources.mac {
                 let side = Side()
                 do {
                     try self.startMac(into: side.samples)
@@ -371,7 +378,7 @@ nonisolated final class SystemAudioCapture: AudioCapture, @unchecked Sendable {
     // MARK: Sources
 
     private func startMicrophone() throws {
-        source = try open(microphone.samples) { [weak self] in
+        source = try open(microphone.samples, sources.input) { [weak self] in
             // The engine must not be released inside its own notification.
             guard let self else { return }
             queue.async { if self.source?.isRunning == false { self.restartMicrophone() } }
@@ -395,7 +402,7 @@ nonisolated final class SystemAudioCapture: AudioCapture, @unchecked Sendable {
 
     private func startMac(into samples: SampleQueue) throws {
         #if os(macOS)
-        if #available(macOS 14.4, *) { tap = try MacAudioTap(samples) }
+        if #available(macOS 14.4, *) { tap = try MacAudioTap(samples, output: sources.output) }
         #endif
     }
 
@@ -477,7 +484,7 @@ nonisolated final class SystemAudioCapture: AudioCapture, @unchecked Sendable {
 }
 
 #if os(macOS)
-/// Everything the Mac plays, through a tap that only Noter sees. The system asks for permission when it starts for the first time,
+/// Everything the Mac plays, or what it plays on one device, through a tap that only Noter sees. The system asks for permission when it starts for the first time,
 /// and without permission it gives silence instead of an error.
 @available(macOS 14.4, *)
 nonisolated private final class MacAudioTap: @unchecked Sendable {
@@ -491,8 +498,8 @@ nonisolated private final class MacAudioTap: @unchecked Sendable {
     private var device = AudioObjectID(kAudioObjectUnknown)
     private var callback: AudioDeviceIOProcID?
 
-    init(_ samples: SampleQueue) throws {
-        do { try start(samples) } catch {
+    init(_ samples: SampleQueue, output: String?) throws {
+        do { try start(samples, output) } catch {
             stop()
             throw error
         }
@@ -502,8 +509,13 @@ nonisolated private final class MacAudioTap: @unchecked Sendable {
 
     private func check(_ status: OSStatus) throws { if status != noErr { throw Failure(status: status) } }
 
-    private func start(_ samples: SampleQueue) throws {
-        let description = CATapDescription(monoGlobalTapButExcludeProcesses: [])
+    private func start(_ samples: SampleQueue, _ output: String?) throws {
+        // Without the chosen device there would be nothing to hear on it, so then everything is recorded.
+        let description = if let output, AudioDevice.object(output) != nil {
+            CATapDescription(excludingProcesses: [], deviceUID: output, stream: 0)
+        } else {
+            CATapDescription(monoGlobalTapButExcludeProcesses: [])
+        }
         description.name = "Noter"
         description.isPrivate = true
         description.muteBehavior = .unmuted

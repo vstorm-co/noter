@@ -25,7 +25,7 @@ protocol AudioCapture: AnyObject {
     func isAllowed() async -> Bool
     /// Writes into `file` until `stop`; what is written survives a crash. Throws when the microphone does not start.
     /// Without the sound of the Mac it goes on with the microphone and returns the reason.
-    func start(into file: URL, macAudio: Bool) async throws -> String?
+    func start(into file: URL, from sources: AudioSources) async throws -> String?
     /// The microphone is off during a pause.
     func pause() async
     func resume() async throws
@@ -120,6 +120,8 @@ final class Recorder {
     enum Notice: Equatable { case microphoneDenied, microphoneSilent, microphoneLost, interrupted, macSilent, macLost, macFailed(String), failed(String) }
 
     private static let macKey = "recordMacAudio"
+    private static let inputKey = "recordingInput"
+    private static let outputKey = "recordingOutput"
     private static let remindedKey = "recordingReminder"
     /// As many as fit into the bar.
     static let shownLevels = 36
@@ -132,6 +134,9 @@ final class Recorder {
     /// Whether the user has been told once to ask the other people.
     private(set) var reminded: Bool
     private(set) var recordsMacAudio: Bool
+    /// The chosen devices by their lasting names; nil leaves it to the system.
+    private(set) var input: String?
+    private(set) var output: String?
     private(set) var draft: RecordingDraft?
     var isActive: Bool { state != .idle }
     /// Nothing is written now, whether the user or a phone call stopped it.
@@ -155,6 +160,7 @@ final class Recorder {
         (self.capture, self.defaults) = (capture, defaults)
         reminded = defaults.bool(forKey: Self.remindedKey)
         recordsMacAudio = defaults.object(forKey: Self.macKey) as? Bool ?? true
+        (input, output) = (defaults.string(forKey: Self.inputKey), defaults.string(forKey: Self.outputKey))
     }
 
     static var canRecordMacAudio: Bool {
@@ -168,6 +174,16 @@ final class Recorder {
     func recordMacAudio(_ on: Bool) {
         recordsMacAudio = on
         defaults.set(on, forKey: Self.macKey)
+    }
+
+    func use(input: String?) {
+        self.input = input
+        defaults.set(input, forKey: Self.inputKey)
+    }
+
+    func use(output: String?) {
+        self.output = output
+        defaults.set(output, forKey: Self.outputKey)
     }
 
     func remind() {
@@ -184,7 +200,7 @@ final class Recorder {
         do {
             let draft = try RecordingDraft.create(note: note, in: folder, now: now)
             (self.draft, lock) = (draft, draft.lock())
-            macFailure = try await capture.start(into: draft.audio, macAudio: recordsMacAudio && Self.canRecordMacAudio)
+            macFailure = try await capture.start(into: draft.audio, from: AudioSources(mac: recordsMacAudio && Self.canRecordMacAudio, input: input, output: output))
         } catch {
             draft?.delete()
             (draft, lock) = (nil, nil)

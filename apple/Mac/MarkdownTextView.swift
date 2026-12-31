@@ -142,9 +142,22 @@ final class MarkdownTextView: CaretTextView {
         if let typed, replacementRange.location == NSNotFound, MarkdownEdit.endsWord(typed) { writeDate(endingAt: end) }
     }
 
+    var writesDates = true
+    /// The fonts of the engine, for the caret on an empty line.
+    var look = MarkdownLook.standard
+
+    /// Code has to stay as it was typed.
+    override func handleTextCheckingResults(_ results: [NSTextCheckingResult], forRange range: NSRange, types: NSTextCheckingTypes, options: [NSSpellChecker.OptionKey: Any] = [:], orthography: NSOrthography, wordCount: Int) {
+        let results = results.filter { result in
+            let rewrites: NSTextCheckingResult.CheckingType = [.quote, .dash, .replacement, .correction]
+            return !rewrites.contains(result.resultType) || !isCode(characters.lineRange(for: NSRange(location: result.range.location, length: 0)))
+        }
+        super.handleTextCheckingResults(results, forRange: range, types: types, options: options, orthography: orthography, wordCount: wordCount)
+    }
+
     /// Turns `@tomorrow` into the date once the word has ended. Undo brings the word back and leaves what was typed after it.
     private func writeDate(endingAt end: Int) {
-        guard !hasMarkedText(), let date = MarkdownEdit.date(in: characters, endingAt: end), !isCode(characters.lineRange(for: date.range)) else { return }
+        guard writesDates, !hasMarkedText(), let date = MarkdownEdit.date(in: characters, endingAt: end), !isCode(characters.lineRange(for: date.range)) else { return }
         breakUndoCoalescing()
         undoManager?.startNewGroup()
         // Undo selects the word it brings back, and the next letter would replace it. What is registered first is undone last.

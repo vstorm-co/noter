@@ -22,6 +22,16 @@ Noter records, an icon with **Stop recording** is also in the menu bar. You can 
 macOS asks for the microphone the first time, and once more for the sound of the Mac. The sound of the Mac is everyone else
 in a call. It needs macOS 14.4 or later and can be turned off in Settings › Recording.
 
+### Choose the microphone and the sound
+
+In Settings › Recording:
+
+- **Input:** the microphone of the system, or one that you choose. If it is not connected, Noter uses the one of the system.
+- **Output:** everything the Mac plays, or only what goes to one device. Choose your headphones to leave out music that plays on
+  the speakers. If the device is not connected, everything is recorded.
+
+A new choice counts from the next recording. On the iPhone, the system chooses the microphone.
+
 **Use headphones in calls.** Without them your microphone hears the other people too, and their words can appear twice.
 
 ### When nothing is heard
@@ -53,21 +63,41 @@ The locked screen and the Dynamic Island show it too, with buttons to pause and 
 
 ## Transcribe
 
-Choose the service in Settings › Recording.
+Choose the service in Settings › AI.
 
-| | On this Mac | OpenAI | ElevenLabs |
+| | On this Mac | A service with your key | Your own server |
 |---|---|---|---|
-| Sent over the internet | nothing | the parts with speech | the whole recording |
-| Needs | a model of about 483 MB | your key | your key |
+| Sent over the internet | nothing | the parts with speech; the whole recording to ElevenLabs, Deepgram and AssemblyAI | the parts with speech, to your address |
+| Needs | a downloaded model | a key | an address, and a key if the server asks for one |
 | Who speaks in a call | Me, Others | Me, Others | Me, Others |
-| Who speaks into one microphone | not told apart | not told apart | Speaker 1, Speaker 2… |
-| Model | Parakeet v3 | `gpt-transcribe` | `scribe_v3` |
 
-- **On this Mac** or **On this iPhone:** press **Download** in the settings. Nothing is downloaded before that. The model comes from
-  huggingface.co and can be deleted in the same place. It was made by NVIDIA, is licensed under
-  [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) and knows 25 European languages, with English and Polish.
-- **Your own key:** the service charges your account. The key is kept only in the keychain of the device you typed it on. macOS may ask you to
-  allow Noter to read it, also after an update.
+**Services:** OpenAI, ElevenLabs, Deepgram, AssemblyAI, Google Gemini, Mistral, Groq, xAI, Gladia, Together AI and DeepInfra.
+ElevenLabs, Deepgram and AssemblyAI also tell people apart who speak into one microphone: Speaker 1, Speaker 2…
+
+Your own server has to offer `audio/transcriptions` like OpenAI does. Many programs for Whisper can do that.
+
+The service charges your account. The key is kept only in the keychain of the device you typed it on. macOS may ask you to
+allow Noter to read it, also after an update.
+
+### Models on this Mac or iPhone
+
+Press **Download** next to a model. Nothing is downloaded before that. Models come from huggingface.co and can be deleted in the
+same place. You can keep several and change between them.
+
+| Model | Size | Languages | Good for |
+|---|---|---|---|
+| **Parakeet Ultra** (moondream) | 632 MB | 25 European | the best choice for most people |
+| **Cohere Transcribe 2 Nano** (Cohere) | 455 MB | 14, also Arabic, Chinese, Japanese, Korean, Vietnamese | English, and languages outside Europe |
+| **Parakeet v3** (NVIDIA) | 483 MB | 25 European | good, but Ultra makes fewer mistakes |
+| **Parakeet Redux** (moondream) | 221 MB | 25 European | a disk that is almost full |
+| **Parakeet v2** (NVIDIA) | 465 MB | English | meetings in English |
+
+All of them know Polish except v2. On read Polish sentences, the maker of Ultra counted 5.5 wrong words in 100 for Ultra and 6.7 for v3.
+A real meeting has noise and people who speak at once, so expect more. Cohere Nano and Redux need macOS 15 or iOS 18.
+
+The Parakeet models are licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), the one of Cohere under Apache 2.0.
+
+### When it is written
 
 A transcript is written when the recording ends. To do it yourself, turn that off and use **Transcribe** in the `⋯` menu of
 the note or in ⌘K. The same command works later for any recording that has no transcript yet.
@@ -78,15 +108,22 @@ what it already received.
 
 ## Summary and next steps
 
-**Summary and next steps** is off at first. Who writes it is set in Settings › AI, see [AI](ai.md):
+**Summary and next steps** is off at first. Turn it on in Settings › AI and choose who writes it, see [AI](ai.md). The text of the
+transcript goes to that service, also when the transcript was made on this Mac. With Ollama or LM Studio nothing is sent.
 
-- **OpenAI:** the text of the transcript goes to OpenAI (`gpt-6-luna`) with your key, also when the transcript was made on this
-  Mac.
-- **Ollama:** a model on this Mac. Nothing is sent. A model can read about two hours of talking at once; for a longer
-  transcript Noter tells you that it is too long.
+A summary has these parts, and leaves out those with nothing to say:
 
-The summary goes under the recording, and what somebody promised to do
-becomes tasks under **Next steps**. Check both: a model can be wrong.
+- what it was about and what came of it,
+- the main points, grouped by subject,
+- **Decisions** that were clearly agreed,
+- **Open questions**,
+- **Next steps** as tasks, with the person who took them and a due date when a day was named.
+
+It is written in the language of the meeting. Choose **Short**, **Normal** or **Detailed**, and add **Your instructions**, for example
+your name, words that are often misheard, or what you always want to see. A long recording is read in parts, and one summary is
+made from them.
+
+Check the result: a model can be wrong.
 
 ## Listen
 
@@ -103,7 +140,7 @@ This works on the iPhone too.
 ```markdown
 ## Next steps
 
-- [ ] Ola sends the offer
+- [ ] Send the offer (Ola) 📅 2027-01-01
 
 ## Recording 10:00
 
@@ -111,7 +148,15 @@ This works on the iPhone too.
 
 ### Summary
 
-The offer goes out on Friday.
+The offer goes out on Friday, and the price stays.
+
+**Offer**
+
+- The old price of 40,000 stays because the scope is the same
+
+**Decisions**
+
+- The offer goes out before the call with the client
 
 ### Transcript
 

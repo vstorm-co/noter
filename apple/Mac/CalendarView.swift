@@ -89,6 +89,7 @@ struct CalendarView: View {
     private var name: some View { Text(title).font(.system(size: 22, weight: .bold)).tracking(-0.4).lineLimit(1).contentTransition(.opacity) }
 
     @ViewBuilder private var controls: some View {
+            if !model.events.isOn { Button(tr("Connect a calendar")) { model.openSettings(.calendar) }.buttonStyle(MainButton(quiet: true)).fixedSize() }
             Choice(label: tr("View"), value: $mode, options: [(.day, tr("Day")), (.week, tr("Week")), (.month, tr("Month"))])
             HStack(spacing: 0) {
                 IconButton(symbol: "chevron.left", label: tr("Earlier")) { anchor = span.moved(by: -1).anchor }.keyboardShortcut(.leftArrow, modifiers: .command)
