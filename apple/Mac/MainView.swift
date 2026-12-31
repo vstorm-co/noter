@@ -463,7 +463,13 @@ private struct NoteList: View {
         let selected = model.document?.path == note.path
         return Button { Task { await model.show(note.path) } } label: {
             VStack(alignment: .leading, spacing: 3) {
-                Text(note.title).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                HStack(spacing: 6) {
+                    Text(note.title).font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                    if note.pinned {
+                        Spacer(minLength: 0)
+                        Image(systemName: "pin.fill").font(.system(size: 9.5)).foregroundStyle(Color(\.secondary)).accessibilityLabel(tr("Pinned"))
+                    }
+                }
                 HStack(spacing: 7) {
                     Text(note.changed).foregroundStyle(Color(\.secondary))
                     Text(model.preview(of: note)).foregroundStyle(Color(\.secondary)).lineLimit(1)
@@ -480,6 +486,7 @@ private struct NoteList: View {
         .accessibilityAddTraits(selected ? .isSelected : [])
         .draggable(note.path)
         .contextMenu {
+            Button(note.pinned ? tr("Unpin") : tr("Pin to top")) { Task { await model.pin(note) } }
             Menu(tr("Move to")) {
                 Button(tr("Main folder")) { Task { await model.move(note.path, to: "") } }
                 ForEach(model.folders, id: \.self) { folder in Button(folder) { Task { await model.move(note.path, to: folder) } } }
@@ -532,6 +539,7 @@ private struct NoteView: View {
                             VStack(alignment: .leading, spacing: 24) {
                                 Backlinks(model: model, document: document)
                                 SimilarNotes(model: model, path: document.path)
+                                if let length = document.length { Text(length).font(.system(size: 12.5)).foregroundStyle(Color(\.secondary)).monospacedDigit() }
                             }
                         }
                     )

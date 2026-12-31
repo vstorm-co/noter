@@ -100,7 +100,7 @@ final class AppModel: NotesModel, MeetingModel {
             watcher = FolderWatcher(folder: path) { [weak self] in Task { await self?.refresh() } }
             await reload()
             await followSync()
-            if let first = allNotes.first(where: \.readable) { await show(first.path) }
+            if let first = allNotes.filter(\.readable).max(by: { $0.modifiedMs < $1.modifiedMs }) { await show(first.path) }
             await updateGit()
             await encrypted.start()
             await recoverRecordings()

@@ -165,6 +165,8 @@ struct MarkdownStyle {
     var hasSound = false
     /// Pictures are not drawn wider than the text.
     var width = CGFloat.infinity
+    /// Wider tables wrap the text of their cells.
+    var tableWidth = CGFloat.infinity
     var picture: (LinkTarget) -> PlatformImage? = { _ in nil }
 
     private static func pattern(_ source: String) -> NSRegularExpression {
@@ -198,12 +200,14 @@ struct MarkdownStyle {
     func apply(to storage: NSTextStorage, in range: NSRange) {
         let text = storage.mutableString
         var fenced = range.location > 0 ? storage.attribute(.fence, at: range.location - 1, effectiveRange: nil) as? String : nil
-        var at = range.location
+        var (at, tables) = (range.location, [Int]())
         while at < NSMaxRange(range) {
             let line = text.lineRange(for: NSRange(location: at, length: 0))
+            if fenced == nil, text.character(at: line.location) == TableParts.pipe { tables.append(line.location) }
             fenced = style(line, of: storage, text: text, fenced: fenced)
             at = NSMaxRange(line)
         }
+        if !tables.isEmpty { self.tables(at: tables, in: storage) }
         // Emoji and other characters missing from the system font need their own font again.
         // The other things `fixAttributes` corrects do not occur here, and looking for them reads the whole note.
         #if os(macOS)
@@ -212,6 +216,9 @@ struct MarkdownStyle {
         storage.fixAttributes(in: range)
         #endif
     }
+
+    /// For a line outside of code.
+    func restyle(_ line: NSRange, of storage: NSTextStorage) { _ = style(line, of: storage, text: storage.mutableString, fenced: nil) }
 
     /// `fenced` is the language of the block that is open before the line. Returns the one that is open after it.
     private func style(_ line: NSRange, of storage: NSTextStorage, text: NSString, fenced: String?) -> String? {
@@ -263,8 +270,6 @@ struct MarkdownStyle {
         }
 
         switch trimmed.first {
-        case "|":
-            storage.addAttribute(.font, value: look.mono, range: line)
         case "#":
             if let found = first(Self.heading) {
                 let level = found.range(at: 1).length

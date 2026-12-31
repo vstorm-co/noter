@@ -32,6 +32,13 @@ enum MarkdownEdit {
         return found.map { Replacement(range: NSRange(location: end - Int($0.length), length: Int($0.length)), text: $0.text) }
     }
 
+    /// The same in the text of a card, whose first line is a task in the file.
+    static func date(inCard text: String, endingAt end: Int, today: String = Day.iso()) -> Replacement? {
+        let task = "- [ ] "
+        let found = date(in: (task + text) as NSString, endingAt: end + task.utf16.count, today: today)
+        return found.map { Replacement(range: NSRange(location: $0.range.location - task.utf16.count, length: $0.range.length), text: $0.text) }
+    }
+
     static func toggleCheckbox(in text: NSString, at location: Int) -> Replacement {
         let line = text.lineRange(for: NSRange(location: min(location, text.length), length: 0))
         let content = text.substring(with: line)

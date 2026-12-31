@@ -16,6 +16,7 @@ export const api = {
   overview: (until: string) => invoke<t.Overview>("overview", { until }),
   refresh: () => invoke<string[]>("refresh"),
   search: (query: string, limit: number) => invoke<t.NoteSummary[]>("search", { query, limit }),
+  setPinned: (path: string, pinned: boolean) => invoke<void>("set_pinned", { path, pinned }),
   createFolder: (path: string) => invoke<void>("create_folder", { path }),
   setFolderTemplate: (folder: string, template: string | null) => invoke<void>("set_folder_template", { folder, template }),
 

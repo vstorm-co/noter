@@ -272,5 +272,9 @@
   "“{0}” has cards: {1}.": "Karty w kolumnie „{0}”: {1}.",
   "“{0}” is in the Trash.": "Notatka „{0}” jest w Koszu.",
   "“{0}” is not on this device yet. Try again when it is downloaded.": "„{0}” nie ma jeszcze na tym urządzeniu. Spróbuj ponownie, gdy się pobierze.",
-  "“{0}” will leave the Trash and cannot be restored.": "„{0}” zniknie z Kosza i nie da się jej przywrócić."
+  "“{0}” will leave the Trash and cannot be restored.": "„{0}” zniknie z Kosza i nie da się jej przywrócić.",
+  "Pinned": "Przypięte",
+  "Pin to top": "Przypnij na górze",
+  "Unpin": "Odepnij",
+  "Words: {0} · Reading: {1} min": "Słowa: {0} · Czytanie: {1} min"
 }

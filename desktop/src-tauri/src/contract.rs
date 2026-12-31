@@ -52,6 +52,7 @@ fn types_of_the_pages_match() {
         tags: vec![text("t")],
         readable: true,
         board: false,
+        pinned: false,
     };
     let task = Checkbox {
         line: 1,
@@ -100,7 +101,7 @@ fn types_of_the_pages_match() {
     );
     c.sent("NoteParts", NoteParts { frontmatter: text("---\n---\n"), body: text("a") });
     let backlinks = vec![Backlink { path: text("b.md"), title: text("b"), sentence: text("see a") }];
-    c.sent("NoteInfo", NoteInfo { tags: vec![text("t")], backlinks });
+    c.sent("NoteInfo", NoteInfo { tags: vec![text("t")], backlinks, words: 2, characters: 9, minutes: 1 });
     let chunks = vec![
         MergeChunk::Agreed { text: text("a") },
         MergeChunk::Conflict { base: text("a"), ours: text("b"), theirs: text("c") },

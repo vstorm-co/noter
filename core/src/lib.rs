@@ -71,6 +71,10 @@ pub enum SaveOutcome {
 pub struct NoteInfo {
     pub tags: Vec<String>,
     pub backlinks: Vec<Backlink>,
+    pub words: u32,
+    pub characters: u32,
+    /// How long reading takes, at 200 words a minute.
+    pub minutes: u32,
 }
 
 /// What a new note starts with.
@@ -456,8 +460,10 @@ impl Noter {
     }
 
     pub fn info(&self, path: String) -> Result<NoteInfo> {
-        let parsed = parse::parse(&self.vault.read(&path)?);
-        Ok(NoteInfo { tags: parsed.tags, backlinks: self.lock().index.backlinks(&path)? })
+        let text = self.vault.read(&path)?;
+        let (words, characters) = parse::length(&text);
+        let (tags, backlinks) = (parse::parse(&text).tags, self.lock().index.backlinks(&path)?);
+        Ok(NoteInfo { tags, backlinks, words, characters, minutes: words.div_ceil(200) })
     }
 
     /// `base` is the text the editor loaded; see "Rules that protect data" in the plan.
@@ -560,6 +566,20 @@ impl Noter {
             self.replace(&mut state, path, &old, &new, VersionReason::Edit)?;
         }
         Ok(())
+    }
+
+    /// Kept in the properties of the note, so that it is pinned on every device.
+    pub fn set_pinned(&self, path: String, pinned: bool) -> Result<()> {
+        let mut state = self.lock();
+        let name = property::PINNED.to_owned();
+        let edit = if pinned {
+            PropertyEdit::Set { name, values: vec!["true".to_owned()], list: false }
+        } else {
+            PropertyEdit::Remove { name }
+        };
+        let old = self.vault.read(&path)?;
+        let new = property::edit(&old, &edit)?;
+        if new == old { Ok(()) } else { self.replace(&mut state, &path, &old, &new, VersionReason::Edit) }
     }
 
     /// Properties to offer while writing them.

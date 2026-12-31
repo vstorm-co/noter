@@ -18,7 +18,7 @@ use crate::{
     vault::{ATTACHMENTS, Entry, TEMPLATES, is_note, stem},
 };
 
-const SCHEMA_VERSION: i64 = 7;
+const SCHEMA_VERSION: i64 = 8;
 const PREVIEW_CHARS: usize = 140;
 /// Values of one property worth offering.
 const SUGGESTED_VALUES: usize = 50;
@@ -35,6 +35,8 @@ pub struct NoteSummary {
     pub readable: bool,
     /// A board is shown apart from notes.
     pub board: bool,
+    /// Stays at the top of lists.
+    pub pinned: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, uniffi::Record, serde::Serialize)]
@@ -203,7 +205,7 @@ impl Index {
                  DROP TABLE IF EXISTS picture_text; DROP TABLE IF EXISTS pictures;
                  CREATE TABLE files(id INTEGER PRIMARY KEY, path TEXT NOT NULL UNIQUE, key TEXT NOT NULL,
                      modified_ms INTEGER NOT NULL, size INTEGER NOT NULL, text TEXT, preview TEXT NOT NULL,
-                     board INTEGER NOT NULL);
+                     board INTEGER NOT NULL, pinned INTEGER NOT NULL);
                  CREATE INDEX files_key ON files(key);
                  CREATE VIRTUAL TABLE search USING fts5(title, body, tokenize = 'unicode61 remove_diacritics 0');
                  CREATE VIRTUAL TABLE words USING fts5vocab(search, row);
@@ -247,8 +249,17 @@ impl Index {
         let board = board::is_board(&parsed.properties);
         let preview: String = plain.chars().take(PREVIEW_CHARS).collect();
         self.db.execute(
-            "INSERT INTO files(path, key, modified_ms, size, text, preview, board) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-            params![entry.path, link_key(&entry.path), entry.modified_ms, entry.size as i64, text, preview, board],
+            "INSERT INTO files(path, key, modified_ms, size, text, preview, board, pinned) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            params![
+                entry.path,
+                link_key(&entry.path),
+                entry.modified_ms,
+                entry.size as i64,
+                text,
+                preview,
+                board,
+                property::is_pinned(&parsed.properties)
+            ],
         )?;
         let id = self.db.last_insert_rowid();
         if !is_note(&entry.path) {
@@ -264,7 +275,7 @@ impl Index {
         }
         // Only what is worth offering for other notes.
         if !board && !is_template(&entry.path) {
-            for property in &parsed.properties {
+            for property in parsed.properties.iter().filter(|p| p.name != property::PINNED) {
                 let values: Vec<Option<&String>> =
                     if property.values.is_empty() { vec![None] } else { property.values.iter().map(Some).collect() };
                 for value in values {
@@ -329,7 +340,7 @@ impl Index {
         let mut query = self.db.prepare_cached("SELECT tag FROM tags WHERE file = ?1")?;
         let tags = query.query_map([id], |r| r.get(0))?.collect::<rusqlite::Result<_>>()?;
         Ok(self.db.query_row(
-            "SELECT path, preview, modified_ms, text IS NOT NULL, board FROM files WHERE id = ?1",
+            "SELECT path, preview, modified_ms, text IS NOT NULL, board, pinned FROM files WHERE id = ?1",
             [id],
             |r| {
                 let path: String = r.get(0)?;
@@ -342,6 +353,7 @@ impl Index {
                     tags,
                     readable: r.get(3)?,
                     board: r.get(4)?,
+                    pinned: r.get(5)?,
                 })
             },
         )?)
@@ -353,9 +365,12 @@ impl Index {
         ids.into_iter().map(|id| self.summary(id)).collect()
     }
 
-    /// Newest first.
+    /// Pinned ones first, then the newest.
     pub fn notes(&self) -> Result<Vec<NoteSummary>> {
-        self.summaries("SELECT id FROM files WHERE lower(path) LIKE '%.md' ORDER BY modified_ms DESC, path", [])
+        self.summaries(
+            "SELECT id FROM files WHERE lower(path) LIKE '%.md' ORDER BY pinned DESC, modified_ms DESC, path",
+            [],
+        )
     }
 
     pub fn files(&self) -> Result<Vec<VaultFile>> {

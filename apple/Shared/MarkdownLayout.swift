@@ -38,6 +38,7 @@ nonisolated final class MarkdownLayoutManager: NSLayoutManager {
                 PlatformPath.rounded(area, 5).fill()
             }
         }
+        drawTables(in: characters, at: origin)
         super.drawBackground(forGlyphRange: glyphs, at: origin)
         storage.enumerateAttribute(.rule, in: characters) { value, part, _ in
             guard value != nil, active.location == NSNotFound || !active.contains(part.location) else { return }
@@ -154,7 +155,22 @@ extension NSLayoutManager {
 
 // MARK: Drawing in both systems
 
-nonisolated private extension PlatformPath {
+nonisolated extension PlatformPath {
+    static func clipped(to rect: CGRect, _ draw: () -> Void) {
+        #if os(macOS)
+        NSGraphicsContext.saveGraphicsState()
+        PlatformPath(rect: rect).addClip()
+        draw()
+        NSGraphicsContext.restoreGraphicsState()
+        #else
+        let context = UIGraphicsGetCurrentContext()
+        context?.saveGState()
+        PlatformPath(rect: rect).addClip()
+        draw()
+        context?.restoreGState()
+        #endif
+    }
+
     static func rounded(_ rect: CGRect, _ radius: CGFloat) -> PlatformPath {
         #if os(macOS)
         PlatformPath(roundedRect: rect, xRadius: radius, yRadius: radius)

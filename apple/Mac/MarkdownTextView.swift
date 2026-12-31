@@ -49,6 +49,7 @@ final class MarkdownTextView: CaretTextView {
         if let picked = slash.start.map({ _ in slash.items[slash.selected] }) { return insert(picked) }
         let (caret, line) = (selectedRange(), caretLine)
         guard caret.length == 0 else { return super.insertNewline(sender) }
+        if let table { return returnIn(table) }
         defer { writeDate(endingAt: caret.location) }
         switch MarkdownEdit.afterReturn(in: content(of: line), column: caret.location - line.location, isCode: isCode(line)) {
         case .plain: super.insertNewline(sender)
@@ -62,12 +63,17 @@ final class MarkdownTextView: CaretTextView {
 
     /// A new line in the same item.
     override func insertLineBreak(_ sender: Any?) {
+        if table != nil { return insertNewline(sender) }
         let item = ListItem(content(of: caretLine))
         insertText("\n" + String(repeating: " ", count: item.map { $0.indent + $0.bullet.utf16.count } ?? 0), replacementRange: selectedRange())
     }
 
     override func deleteBackward(_ sender: Any?) {
         let (caret, line) = (selectedRange(), caretLine)
+        if caret.length == 0, let table, table.startsCell(caret.location) {
+            if table.isEmptyRow { change(table, .deleteRow) }
+            return
+        }
         // The marker looks like one sign, so one key removes it.
         guard caret.length == 0, !isCode(line), let item = ListItem(content(of: line)), caret.location == line.location + item.length else {
             return super.deleteBackward(sender)
@@ -83,10 +89,57 @@ final class MarkdownTextView: CaretTextView {
 
     override func insertTab(_ sender: Any?) {
         if slash.start != nil { return insertNewline(sender) }
+        if let table { return move(in: table, forward: true) }
         if ListItem(content(of: caretLine)) == nil { super.insertTab(sender) } else { _ = shiftListItem(right: true) }
     }
 
-    override func insertBacktab(_ sender: Any?) { _ = shiftListItem(right: false) }
+    override func insertBacktab(_ sender: Any?) { if let table { move(in: table, forward: false) } else { _ = shiftListItem(right: false) } }
+
+    // MARK: Tables
+
+    private var table: TableEdit? { textStorage.flatMap { TableEdit(in: $0, at: selectedRange().location) } }
+
+    /// Past the last cell, Tab adds a row.
+    private func move(in table: TableEdit, forward: Bool) {
+        if let cell = table.neighbour(forward: forward) { setSelectedRange(cell) } else if forward { change(table, .rowBelow) }
+    }
+
+    /// Return adds a row. In an empty last row it leaves the table, as an empty item leaves its list.
+    private func returnIn(_ table: TableEdit) {
+        guard table.isEmptyRow, table.isLastRow else { return change(table, .rowBelow) }
+        insertText("\n", replacementRange: table.rowRange)
+    }
+
+    func change(_ table: TableEdit, _ action: TableEdit.Action) {
+        guard let new = table.applying(action) else { return }
+        breakUndoCoalescing()
+        insertText(new.text, replacementRange: table.range)
+        setSelectedRange(NSRange(location: table.range.location + new.caret, length: 0))
+        breakUndoCoalescing()
+    }
+
+    @objc private func changeTable(_ item: NSMenuItem) {
+        if let table, let action = item.representedObject as? TableEdit.Action { change(table, action) }
+    }
+
+    override func menu(for event: NSEvent) -> NSMenu? {
+        guard let menu = super.menu(for: event), let table else { return super.menu(for: event) }
+        let actions = NSMenu()
+        for action in TableEdit.Action.allCases {
+            if [.columnBefore, .left].contains(action) { actions.addItem(.separator()) }
+            let item = NSMenuItem(title: action.name, action: #selector(changeTable), keyEquivalent: "")
+            (item.target, item.representedObject) = (self, action)
+            item.image = NSImage(systemSymbolName: action.symbol, accessibilityDescription: nil)
+            item.isEnabled = table.applying(action) != nil
+            actions.addItem(item)
+        }
+        actions.autoenablesItems = false
+        let item = NSMenuItem(title: tr("Table"), action: nil, keyEquivalent: "")
+        item.submenu = actions
+        menu.insertItem(item, at: 0)
+        menu.insertItem(.separator(), at: 1)
+        return menu
+    }
 
     /// Moves the item under the text of the item above it, or back to the level of its parent.
     private func shiftListItem(right: Bool) -> Bool {
@@ -260,6 +313,7 @@ final class MarkdownTextView: CaretTextView {
     // MARK: Mouse
 
     override func mouseDown(with event: NSEvent) {
+        if event.clickCount == 1, !event.modifierFlags.contains(.shift), openRow(at: event) { return }
         if event.clickCount == 1, let hit = character(at: event) {
             if let widget = (textStorage?.attribute(.widget, at: hit, effectiveRange: nil) as? Int).flatMap(Widget.init),
                widget != .bullet, layout?.revealedWidget?.contains(hit) != true {
@@ -299,6 +353,21 @@ final class MarkdownTextView: CaretTextView {
         if storage.attribute(.picture, at: index, effectiveRange: nil) != nil { return index }
         let bounds = layout.boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: container)
         return bounds.insetBy(dx: -2, dy: -2).contains(point) ? index : nil
+    }
+
+    /// A row that wraps shows its Markdown only with the caret, so a click there goes to the cell that was clicked.
+    private func openRow(at event: NSEvent) -> Bool {
+        guard let layout, let container = textContainer, let storage = textStorage, storage.length > 0 else { return false }
+        let point = convert(event.locationInWindow, from: nil)
+        let place = NSPoint(x: point.x - textContainerOrigin.x, y: point.y - textContainerOrigin.y)
+        let index = layout.characterIndexForGlyph(at: layout.glyphIndex(for: place, in: container))
+        guard index < storage.length, let row = storage.attribute(.table, at: index, effectiveRange: nil) as? TableRow, row.kind != .separator, layout.isDrawn(row, at: index) else { return false }
+        let line = characters.lineRange(for: NSRange(location: index, length: 0))
+        guard layout.rowRect(of: line, row: row).contains(place) else { return false }
+        let column = row.parts.cells.indices.last { row.grid.start(of: $0) <= place.x } ?? 0
+        window?.makeFirstResponder(self)
+        setSelectedRange(NSRange(location: line.location + NSMaxRange(row.parts.cells[column]), length: 0))
+        return true
     }
 
     // MARK: Pictures and files

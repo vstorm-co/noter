@@ -11,6 +11,7 @@ export type NoteSummary = {
   /** False for files that are not UTF-8 or are too large. */
   readable: boolean;
   board: boolean;
+  pinned: boolean;
 };
 
 export type TagCount = { tag: string; notes: number };
@@ -56,7 +57,7 @@ export type Overview = {
 
 export type NoteParts = { frontmatter: string; body: string };
 export type Backlink = { path: string; title: string; sentence: string };
-export type NoteInfo = { tags: string[]; backlinks: Backlink[] };
+export type NoteInfo = { tags: string[]; backlinks: Backlink[]; words: number; characters: number; minutes: number };
 export type NewNote = Kinded<"ofFolder"> | Kinded<"empty"> | Kinded<"fromTemplate", { path: string }>;
 export type RenameReport = { path: string; updatedNotes: string[]; failedNotes: string[] };
 

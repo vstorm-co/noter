@@ -2,7 +2,7 @@ import { h } from "preact";
 import {
   Braces, Calendar, CalendarClock, Check, ChevronDown, ChevronRight, ChevronUp, CircleAlert, CircleCheck, CircleX, Clock, Code,
   Columns3, Ellipsis, FilePlus, FileText, Flag, Folder, FolderPlus, Hash, Heading1, Heading2, Heading3, Hourglass, Image, Link, List,
-  ListChecks, ListOrdered, Maximize2, Minus, PanelLeft, PlaneTakeoff, Plus, Repeat, RotateCcwClock, Search, Settings, SlidersHorizontal,
+  ListChecks, ListOrdered, Maximize2, Minus, PanelLeft, Pin, PlaneTakeoff, Plus, Repeat, RotateCcwClock, Search, Settings, SlidersHorizontal,
   Square, SquareCheckBig, SquareKanban, SquarePen, Sun, Table, Tag, TextAlignStart, TextQuote, Trash, Type, X, type IconNode,
 } from "lucide";
 
@@ -11,7 +11,7 @@ const icons = {
   calendar: Calendar, callout: CircleAlert, cancelled: CircleX, checklist: ListChecks, clock: Clock, close: X, code: Code,
   departure: PlaneTakeoff, divider: Minus, done: Check, down: ChevronDown, duration: Hourglass, expand: Maximize2, fields: SlidersHorizontal,
   folder: Folder, forward: ChevronRight, heading1: Heading1, heading2: Heading2, heading3: Heading3, history: RotateCcwClock, link: Link,
-  list: List, more: Ellipsis, note: FileText, numbers: ListOrdered, picture: Image, priority: Flag, quote: TextQuote, repeat: Repeat,
+  list: List, more: Ellipsis, note: FileText, numbers: ListOrdered, picture: Image, pin: Pin, priority: Flag, quote: TextQuote, repeat: Repeat,
   search: Search, settings: Settings, sidebar: PanelLeft, table: Table, tag: Hash, label: Tag, task: CircleCheck, template: FilePlus,
   text: TextAlignStart, today: Sun, tomorrow: CalendarClock, trash: Trash, type: Type, up: ChevronUp, write: SquarePen,
 } satisfies Record<string, IconNode>;

@@ -136,6 +136,7 @@ final class EditorCoordinator: NSObject, NSTextViewDelegate {
         engine.renumbered = { [weak self] in self?.textView.renumbered }
         textView.target = { [weak self] in self?.engine.target(at: $0) }
         engine.onRestyle = { [weak self] in self?.column.needsLayout = true }
+        column.onWidth = { [weak self] in self?.engine.fitTables() }
         engine.onMark = { [weak self] in self?.textView.needsDisplay = true }
         textView.delegate = self
         textView.isVerticallyResizable = true
@@ -244,6 +245,10 @@ final class EditorCoordinator: NSObject, NSTextViewDelegate {
         if engine.updateActive(caret: textView.selectedRange(), focused: focused) { textView.needsDisplay = true }
     }
 
+    func textView(_ view: NSTextView, willChangeSelectionFromCharacterRange old: NSRange, toCharacterRange new: NSRange) -> NSRange {
+        engine.replacing ? new : engine.pastSeparator(from: old, to: new)
+    }
+
     func textViewDidChangeSelection(_ notification: Notification) {
         guard !engine.replacing else { return }
         updateActive()
@@ -278,6 +283,7 @@ final class EditorColumn: NSView {
     private let header = SizingHost()
     private let footer = SizingHost()
     private var arranging = false
+    var onWidth: () -> Void = {}
     private var lineWidth = EditorColumn.widest
     private var zoom: CGFloat = 1
 
@@ -345,6 +351,7 @@ final class EditorColumn: NSView {
         let gutter = Self.gutter * zoom
         let wide = text + 2 * gutter
         if textView.frame.width != wide { textView.setFrameSize(NSSize(width: wide, height: textView.frame.height)) }
+        onWidth()
         textView.setFrameOrigin(NSPoint(x: left - gutter, y: header.view.frame.maxY + 14))
         if let storage = textView.textStorage, storage.length < Self.fullLayoutLimit, let container = textView.textContainer {
             textView.layoutManager?.ensureLayout(for: container)

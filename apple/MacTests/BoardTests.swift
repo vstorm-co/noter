@@ -193,4 +193,53 @@ struct BoardTests {
         await model.delete("Dom.md")
         #expect(model.place == .all && model.board == nil && !model.noteBeside)
     }
+
+    @Test func wordsBecomeDatesOnCards() throws {
+        let state = board()
+        let tomorrow = Day.iso(adding: 1)
+        state.write(.newCard(state.columns[0].id))
+        for letter in "Zadzwoń @jutro " { state.draft.append(letter) }
+        #expect(state.draft == "Zadzwoń 📅 \(tomorrow) ")
+        state.finish()
+        #expect(state.columns[0].cards.last?.card.text == "Zadzwoń 📅 \(tomorrow)")
+
+        // Return ends the last word. An address is not a date.
+        let card = try #require(state.columns[0].cards.last)
+        state.write(.card(card.id))
+        state.draft = "Zadzwoń do ola@jutro.pl @today"
+        state.finish()
+        #expect(state.columns[0].cards.last?.card.text == "Zadzwoń do ola@jutro.pl 📅 \(Day.iso())")
+
+        // The name of a column stays as it is written.
+        state.write(.newColumn)
+        for letter in "Na @jutro " { state.draft.append(letter) }
+        state.finish()
+        #expect(state.columns.last?.title == "Na @jutro")
+    }
+
+    @Test func pinnedNotesStayFirst() async throws {
+        let folder = try temporaryFolder()
+        for name in ["Stara", "Nowa"] {
+            try "Dwa słowa.\n".write(to: folder.appending(path: name + ".md"), atomically: true, encoding: .utf8)
+            try await Task.sleep(for: .milliseconds(20))
+        }
+        let data = try AppModel.dataFolder(for: folder), remembered = UserDefaults.standard.string(forKey: Preference.vault)
+        defer {
+            UserDefaults.standard.set(remembered, forKey: Preference.vault)
+            for path in [data, folder.path(percentEncoded: false)] { try? FileManager.default.removeItem(atPath: path) }
+        }
+        let model = AppModel()
+        await model.open(folder)
+        #expect(model.visibleNotes.map(\.title) == ["Nowa", "Stara"])
+        await model.pin(model.visibleNotes[1])
+        try await Task.sleep(for: .milliseconds(20))
+        await model.show("Nowa.md")
+        model.edited("Trzy inne słowa.\n")
+        await model.saveNow()
+        #expect(model.visibleNotes.map(\.title) == ["Stara", "Nowa"] && model.visibleNotes[0].pinned)
+        #expect(model.document?.length == tr("Words: \(3) · Reading: \(1) min"))
+        await model.pin(model.visibleNotes[0])
+        #expect(model.visibleNotes.map(\.title) == ["Stara", "Nowa"] && !model.visibleNotes[0].pinned)
+        #expect(try String(contentsOf: folder.appending(path: "Stara.md"), encoding: .utf8) == "Dwa słowa.\n")
+    }
 }

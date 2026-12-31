@@ -138,6 +138,11 @@ pub fn search(desk: State<'_, Desk>, query: String, limit: u32) -> Result<Vec<No
 }
 
 #[tauri::command(async)]
+pub fn set_pinned(desk: State<'_, Desk>, path: String, pinned: bool) -> Result<()> {
+    Ok(desk.noter()?.set_pinned(path, pinned)?)
+}
+
+#[tauri::command(async)]
 pub fn create_folder(desk: State<'_, Desk>, path: String) -> Result<()> {
     Ok(desk.noter()?.create_folder(path)?)
 }

@@ -1,6 +1,6 @@
 import { batch, computed, effect, type Signal, signal } from "@preact/signals";
 import type { Api } from "../api";
-import type { DatedTask, NewNote, Overview, PropertyEdit, QuickTask, SaveOutcome, Settings, TaskChange, TypedDate } from "../api/types";
+import type { DatedTask, NewNote, NoteSummary, Overview, PropertyEdit, QuickTask, SaveOutcome, Settings, TaskChange, TypedDate } from "../api/types";
 import { iso } from "../days";
 import { language, tr } from "../i18n";
 import { fileName, hasTag, isPicture, titleOf } from "../text";
@@ -182,6 +182,13 @@ export class AppModel {
     } finally {
       this.#refreshing = false;
     }
+  }
+
+  async pin(note: NoteSummary): Promise<void> {
+    await this.saveNow();
+    await this.attempt(() => this.#api.setPinned(note.path, !note.pinned));
+    for (const open of this.#open()) await this.reloadNote(open);
+    await this.reload();
   }
 
   async createFolder(name: string): Promise<void> {

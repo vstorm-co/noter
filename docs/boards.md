@@ -10,6 +10,7 @@ marked as done.
 
 - **Add:** click **Add card** and write. Return adds the card and waits for the next one, Escape stops.
 - **Edit:** double-click the card. Return saves, Option-Return starts a new line, Escape leaves the card as it was.
+- **Dates:** write `@tomorrow` or [another word for a day](writing.md#tasks-and-dates), and it becomes the due date.
 - **Move:** drag it, also to another column. Hold it at an edge to scroll.
 - **Everything else:** right-click the card to mark it as done, move it, delete it or link a note.
 

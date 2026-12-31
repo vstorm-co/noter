@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Tables look like tables. Columns fit their text and long text wraps; Tab moves to the next cell, Return adds a row, and the
+  menu of the right mouse button adds, deletes and aligns rows and columns. The file stays plain Markdown
+- Pin a note to keep it first in lists. It is kept as `pinned: true` in the note, so it is pinned on every device
+- The number of words and the time of reading below each note
+- `@tomorrow` and similar words become dates on cards of a board too
 - Fixed: after opening or closing a panel, the title of the note could take the keyboard, so typing renamed the note
 - Fixed: version history stayed open beside files and screens that have no versions
 - Write `@tomorrow`, `@jutro`, `@friday` or `@piątek` in a note and it becomes the date; in a task it becomes the due date

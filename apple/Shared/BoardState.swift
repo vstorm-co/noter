@@ -65,7 +65,9 @@ final class BoardState {
     /// Cards without these words are dimmed.
     var query = ""
     private(set) var field: BoardField?
-    var draft = ""
+    var draft = "" { didSet { writeDate(after: oldValue) } }
+    /// The text of a card before it was edited.
+    @ObservationIgnored private var original = ""
     private(set) var drag: BoardDrag?
     private(set) var edge: BoardEdge?
     /// How far the lifted thing is from its start. Apart from `drag`, so that only its picture follows each movement.
@@ -167,13 +169,42 @@ final class BoardState {
         case .title(let id): column(id)?.title ?? ""
         case .newCard, .newColumn: ""
         }
+        original = draft
+    }
+
+    private var writesDates: Bool {
+        let isOn = UserDefaults.standard.object(forKey: Preference.dateWords) as? Bool ?? true
+        return switch field { case .card, .newCard: isOn; default: false }
+    }
+
+    /// Turns `@tomorrow` at the end of the text into the date once the word has ended. Words elsewhere wait for `finish`,
+    /// because changing the text would move the caret.
+    private func writeDate(after old: String) {
+        guard writesDates, draft.utf16.count == old.utf16.count + 1, draft.hasPrefix(old), let last = draft.last, last == "\n" || MarkdownEdit.endsWord(String(last)),
+              let date = MarkdownEdit.date(inCard: draft, endingAt: old.utf16.count) else { return }
+        draft = (draft as NSString).replacingCharacters(in: date.range, with: date.text)
+    }
+
+    /// The text with all new words such as `@tomorrow` as dates.
+    private func dated(_ text: String) -> String {
+        guard writesDates else { return text }
+        var (text, at) = (text as NSString, 0)
+        while at <= text.length {
+            let rest = NSRange(location: at, length: text.length - at)
+            let end = text.rangeOfCharacter(from: CharacterSet(charactersIn: " \t\n,.;:!?)"), range: rest).location
+            at = (end == NSNotFound ? text.length : end) + 1
+            guard let date = MarkdownEdit.date(inCard: text as String, endingAt: at - 1), !original.contains(text.substring(with: date.range)) else { continue }
+            text = text.replacingCharacters(in: date.range, with: date.text) as NSString
+            at += date.text.utf16.count - date.range.length
+        }
+        return text as String
     }
 
     func cancel() { (field, draft) = (nil, "") }
 
     /// Keeps what was written. Empty text changes nothing.
     func finish() {
-        let (written, text) = (field, draft.trimmingCharacters(in: .whitespacesAndNewlines))
+        let (written, text) = (field, dated(draft.trimmingCharacters(in: .whitespacesAndNewlines)))
         cancel()
         guard !text.isEmpty else { return }
         switch written {

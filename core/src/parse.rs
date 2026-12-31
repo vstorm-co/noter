@@ -206,6 +206,21 @@ pub fn plain(line: &str) -> String {
     LEAD.replace(&named, "").replace("**", "").replace("==", "").replace('`', "").trim().to_owned()
 }
 
+/// Words and characters as a reader sees them: without properties, markup and addresses of links.
+pub fn length(text: &str) -> (u32, u32) {
+    let (mut words, mut characters) = (0, 0);
+    for line in text[body_start(text)..].lines() {
+        let line = plain(line);
+        // A rule, or the line under the header of a table.
+        if !line.contains(char::is_alphanumeric) {
+            continue;
+        }
+        words += line.split_whitespace().filter(|word| word.contains(char::is_alphanumeric)).count() as u32;
+        characters += line.chars().count() as u32;
+    }
+    (words, characters)
+}
+
 fn percent_decode(input: &str) -> String {
     let bytes = input.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
@@ -292,6 +307,13 @@ mod tests {
         ] {
             assert_eq!(plain(line), want);
         }
+    }
+
+    #[test]
+    fn length_counts_what_a_reader_sees() {
+        let note = "---\ntags: [a, b]\n---\n# Mój plan\n\n- [ ] **Zadzwonić** do [Oli](https://a.b/c-d) – dziś\n---\n";
+        assert_eq!(length(note), (6, 31));
+        assert_eq!(length(""), (0, 0));
     }
 
     #[test]

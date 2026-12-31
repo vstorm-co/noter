@@ -32,6 +32,18 @@ Commands work in English and Polish, whatever language the app uses.
 - **Shift-Return** starts a new line in the same item.
 - Numbers below the caret are corrected when you add or remove an item.
 
+## Tables
+
+Insert a table with `/table`, or write one in Markdown. Its columns fit their text, and text too long for the page wraps inside
+its cell. In such a wide table the row with the caret shows its Markdown while you edit it.
+
+- **Tab** and **Shift-Tab** move between cells. Tab in the last cell adds a row.
+- **Return** adds a row below. In an empty last row it leaves the table.
+- Right-click a cell and choose **Table** to add or delete rows and columns or to align a column. On iPhone, touch the text and
+  choose **Table** from the menu.
+
+In the file a table stays plain Markdown. Tables longer than 400 rows are shown as text, so that writing stays fast.
+
 ## Tasks and dates
 
 Click a checkbox to complete a task. Add a due date with `/today`, or write it as `📅 2026-12-30`, with an optional
@@ -52,6 +64,10 @@ the word back. The words work in both languages:
 ## Pictures and PDFs
 
 Paste a picture or drag a file into the note. Noter copies it to `attachments/` and shows the picture or the first page.
+
+## Length
+
+Below each note Noter shows the number of words and the time of reading. On iPhone they are in the **More** menu.
 
 ## Shortcuts
 
