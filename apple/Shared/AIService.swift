@@ -205,5 +205,6 @@ final class Accounts {
 
 nonisolated extension Int64 {
     /// Bytes for people.
-    var asSize: String { formatted(ByteCountFormatStyle(style: .file, locale: Language.current.locale)) }
+    /// The number and its unit stay on one line.
+    var asSize: String { formatted(ByteCountFormatStyle(style: .file, locale: Language.current.locale)).replacingOccurrences(of: " ", with: "\u{a0}") }
 }

@@ -136,6 +136,25 @@ struct Select<Value: Hashable>: View {
     }
 }
 
+/// Fills the width with the same room around every name. Equal columns would squeeze the long ones.
+private struct EvenGaps: Layout {
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let sizes = subviews.map { $0.sizeThatFits(.unspecified) }
+        let least = sizes.reduce(0) { $0 + $1.width }
+        return CGSize(width: max(proposal.width ?? least, least), height: sizes.map(\.height).max() ?? 0)
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        let widths = subviews.map { $0.sizeThatFits(.unspecified).width }
+        let extra = max(bounds.width - widths.reduce(0, +), 0) / CGFloat(max(subviews.count, 1))
+        var x = bounds.minX
+        for (view, width) in zip(subviews, widths) {
+            view.place(at: CGPoint(x: x, y: bounds.minY), proposal: ProposedViewSize(width: width + extra, height: bounds.height))
+            x += width + extra
+        }
+    }
+}
+
 /// A few options side by side, with the chosen one sliding under the pointer.
 struct Choice<Value: Hashable>: View {
     let label: String
@@ -146,7 +165,8 @@ struct Choice<Value: Hashable>: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
-        HStack(spacing: 2) {
+        let row = wide ? AnyLayout(EvenGaps()) : AnyLayout(HStackLayout(spacing: 2))
+        row {
             ForEach(options, id: \.value) { option in
                 let selected = option.value == value
                 Button { value = option.value } label: {

@@ -73,7 +73,8 @@ def mac() -> list[Entry]:
     packages = ROOT / "build/SourcePackages/checkouts"
     # The licence stands at the top of the file, above its first import.
     json_parse = packages / "swift-ai-sdk/Sources/AISDKProviderUtils/SecureJsonParse.swift"
-    json_licence = json_parse.read_text().split("\nimport ")[0].replace("// ", "").replace("//", "").strip()
+    json_licence = json_parse.read_text().split("\nimport ")[0]
+    json_licence = "\n".join(line.removeprefix("//").strip() for line in json_licence.splitlines()).strip()
     fastcluster = packages / "FluidAudio/ThirdPartyLicenses/fastcluster-LICENSE.md"
     return [
         ("SwiftTerm", "MIT", "https://github.com/migueldeicaza/SwiftTerm", texts(packages / "SwiftTerm")),
