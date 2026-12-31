@@ -183,7 +183,7 @@ fn two_devices_and_a_recovered_one_share_notes_through_the_server() {
     a.write("Projects/Zażółć.md", "C\n");
     b.sync();
     assert_eq!(a.sync().conflicts, 1);
-    a.noter.sync_resolve_with_text("Projects/Zażółć.md".into(), "both\n".into()).unwrap();
+    a.noter.sync_resolve_with_text("Projects/Zażółć.md".into(), "both versions of the text\n".into()).unwrap();
     a.sync();
     b.sync();
     assert!(a.files() == b.files());
@@ -204,10 +204,10 @@ fn two_devices_and_a_recovered_one_share_notes_through_the_server() {
     c.sync();
     assert_eq!((c.files()["after.md"].as_slice(), b.files().contains_key("after.md")), (b"after".as_slice(), false));
 
-    // Nothing readable is on the disk of the server.
+    // Nothing readable is on the disk of the server. The words are long: four letters can appear in ten megabytes of encrypted bytes by chance.
     for file in server.objects().into_iter().chain(fs::read_dir(&server.data).unwrap().map(|e| e.unwrap().path())) {
         let Ok(data) = fs::read(&file) else { continue };
-        for word in ["both", "after.md", "Projects", "iPhone", "call.m4a"] {
+        for word in ["both versions", "after.md", "Projects", "iPhone", "call.m4a"] {
             assert!(!data.windows(word.len()).any(|part| part == word.as_bytes()), "{word} in {}", file.display());
         }
     }
