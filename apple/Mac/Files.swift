@@ -6,6 +6,7 @@ import UniformTypeIdentifiers
 /// What can be dropped on a folder: files from other apps, or a note or a file from a list in Noter.
 nonisolated enum Dropped: Transferable {
     case outside(URL)
+    /// Paths, one on each line.
     case inside(String)
 
     static var transferRepresentation: some TransferRepresentation {
@@ -44,7 +45,7 @@ extension AppModel {
             var outside: [URL] = []
             for item in items {
                 switch item {
-                case .inside(let path): await move(path, to: folder)
+                case .inside(let paths): await move(paths.components(separatedBy: "\n"), to: folder)
                 // A web address dropped by mistake is not a file.
                 case .outside(let url): if url.isFileURL { outside.append(url) }
                 }

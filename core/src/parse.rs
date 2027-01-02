@@ -80,7 +80,7 @@ pub fn body_start(text: &str) -> usize {
     frontmatter(text).map_or(0, |(_, body)| body)
 }
 
-fn is_tag(tag: &str) -> bool {
+pub fn is_tag(tag: &str) -> bool {
     tag.chars().any(|c| !c.is_ascii_digit() && c != '/')
 }
 
@@ -221,7 +221,7 @@ pub fn length(text: &str) -> (u32, u32) {
     (words, characters)
 }
 
-fn percent_decode(input: &str) -> String {
+pub fn percent_decode(input: &str) -> String {
     let bytes = input.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;

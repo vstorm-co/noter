@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "preact/hooks";
+import { useLayoutEffect, useRef, useState } from "preact/hooks";
 import { openEditor } from "../editor";
 import { tr } from "../i18n";
 import { type AppModel, keys } from "../model/app";
@@ -57,7 +57,8 @@ function Paper({ app, note, nonce }: { app: AppModel; note: OpenNote; nonce: str
 function Title({ app, note }: { app: AppModel; note: OpenNote }) {
   const [title, setTitle] = useState(note.title);
   const path = note.path.value;
-  useEffect(() => setTitle(note.title), [path]);
+  // Before the note is drawn: later it would replace a name that is already being written.
+  useLayoutEffect(() => setTitle(note.title), [path]);
   const commit = (): void => {
     const name = title.trim();
     if (!name || name === note.title) setTitle(note.title);

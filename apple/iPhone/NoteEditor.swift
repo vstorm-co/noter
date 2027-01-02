@@ -18,6 +18,9 @@ final class EditorProxy {
         return true
     }
 
+    func headings() -> [Heading] { textView?.headings ?? [] }
+    func show(_ heading: Heading) { textView?.show(heading) }
+
     /// Marks what is being heard; nil when nothing is.
     func follow(_ recording: String?, at time: TimeInterval = 0) { textView?.follow(recording, at: time) }
 }
@@ -106,11 +109,12 @@ final class NoteEditorCoordinator: NSObject, UITextViewDelegate {
         guard isNew || (text != reported && text != textView.text) else { return }
         let old = reported
         (shown, reported) = (ObjectIdentifier(document), text)
-        let caret = textView.selectedRange
+        let (caret, folded) = (textView.selectedRange, isNew ? [] : engine.foldedLines)
         engine.replacing = true
         engine.forgetCaret()
         engine.prepare(for: text)
         engine.storage.replaceCharacters(in: NSRange(location: 0, length: engine.storage.length), with: text)
+        engine.fold(lines: folded)
         textView.selectedRange = NSRange(location: isNew ? 0 : min(caret.location, engine.storage.length), length: 0)
         textView.undoManager?.removeAllActions()
         engine.replacing = false
@@ -144,7 +148,7 @@ final class NoteEditorCoordinator: NSObject, UITextViewDelegate {
 
     func textViewDidChangeSelection(_ view: UITextView) {
         guard !engine.replacing else { return }
-        let place = engine.pastSeparator(from: caret, to: view.selectedRange)
+        let place = engine.pastSeparator(from: caret, to: engine.outsideFolds(from: caret, to: view.selectedRange, byKey: false))
         caret = place
         // Setting it calls this again.
         if place != view.selectedRange { return view.selectedRange = place }
@@ -169,6 +173,7 @@ final class NoteEditorCoordinator: NSObject, UITextViewDelegate {
 
     func textView(_ view: UITextView, shouldChangeTextIn range: NSRange, replacementText text: String) -> Bool {
         textView.slashTyped = text == "/"
+        guard engine.allowsEdit(of: range, with: text) else { return false }
         guard view.markedTextRange == nil else { return true }
         if textView.pickFromSlash(with: text) { return false }
         textView.wordEnd = text == "\n" || MarkdownEdit.endsWord(text) ? range.location : nil
@@ -273,6 +278,16 @@ final class NoteTextView: UITextView, UIGestureRecognizerDelegate {
         setContentOffset(CGPoint(x: contentOffset.x, y: top), animated: !UIAccessibility.isReduceMotionEnabled)
     }
 
+    var headings: [Heading] { engine.headings() }
+
+    func show(_ heading: Heading) {
+        engine.reveal(heading.id)
+        layoutIfNeeded()
+        guard heading.id < characters.length, let area = area(of: characters.lineRange(for: NSRange(location: heading.id, length: 0))) else { return }
+        let highest = max(contentSize.height + adjustedContentInset.bottom - bounds.height, -adjustedContentInset.top)
+        setContentOffset(CGPoint(x: contentOffset.x, y: min(max(area.minY - adjustedContentInset.top - 12, -adjustedContentInset.top), highest)), animated: !UIAccessibility.isReduceMotionEnabled)
+    }
+
     private func area(of characters: NSRange) -> CGRect? {
         guard NSMaxRange(characters) <= engine.storage.length else { return nil }
         let glyphs = engine.layout.glyphRange(forCharacterRange: characters, actualCharacterRange: nil)
@@ -282,7 +297,7 @@ final class NoteTextView: UITextView, UIGestureRecognizerDelegate {
     // MARK: Tapping
 
     /// What a tap at this point does instead of placing the caret: a checkbox changes, a link opens.
-    enum Hit: Equatable { case checkbox(Int), link(LinkTarget) }
+    enum Hit: Equatable { case checkbox(Int), link(LinkTarget), fold(Int) }
 
     func hit(at point: CGPoint) -> Hit? {
         let storage = engine.storage
@@ -293,6 +308,7 @@ final class NoteTextView: UITextView, UIGestureRecognizerDelegate {
         guard line.insetBy(dx: 0, dy: -4).contains(CGPoint(x: line.midX, y: place.y)) else { return nil }
         let index = engine.layout.characterIndexForGlyph(at: glyph)
         guard index < storage.length else { return nil }
+        if let heading = heading(at: place, index) { return .fold(heading) }
         // The finger is wider than the sign, so the room beside it counts too.
         var widget = NSRange()
         let paragraph = characters.lineRange(for: NSRange(location: index, length: 0))
@@ -307,6 +323,16 @@ final class NoteTextView: UITextView, UIGestureRecognizerDelegate {
         if storage.attribute(.picture, at: index, effectiveRange: nil) != nil { return .link(target) }
         let bounds = engine.layout.boundingRect(forGlyphRange: NSRange(location: glyph, length: 1), in: engine.container)
         return bounds.insetBy(dx: -6, dy: -6).contains(place) ? .link(target) : nil
+    }
+
+    /// The heading whose arrow or dots are under the finger.
+    private func heading(at place: CGPoint, _ index: Int) -> Int? {
+        guard engine.storage.attribute(.heading, at: index, effectiveRange: nil) != nil else { return nil }
+        let heading = characters.lineRange(for: NSRange(location: index, length: 0)).location
+        let fold = engine.fold(behind: heading)
+        guard fold != nil || engine.section(at: heading) != nil else { return nil }
+        let signs = [engine.layout.arrowRect(at: heading)] + (fold.map { [engine.layout.dotsRect(of: $0)] } ?? [])
+        return signs.contains { $0.insetBy(dx: min(($0.width - 44) / 2, 0), dy: min(($0.height - 44) / 2, 0)).contains(place) } ? heading : nil
     }
 
     private func paragraphHasCaret(_ character: Int) -> Bool {
@@ -332,6 +358,7 @@ final class NoteTextView: UITextView, UIGestureRecognizerDelegate {
             toggleCheckbox(at: at)
             UIImpactFeedbackGenerator(style: .light).impactOccurred()
         case .link(let target): onOpen(target)
+        case .fold(let heading): engine.toggleFold(at: heading)
         case nil: break
         }
     }

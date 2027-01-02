@@ -10,6 +10,8 @@ struct NoteScreen: View {
     @State private var asksForPicture = false
     @State private var showsProperties = false
     @State private var showsHistory = false
+    /// The outline, while it is open.
+    @State private var headings: [Heading]?
     @Environment(\.dismiss) private var dismiss
 
     var body: some View {
@@ -74,6 +76,12 @@ struct NoteScreen: View {
             footer: { Backlinks(model: model, document: document) }
         )
         .ignoresSafeArea(.container, edges: .bottom)
+        .sheet(isPresented: Binding(get: { headings != nil }, set: { if !$0 { headings = nil } })) {
+            OutlineSheet(headings: headings ?? []) { heading in
+                headings = nil
+                editor.show(heading)
+            }
+        }
         .overlay(alignment: .bottom) {
             if let name = model.playback.recording { PlaybackBar(model: model, name: name, editor: editor).transition(.move(edge: .bottom).combined(with: .opacity)) }
         }
@@ -84,6 +92,7 @@ struct NoteScreen: View {
             }
             ToolbarItem(placement: .topBarTrailing) {
                 Menu(tr("More"), systemImage: "ellipsis") {
+                    Button(tr("Outline"), systemImage: "list.bullet.indent") { headings = editor.headings() }
                     Button(tr("Properties"), systemImage: "list.bullet.rectangle") { showsProperties = true }
                     Button(tr("Version history"), systemImage: "clock.arrow.circlepath") { showsHistory = true }
                     Button(tr("Show connections"), systemImage: "point.3.connected.trianglepath.dotted") { model.screens.append(.graph(around: place)) }
@@ -91,6 +100,7 @@ struct NoteScreen: View {
                         Button(tr("Transcribe “\(name.replacing(".m4a", with: ""))”"), systemImage: "waveform") { Task { await model.transcribe(name, in: document.path) } }
                     }
                     MoveMenu(model: model, path: document.path)
+                    Button(tr("Copy link to note"), systemImage: "link") { Task { await model.copyAddress(of: document.path) } }
                     if let file = model.vault?.appending(path: document.path) { ShareLink(item: file) { Label(tr("Share"), systemImage: "square.and.arrow.up") } }
                     if let length = document.length { Section { Text(length) } }
                     Divider()
@@ -98,6 +108,35 @@ struct NoteScreen: View {
                 }
             }
         }
+    }
+}
+
+/// The headings of the note. A tap goes to one.
+private struct OutlineSheet: View {
+    let headings: [Heading]
+    let onPick: (Heading) -> Void
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        let top = headings.map(\.level).min() ?? 1
+        NavigationStack {
+            List {
+                ForEach(headings) { heading in
+                    Button { onPick(heading) } label: {
+                        Text(heading.title).font(heading.level == top ? .body.weight(.medium) : .body).foregroundStyle(Color(heading.level == top ? \.text : \.secondary)).lineLimit(2)
+                            .padding(.leading, CGFloat(min(heading.level - top, 4)) * 18)
+                            .frame(maxWidth: .infinity, minHeight: 36, alignment: .leading).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain).listRow()
+                }
+                if headings.isEmpty {
+                    EmptyPlace(symbol: "list.bullet.indent", title: tr("No headings yet"), detail: tr("A line that starts with # becomes a heading and shows up here.")).listRow().listRowSeparator(.hidden)
+                }
+            }
+            .pageList().navigationTitle(tr("Outline")).navigationBarTitleDisplayMode(.inline)
+            .toolbar { ToolbarItem(placement: .cancellationAction) { Button(tr("Close")) { dismiss() } } }
+        }
+        .tint(Color(\.accent)).presentationDetents([.medium, .large])
     }
 }
 
@@ -158,7 +197,14 @@ private struct NoteHeader: View {
         }
         .foregroundStyle(Color(\.text)).tint(Color(\.accent))
         .onChange(of: document.path, initial: true) { title = document.title }
-        .task { if isNew, document.body.isEmpty { naming = true } }
+        .task {
+            guard isNew, document.body.isEmpty else { return }
+            // While the screen is still sliding in, the system may refuse the focus.
+            for _ in 0..<60 where !naming && !Task.isCancelled {
+                naming = true
+                try? await Task.sleep(for: .milliseconds(50))
+            }
+        }
         .onDisappear(perform: rename)
     }
 

@@ -30,7 +30,9 @@ class NotesModel {
     private(set) var waiting: Set<String> = []
     /// Notes with a version from another device that could not be merged without the user.
     private(set) var conflicted: Set<String> = []
-    var message: String?
+    var message: String? { didSet { undo = nil } }
+    /// Takes back what the message is about.
+    private(set) var undo: (() async -> Void)?
 
     @ObservationIgnored let reminders = Reminders(center: SystemReminderCenter())
     @ObservationIgnored let events: Events
@@ -374,20 +376,26 @@ class NotesModel {
 
     func move(_ path: String, to folder: String, title: String? = nil) async {
         await saveNow()
+        guard await relocate(path, to: folder, title: title) != nil else { return }
+        await reload()
+    }
+
+    /// Moves a file and the links to it, without reading the lists again.
+    func relocate(_ path: String, to folder: String, title: String? = nil) async -> RenameReport? {
         let file = (path as NSString).lastPathComponent as NSString
         let name = title ?? file.deletingPathExtension
         let linked = (try? await run { try $0.fileLinks(path: path).map(\.path) }) ?? []
         let full = file.pathExtension.isEmpty ? name : "\(name).\(file.pathExtension)"
         let target = folder.isEmpty ? full : "\(folder)/\(full)"
-        guard let report = await attempt(.moving(path, to: target, updating: linked), { try $0.renameNote(path: path, folder: folder, title: name) }) else { return }
+        guard let report = await attempt(.moving(path, to: target, updating: linked), { try $0.renameNote(path: path, folder: folder, title: name) }) else { return nil }
         // The document and the screen that shows it get the new path together, or the screen would open the note again.
         for document in openDocuments where document.path == path { document.path = report.path }
         moved(path, to: report.path)
         for document in openDocuments where document.path == report.path || report.updatedNotes.contains(document.path) { await reloadDocument(document) }
-        await reload()
         if !report.failedNotes.isEmpty {
             self.report(tr("Links could not be updated in: \(report.failedNotes.map(Self.title).joined(separator: ", "))."))
         }
+        return report
     }
 
     func pin(_ note: NoteSummary) async {
@@ -500,11 +508,7 @@ class NotesModel {
     }
 
     func delete(_ path: String) async {
-        await saveNow()
-        guard await attempt(.writing([path]), { try $0.delete(path: path) }) != nil else { return }
-        if document?.path == path { document = nil }
-        if board?.path == path { closeBoard() }
-        await reload()
+        await delete([path])
     }
 
     func trashText(_ item: TrashItem) async -> String { await attempt { try $0.trashText(id: item.id) } ?? "" }
@@ -542,6 +546,19 @@ class NotesModel {
     }
 
     private func report(_ text: String) { message = text }
+
+    func takeBack() {
+        guard let undo else { return }
+        Task { await undo() }
+    }
+
+    func offer(_ text: String, undo action: @escaping () async -> Void) {
+        message = text
+        undo = { [weak self] in
+            self?.message = nil
+            await action()
+        }
+    }
 
     private static func storageError(_ detail: String) -> String {
         #if os(macOS)

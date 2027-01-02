@@ -14,6 +14,7 @@ struct SidePanel: View {
             }
             .padding(.leading, 20).padding(.trailing, 10).frame(height: 52)
             switch panel {
+            case .outline: OutlinePanel(model: model)
             case .history: HistoryPanel(model: model).id(model.document?.path)
             case .terminal: TerminalPanel(model: model)
             case .changes: ChangesPanel(model: model)
@@ -29,11 +30,53 @@ struct SidePanel: View {
 
     private var title: String {
         switch panel {
+        case .outline: tr("Outline")
         case .history: tr("Version history")
         case .terminal: "Terminal"
         case .changes: tr("Changes since the terminal opened")
         case .sync, .devices: tr("Sync conflicts")
         }
+    }
+}
+
+/// The headings of the note. They follow the text while it is written and show where the reader is.
+private struct OutlinePanel: View {
+    let model: AppModel
+    private var editor: EditorProxy { model.editor }
+
+    var body: some View {
+        Group {
+            if editor.headings.isEmpty {
+                EmptyState(symbol: "list.bullet.indent", title: tr("No headings yet"), detail: tr("A line that starts with # becomes a heading and shows up here.")).frame(maxHeight: .infinity)
+            } else {
+                let top = editor.headings.map(\.level).min() ?? 1
+                ScrollViewReader { list in
+                    ScrollView {
+                        LazyVStack(alignment: .leading, spacing: 1) {
+                            ForEach(editor.headings) { heading in
+                                Button { editor.show(heading) } label: {
+                                    Text(heading.title).font(.system(size: 13.5, weight: heading.level == top ? .medium : .regular)).lineLimit(2)
+                                        .foregroundStyle(Color(editor.current == heading.id || heading.level == top ? \.text : \.secondary))
+                                        .frame(maxWidth: .infinity, alignment: .leading)
+                                        .padding(.leading, 12 + CGFloat(min(heading.level - top, 4)) * 14).padding(.trailing, 10).padding(.vertical, 7)
+                                        .hoverSurface(selected: editor.current == heading.id).contentShape(Rectangle())
+                                }
+                                .buttonStyle(.press).accessibilityAddTraits(editor.current == heading.id ? .isSelected : [])
+                            }
+                        }
+                        .padding(.horizontal, 10).padding(.bottom, 12)
+                    }
+                    .onChange(of: editor.current) { if let current = editor.current { list.scrollTo(current) } }
+                }
+            }
+        }
+        .task(id: model.document?.body) {
+            editor.showsOutline = true
+            // The editor shows a note a moment after it was opened, and writing should not wait for this.
+            try? await Task.sleep(for: .milliseconds(editor.headings.isEmpty ? 50 : 250))
+            if !Task.isCancelled { editor.readHeadings() }
+        }
+        .onDisappear { editor.showsOutline = false }
     }
 }
 

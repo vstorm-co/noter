@@ -169,6 +169,12 @@ final class PhoneModel: NotesModel, MeetingModel {
 
     // MARK: Recording
 
+    func copyAddress(of path: String) async {
+        guard let address = await address(of: path) else { return }
+        UIPasteboard.general.string = address
+        message = tr("The link is copied. It opens this note from any app on this iPhone.")
+    }
+
     func showMeeting(_ path: String) async { push(path) }
 
     func stopRecording() async {
@@ -257,7 +263,8 @@ final class PhoneModel: NotesModel, MeetingModel {
     /// `source` is the file with the link.
     func open(_ target: LinkTarget, from source: String) async {
         if !target.wiki, let url = URL(string: target.name), let scheme = url.scheme {
-            // A note may come from anyone, so it can only open web pages and mail.
+            // A note may come from anyone, so it can only open web pages, mail and other notes.
+            if scheme.lowercased() == "noter" { return await open(address: target.name) }
             if ["http", "https", "mailto"].contains(scheme.lowercased()) { await UIApplication.shared.open(url) }
             return
         }

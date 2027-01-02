@@ -493,3 +493,48 @@ fn a_pinned_note_says_so_in_its_file() {
     assert!(s.noter.known_properties().unwrap().iter().all(|p| p.name != "pinned"));
     assert_eq!(s.noter.info("Plan.md".into()).unwrap().words, 2);
 }
+
+#[test]
+fn a_tag_is_added_once_and_taken_away() {
+    let s = Setup::new(&[
+        ("Pusta.md", "tekst\n"),
+        ("Lista.md", "---\ntags:\n  - dom\n---\ntekst\n"),
+        ("Wiersz.md", "---\ntags: dom, praca\n---\ntekst\n"),
+        ("W tekście.md", "jest #Nowy tu\n"),
+    ]);
+    let set = |path: &str, tag: &str, on: bool| s.noter.set_tag(path.into(), tag.into(), on).unwrap();
+    assert!(set("Pusta.md", "#nowy", true));
+    assert_eq!(s.disk("Pusta.md"), "---\ntags: [nowy]\n---\ntekst\n");
+    assert!(!set("Pusta.md", "Nowy", true));
+    assert!(set("Lista.md", "nowy", true));
+    assert_eq!(s.disk("Lista.md"), "---\ntags:\n  - dom\n  - nowy\n---\ntekst\n");
+    assert!(set("Wiersz.md", "nowy", true));
+    assert_eq!(s.disk("Wiersz.md"), "---\ntags: [dom, praca, nowy]\n---\ntekst\n");
+    assert!(!set("W tekście.md", "nowy", true));
+    assert!(!set("W tekście.md", "nowy", false));
+    for (path, text) in [("Pusta.md", "tekst\n"), ("Lista.md", "---\ntags:\n  - dom\n---\ntekst\n")] {
+        assert!(set(path, "nowy", false));
+        assert_eq!(s.disk(path), text);
+    }
+    assert!(set("Pusta.md", "dwa słowa", true));
+    assert_eq!(s.disk("Pusta.md"), "---\ntags: [dwa-słowa]\n---\ntekst\n");
+    for wrong in ["", "#", "12", "a,b"] {
+        assert!(
+            matches!(s.noter.set_tag("Pusta.md".into(), wrong.into(), true), Err(NoterError::InvalidEdit)),
+            "{wrong}"
+        );
+    }
+}
+
+#[test]
+fn an_address_opens_only_notes_of_the_folder() {
+    let s = Setup::new(&[("Praca/Plan B.md", "tekst\n"), ("attachments/umowa.pdf", "x")]);
+    let address = s.noter.note_address("Praca/Plan B.md".into());
+    assert_eq!(address, "noter://note/Praca/Plan%20B.md");
+    assert_eq!(s.noter.note_at(address.clone()).unwrap().as_deref(), Some("Praca/Plan B.md"));
+    let moved = s.noter.rename_note("Praca/Plan B.md".into(), String::new(), "Plan B".into()).unwrap().path;
+    assert_eq!(s.noter.note_at(address).unwrap(), Some(moved));
+    for other in ["noter://note/attachments/umowa.pdf", "noter://note/../secret.md", "noter://note//etc/hosts"] {
+        assert_eq!(s.noter.note_at(other.into()).unwrap(), None);
+    }
+}

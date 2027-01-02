@@ -120,9 +120,25 @@ struct Notice: View {
 struct NoteRow: View {
     let model: PhoneModel
     let note: NoteSummary
+    /// Whether it is chosen, while several notes are being chosen.
+    var chosen: Bool?
+    var onChoose: () -> Void = {}
 
     var body: some View {
-        Button { model.push(note.path) } label: {
+        if let chosen {
+            Button(action: onChoose) {
+                HStack(spacing: 14) {
+                    Image(systemName: chosen ? "checkmark.circle.fill" : "circle").font(.title3).foregroundStyle(Color(chosen ? \.accent : \.ring)).contentTransition(.symbolEffect(.replace))
+                    label
+                }
+            }
+            .buttonStyle(.plain).listRow().accessibilityAddTraits(chosen ? .isSelected : [])
+        } else {
+            row
+        }
+    }
+
+    private var label: some View {
             HStack(alignment: .firstTextBaseline, spacing: 10) {
                 VStack(alignment: .leading, spacing: 3) {
                     Text(note.title).font(.body.weight(.medium)).lineLimit(1)
@@ -142,7 +158,10 @@ struct NoteRow: View {
                 }
             }
             .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading).contentShape(Rectangle())
-        }
+    }
+
+    private var row: some View {
+        Button { model.push(note.path) } label: { label }
         .buttonStyle(.plain).disabled(!note.readable && !model.waiting.contains(note.path)).listRow()
         .swipeActions { Button(tr("Move to Trash"), systemImage: "trash") { Task { await model.delete(note.path) } }.tint(Color(\.secondary)) }
         .swipeActions(edge: .leading) { pin.tint(Color(\.accent)) }
@@ -164,8 +183,8 @@ struct MoveMenu: View {
 
     var body: some View {
         Menu(tr("Move to"), systemImage: "folder") {
-            Button(tr("Main folder")) { Task { await model.move(path, to: "") } }
-            ForEach(model.folders, id: \.self) { folder in Button(folder) { Task { await model.move(path, to: folder) } } }
+            Button(tr("Main folder")) { Task { await model.move([path], to: "") } }
+            ForEach(model.folders, id: \.self) { folder in Button(folder) { Task { await model.move([path], to: folder) } } }
         }
     }
 }

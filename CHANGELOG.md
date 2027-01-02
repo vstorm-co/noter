@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- Outline: a list of the headings of a note, which shows where you are. Sections fold behind their heading, and the file stays as it is
+- Choose several notes in a list with ⌘ or ⇧, or with **Choose** on iPhone, to move, tag or delete them together
+- **Undo** in the message after moving, tagging or deleting notes
+- Links that open a note from other apps: **Copy link to note** gives a `noter://` address
+- Fixed: on Windows and Linux, a name written right after a note opened could be lost
+- Fixed: on a slow iPhone, a new note could open without the keyboard
 - Tables look like tables. Columns fit their text and long text wraps; Tab moves to the next cell, Return adds a row, and the
   menu of the right mouse button adds, deletes and aligns rows and columns. The file stays plain Markdown
 - Pin a note to keep it first in lists. It is kept as `pinned: true` in the note, so it is pinned on every device
