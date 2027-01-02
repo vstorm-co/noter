@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- iPhone: a new first screen. Keep notes in iCloud Drive with one tap, only on this iPhone, or in a folder you have; a first note shows the basics
 - Outline: a list of the headings of a note, which shows where you are. Sections fold behind their heading, and the file stays as it is
 - Choose several notes in a list with ⌘ or ⇧, or with **Choose** on iPhone, to move, tag or delete them together
 - **Undo** in the message after moving, tagging or deleting notes

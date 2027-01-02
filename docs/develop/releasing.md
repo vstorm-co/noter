@@ -36,6 +36,26 @@ SIGNING_IDENTITY="Developer ID Application: …" scripts/package-mac.sh 0.1.0
 This signs without notarization. Without `SIGNING_IDENTITY` the app is signed ad hoc, as in CI, and a downloaded copy
 shows a warning.
 
+## iPhone
+
+The workflow **iPhone to TestFlight** archives the app on `main`, signs it and sends it to App Store Connect. It is started by hand with a version;
+the build number is the number of the run. Nothing goes to the App Store by itself: choose the build there and send it for review.
+
+Before the first time, in the Apple Developer account of the company:
+
+1. Make an App Store Connect **team key** with the role Admin, which lets Xcode make the certificate and the profiles. Save its `.p8` file; it can be
+   downloaded once.
+2. Register the identifiers `co.vstorm.noter.ios`, `.share` and `.widgets`, the App Group `group.co.vstorm.noter` and the iCloud container
+   `iCloud.co.vstorm.noter`. All three identifiers use the group, and the app uses the container.
+3. Make the app record in App Store Connect with the first identifier.
+4. Add to the environment `apps-release`: `ASC_KEY_ID`, `ASC_ISSUER_ID` and `ASC_KEY`, the contents of the `.p8` file.
+
+App Store Connect asks about encryption for each build. Noter has its own [encrypted sync](../encrypted-sync.md), so the company has to answer that.
+
+`CHECK=1 scripts/release-phone.sh 0.3.0 1` makes an unsigned archive, which shows whether the app builds for a real iPhone.
+
+The texts of the store are in `store/listing.md`. `scripts/store-pictures.py` takes screens of the app in a simulator and makes the pictures.
+
 ## Windows
 
 CI builds unsigned installers (NSIS and MSI) and keeps them for 14 days. They are not part of a release.

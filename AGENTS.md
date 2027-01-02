@@ -55,6 +55,7 @@ is Tauri 2 with CodeMirror 6. Android comes later. No web app.
 | `desktop/src/model/`, `editor/`, `ui/` | Windows and Linux: state and saving, the CodeMirror editor, screens in Preact |
 | `desktop/src/api/contract.gen.ts` | types of the core for TypeScript, written by `cargo test` |
 | `desktop/tests/`, `desktop/e2e/` | logic, and the built pages with the real commands |
+| `store/`, `scripts/store-pictures.py`, `scripts/release-phone.sh` | App Store texts and pictures; TestFlight |
 | `apple/project.yml` | source of the Xcode project |
 | `apple/Generated`, `apple/*.xcodeproj`, `build`, `dist` | generated, never edited or committed |
 

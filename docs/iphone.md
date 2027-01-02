@@ -5,10 +5,12 @@ The iPhone app opens the same folders as the Mac app. It needs iOS 18 and is not
 
 ## Choose the folder
 
-- **Open a folder** takes any folder from the Files app. Choose one in iCloud Drive to have the same notes on your Mac.
-- **Start on this iPhone** makes a folder that stays on the phone. It is in the Files app, under **On My iPhone › Noter**.
+- **In iCloud Drive** keeps the notes in iCloud Drive, in the folder **Noter**. To use them on a Mac, open that folder in Noter there.
+- **On this iPhone** makes a folder that stays on the phone, with a short note that shows the basics. It is in the Files app, under **On My
+  iPhone › Noter**. Removing the app removes it too.
+- **Open a folder with notes** takes any folder from the Files app, such as an Obsidian vault.
 
-You can choose another folder later in **Settings**.
+You can change this later in **Settings**. Changing the folder does not move the notes; to move them, use the Files app.
 
 ## Today, Calendar, Notes and Boards
 
