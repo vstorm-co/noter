@@ -9,7 +9,7 @@ final class SmokeTests: XCTestCase {
         // Hides the folder of an earlier run, so the app starts like a new one.
         app.launchArguments = ["-notesFolders", "none", "-language", "en"]
         app.launch()
-        app.buttons["Start on this iPhone"].tap()
+        app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "On this iPhone")).firstMatch.tap()
         XCTAssert(app.tabBars.buttons["Notes"].waitForExistence(timeout: 20))
         app.tabBars.buttons["Notes"].tap()
 

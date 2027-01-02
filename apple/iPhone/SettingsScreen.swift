@@ -97,9 +97,11 @@ struct SettingsScreen: View {
                 } header: { Text(tr("New notes")) }
                 Section {
                     LabeledContent(tr("Notes folder"), value: model.store.name)
-                    Button(tr("Change…")) { choosing = true }
+                    if model.store.place != .cloud { Button(tr("Use iCloud Drive")) { Task { await model.openCloud() } } }
+                    if model.store.place != .phone { Button(tr("Use this iPhone only")) { Task { await model.createFolder() } } }
+                    Button(tr("Choose another folder…")) { choosing = true }
                 } footer: {
-                    Text(model.store.isOnThisPhone ? tr("The notes are on this iPhone, in the Files app under Noter.") : tr("The app that owns this folder, for example iCloud Drive, keeps it the same on your devices. The history of versions stays on this iPhone."))
+                    Text(model.store.place == .phone ? tr("The notes are on this iPhone, in the Files app under Noter. Changing the folder does not move them.") : tr("The app that owns this folder, for example iCloud Drive, keeps it the same on your devices. The history of versions stays on this iPhone."))
                 }
                 Section {
                     NavigationLink { EncryptedSyncScreen(model: model) } label: { LabeledContent(tr("Encrypted sync"), value: model.encrypted.isOn ? tr("On") : tr("Off")) }

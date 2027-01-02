@@ -10,7 +10,6 @@
 "24 words with spaces between them" = "24 słowa oddzielone spacjami";
 "A board is a Markdown file with columns of tasks." = "Tablica to plik Markdown z kolumnami zadań.";
 "A call or another app uses the microphone. Recording goes on when it is free." = "Mikrofonu używa połączenie lub inna aplikacja. Nagrywanie ruszy dalej, gdy będzie wolny.";
-"A folder in iCloud Drive keeps the same notes on your iPhone and Mac. A folder on this iPhone stays in the Files app under Noter." = "Folder w iCloud Drive daje te same notatki na iPhonie i Macu. Folder na tym iPhonie znajdziesz w aplikacji Pliki, w miejscu Noter.";
 "A folder with the note and its files will be made here." = "Powstanie tu folder z notatką i jej plikami.";
 "A note looks like this." = "Tak wygląda notatka.";
 "A part could not be read: %@" = "Nie udało się odczytać części: %@";
@@ -350,7 +349,6 @@
 "Noter does not understand the repeat rule “%@”, so the task was left as it is." = "Noter nie rozumie reguły powtarzania „%@”, więc zadanie zostało bez zmian.";
 "Noter may not read Apple Notes. Allow it in System Settings › Privacy & Security › Automation." = "Noter nie ma dostępu do Apple Notes. Zezwól na to w Ustawieniach systemowych › Prywatność i ochrona › Automatyzacja.";
 "Noter may not read your calendars. Allow full access for Noter in the Settings app." = "Noter nie może czytać kalendarzy. Zezwól na pełny dostęp dla Notera w aplikacji Ustawienia.";
-"Noter opens an ordinary folder of Markdown files. It moves nothing and renames nothing." = "Noter otwiera zwykły folder z plikami Markdown. Nic nie przenosi i nie zmienia nazw.";
 "Noter then stays in the menu bar after its window is closed." = "Noter zostaje wtedy w pasku menu po zamknięciu okna.";
 "Noter will remind you" = "Noter Ci przypomni";
 "Noter will try again." = "Noter spróbuje ponownie.";
@@ -390,7 +388,6 @@
 "Open" = "Otwórz";
 "Open ${target}" = "Otwórz ${target}";
 "Open %@" = "Otwórz %@";
-"Open a folder" = "Otwórz folder";
 "Open a folder with notes" = "Otwórz folder z notatkami";
 "Open a note" = "Otwórz notatkę";
 "Open another tool" = "Otwórz kolejne narzędzie";
@@ -510,7 +507,6 @@
 "Standard properties" = "Standardowe właściwości";
 "Start a task or a note." = "Zacznij zadanie albo notatkę.";
 "Start here" = "Zacznij tutaj";
-"Start on this iPhone" = "Zacznij na tym iPhonie";
 "Start Recording" = "Zacznij nagrywać";
 "Start with a new folder" = "Zacznij od nowego folderu";
 "Status" = "Status";
@@ -567,7 +563,6 @@
 "The note could not be changed. The recording is safe." = "Nie udało się zmienić notatki. Nagranie jest bezpieczne.";
 "The note was changed on this Mac and deleted in the repository." = "Na tym Macu zmieniono notatkę, a w repozytorium ją usunięto.";
 "The note was deleted on this Mac and changed in the repository." = "Na tym Macu usunięto notatkę, a w repozytorium ją zmieniono.";
-"The notes are on this iPhone, in the Files app under Noter." = "Notatki są na tym iPhonie, w aplikacji Pliki, w miejscu Noter.";
 "The number of notes and tasks next to each name" = "Liczba notatek i zadań przy każdej nazwie";
 "The numbers match" = "Numery są takie same";
 "The PDF could not be written." = "Nie udało się zapisać pliku PDF.";
@@ -860,3 +855,15 @@
 "Add a tag" = "Dodaj tag";
 "End selection" = "Zakończ wybieranie";
 "Choose" = "Wybierz";
+"Tap anywhere and write. Noter saves by itself." = "Dotknij w dowolnym miejscu i pisz. Noter zapisuje sam.";
+"Write @tomorrow and a space in a task, and it shows up in Today" = "Napisz w zadaniu @jutro i spację, a pojawi się w widoku Dziś";
+"Hold the home screen to add the widget of Noter" = "Przytrzymaj ekran początkowy, aby dodać widżet Notera";
+"In iCloud Drive" = "W iCloud Drive";
+"The same notes on your iPhone and Mac" = "Te same notatki na iPhonie i Macu";
+"In the Files app, under Noter. No account needed." = "W aplikacji Pliki, w folderze Noter. Bez konta.";
+"You can change this later in Settings." = "Możesz to później zmienić w Ustawieniach.";
+"Use iCloud Drive" = "Używaj iCloud Drive";
+"Use this iPhone only" = "Używaj tylko tego iPhone’a";
+"Choose another folder…" = "Wybierz inny folder…";
+"The notes are on this iPhone, in the Files app under Noter. Changing the folder does not move them." = "Notatki są na tym iPhonie, w aplikacji Pliki, w folderze Noter. Zmiana folderu ich nie przenosi.";
+"iCloud Drive is not available. Sign in to iCloud in the Settings of the iPhone and turn on iCloud Drive, for Noter too." = "iCloud Drive jest niedostępny. Zaloguj się do iCloud w Ustawieniach iPhone’a i włącz iCloud Drive, także dla Notera.";

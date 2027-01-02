@@ -17,7 +17,8 @@ import Testing
     }
 
     var group: AppGroup { AppGroup(folder: root.appending(path: "group")) }
-    func store() -> VaultStore { VaultStore(defaults: defaults, documents: root.appending(path: "documents"), support: root.appending(path: "support")) }
+    /// `cloud` is the container of iCloud Drive; nil when iCloud is off.
+    func store(cloud: URL? = nil) -> VaultStore { VaultStore(defaults: defaults, documents: root.appending(path: "documents"), support: root.appending(path: "support"), container: { cloud }) }
     func write(_ name: String, _ text: String) throws { try text.write(to: elsewhere.appending(path: name), atomically: true, encoding: .utf8) }
     func text(_ name: String) throws -> String { try String(contentsOf: elsewhere.appending(path: name), encoding: .utf8) }
 
@@ -61,7 +62,7 @@ nonisolated final class FakeVersions: VersionSource, @unchecked Sendable {
         defer { place.remove() }
         let first = await place.model()
         #expect(first.phase == .ready && first.notes.map(\.title) == ["Plan"])
-        #expect(!first.store.isOnThisPhone)
+        #expect(first.store.place == .elsewhere)
 
         let second = PhoneModel(store: place.store())
         await second.prepare()
@@ -76,7 +77,7 @@ nonisolated final class FakeVersions: VersionSource, @unchecked Sendable {
         #expect(third.notes.map(\.title) == ["Plan"])
     }
 
-    @Test func aFolderKeepsItsHistoryAndAMissingOneIsAskedForAgain() throws {
+    @Test func aFolderKeepsItsHistoryAndAMissingOneIsAskedForAgain() async throws {
         let place = try Place()
         defer { place.remove() }
         let store = place.store()
@@ -87,13 +88,14 @@ nonisolated final class FakeVersions: VersionSource, @unchecked Sendable {
         #expect(picked.data != mine.data)
         #expect(try store.create("Notes").data == mine.data)
         #expect(try store.choose(place.elsewhere).data == picked.data)
-        #expect(try place.store().reopen()?.data == picked.data)
+        let reopened = try await place.store().reopen()
+        #expect(reopened?.data == picked.data)
         // The index and history never land among the notes, which may be synced.
         #expect(!picked.data.contains("elsewhere"))
         #expect(try FileManager.default.contentsOfDirectory(atPath: place.elsewhere.path()).isEmpty)
 
         try FileManager.default.removeItem(at: place.elsewhere)
-        #expect(throws: (any Error).self) { try place.store().reopen() }
+        await #expect(throws: (any Error).self) { _ = try await place.store().reopen() }
     }
 
     @Test func aMissingFolderLeadsBackToTheFirstScreen() async throws {
@@ -113,13 +115,40 @@ nonisolated final class FakeVersions: VersionSource, @unchecked Sendable {
         await model.prepare()
         #expect(model.phase == .welcome && model.folderProblem == nil)
         await model.createFolder()
-        #expect(model.phase == .ready && model.store.isOnThisPhone)
+        #expect(model.phase == .ready && model.store.place == .phone)
+        #expect(model.notes.map(\.path) == [tr("Start here") + ".md"])
         await model.create(title: "Pierwsza")
         guard case .note(let note) = model.screens.last else { Issue.record("no note on screen"); return }
         #expect(note.path == "Pierwsza.md" && note.isNew)
         await model.show(note.path)
         await model.move(note.path, to: "", title: "Druga")
         #expect(note.path == "Druga.md" && model.document?.path == "Druga.md")
+    }
+
+    @Test func theFolderInICloudOpensAgainAndOnlyWithICloud() async throws {
+        let place = try Place()
+        defer { place.remove() }
+        let cloud = place.root.appending(path: "cloud")
+        try FileManager.default.createDirectory(at: cloud.appending(path: "Documents"), withIntermediateDirectories: true)
+        try "z Maca\n".write(to: cloud.appending(path: "Documents/Plan.md"), atomically: true, encoding: .utf8)
+        let first = PhoneModel(store: place.store(cloud: cloud))
+        await first.prepare()
+        await first.openCloud()
+        #expect(first.phase == .ready && first.store.place == .cloud)
+        // Notes that are there already get no lesson among them.
+        #expect(first.notes.map(\.path) == ["Plan.md"])
+
+        let again = PhoneModel(store: place.store(cloud: cloud))
+        await again.prepare()
+        #expect(again.phase == .ready && again.notes.count == 1)
+        await again.createFolder()
+        #expect(again.store.place == .phone && again.notes.isEmpty)
+        await again.openCloud()
+        #expect(again.store.place == .cloud && again.notes.count == 1)
+
+        let signedOut = PhoneModel(store: place.store())
+        await signedOut.prepare()
+        #expect(signedOut.phase == .welcome && signedOut.folderProblem?.contains("iCloud") == true)
     }
 
     // MARK: Other writers

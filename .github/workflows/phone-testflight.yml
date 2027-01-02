@@ -1,0 +1,60 @@
+name: iPhone to TestFlight
+
+# Archives the iPhone app, signs it and sends it to App Store Connect. Started by hand; nothing goes to the App Store by itself.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Version, such as 0.3.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phone-testflight
+  cancel-in-progress: false
+
+jobs:
+  send:
+    runs-on: macos-26
+    timeout-minutes: 60
+    environment: apps-release
+    env:
+      VERSION: ${{ inputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Require main, a version and the key
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY: ${{ secrets.ASC_KEY }}
+        run: |
+          set -euo pipefail
+          [ "$GITHUB_REF" = refs/heads/main ] || { echo "::error::Run this on main"; exit 1; }
+          [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$VERSION is not a version such as 0.3.0"; exit 1; }
+          missing=
+          for name in APPLE_TEAM_ID ASC_KEY_ID ASC_ISSUER_ID ASC_KEY; do [ -n "${!name}" ] || missing="$missing $name"; done
+          [ -z "$missing" ] || { echo "::error::Missing in the apps-release environment:$missing"; exit 1; }
+      - run: brew install --quiet xcodegen
+      - run: rustup target add aarch64-apple-ios
+      - run: scripts/build-core.sh
+        env: {TARGETS: aarch64-apple-ios}
+      - name: Archive, sign and send
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY: ${{ secrets.ASC_KEY }}
+          ASC_KEY_PATH: ${{ runner.temp }}/key.p8
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          umask 077
+          printf '%s' "$ASC_KEY" > "$ASC_KEY_PATH"
+          trap 'rm -f "$ASC_KEY_PATH"' EXIT
+          scripts/release-phone.sh "$VERSION" "$BUILD_NUMBER"
