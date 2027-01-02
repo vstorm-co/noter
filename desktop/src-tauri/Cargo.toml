@@ -31,7 +31,7 @@ tempfile = "3"
 tauri = { version = "2", features = ["tray-icon"] }
 
 [target.'cfg(windows)'.dependencies]
-window-vibrancy = "0.8"
+window-vibrancy = "0.9"
 
 [dev-dependencies]
 tauri = { version = "2", features = ["test"] }
