@@ -100,7 +100,7 @@ targets:
     platform: iOS
     sources:
       - path: iPhone
-        excludes: [Info.plist]
+        excludes: [Info.plist, NoterPhone.entitlements]
       - Shared
       - Group
       - path: ../THIRD_PARTY_NOTICES.md
@@ -120,6 +120,7 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: co.vstorm.noter.ios
         # Recording goes on in the background. Xcode has no setting for a list, so it comes from a file.
         INFOPLIST_FILE: iPhone/Info.plist
+        CODE_SIGN_ENTITLEMENTS: iPhone/NoterPhone.entitlements
         INFOPLIST_KEY_NSMicrophoneUsageDescription: Noter records meetings into your notes when you start a recording.
         INFOPLIST_KEY_NSCameraUsageDescription: Photos that you take go into the note you are writing.
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon

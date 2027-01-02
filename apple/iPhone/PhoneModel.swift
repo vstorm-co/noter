@@ -68,10 +68,37 @@ final class PhoneModel: NotesModel, MeetingModel {
 
     override func openLast() async {
         guard phase == .starting else { return }
-        await open { try store.reopen() }
+        await open { try await store.reopen() }
     }
 
-    func createFolder() async { await open { try store.create(tr("Notes")) } }
+    /// A folder on this iPhone, which the Files app shows too.
+    func createFolder() async { await start { [store] in try store.create(tr("Notes")) } }
+
+    /// The folder of Noter in iCloud Drive.
+    func openCloud() async { await start { [store] in try await store.openCloud() } }
+
+    private func start(_ find: () async throws -> VaultStore.Opened) async {
+        await saveNow()
+        guard openDocuments.allSatisfy({ $0.conflict == nil }) else { return message = tr("Resolve the conflict in the open note first.") }
+        let isFirst = phase == .welcome
+        await open(find)
+        // Notes from another device need no lesson, and they may still be on their way.
+        guard isFirst, phase == .ready, store.place == .phone, notes.isEmpty, folders.isEmpty else { return }
+        _ = await newNote(in: "", title: tr("Start here"), text: Self.firstNote)
+    }
+
+    /// Every line works: the reader learns by touching and changing it.
+    static var firstNote: String {
+        [
+            tr("Tap anywhere and write. Noter saves by itself."), "",
+            "- [ ] " + tr("Tick this box"),
+            "- [ ] " + tr("Type / on an empty line to insert a table, a date or a picture"),
+            "- [ ] " + tr("Write @tomorrow and a space in a task, and it shows up in Today"),
+            "- [ ] " + tr("Hold the home screen to add the widget of Noter"), "",
+            tr("Link notes with two square brackets, like [[Ideas]]. Mark a subject with a #tag."), "",
+            tr("This note is an ordinary file. Delete it when you no longer need it."), "",
+        ].joined(separator: "\n")
+    }
 
     func choose(_ url: URL) async {
         await saveNow()
@@ -79,10 +106,10 @@ final class PhoneModel: NotesModel, MeetingModel {
         await open { try store.choose(url) }
     }
 
-    private func open(_ find: () throws -> VaultStore.Opened?) async {
+    private func open(_ find: () async throws -> VaultStore.Opened?) async {
         var found: VaultStore.Opened?
         do {
-            found = try find()
+            found = try await find()
             guard let found else { return phase = .welcome }
             // Both belong to notes of the folder that is about to close.
             await finishRecording(transcribing: false)
@@ -108,6 +135,7 @@ final class PhoneModel: NotesModel, MeetingModel {
 
     private static func explain(_ error: any Error) -> String {
         switch error {
+        case VaultStore.Problem.noCloud: tr("iCloud Drive is not available. Sign in to iCloud in the Settings of the iPhone and turn on iCloud Drive, for Noter too.")
         case VaultStore.Problem.notAllowed, CocoaError.fileNoSuchFile, CocoaError.fileReadNoSuchFile:
             tr("The folder cannot be opened. It may have been moved or removed. Choose it again.")
         case NoterError.Io(let detail): tr("File error: \(detail)")

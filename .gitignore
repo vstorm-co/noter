@@ -14,3 +14,4 @@ dist/
 *.p8
 *.pfx
 build-phone.log
+build-phone-release.log

@@ -1,0 +1,298 @@
+{
+  "en": {
+    "folder": "Notes",
+    "note": "Lisbon in May",
+    "board": "New website",
+    "slides": [
+      {
+        "screen": "today",
+        "title": "Your day,\nwithout the noise",
+        "detail": "Tasks from all your notes in one list"
+      },
+      {
+        "screen": "note",
+        "title": "Write.\nIt just looks right",
+        "detail": "Headings, tables and checklists in plain Markdown",
+        "look": "blue"
+      },
+      {
+        "screen": "board",
+        "title": "Boards for\nbigger plans",
+        "detail": "Cards, dates and tags, saved as an ordinary file"
+      },
+      {
+        "screen": "dark",
+        "title": "Easy on the eyes\nat night",
+        "detail": "Light or dark, like the rest of your iPhone",
+        "look": "dark"
+      },
+      {
+        "screen": "calendar",
+        "title": "See what is\ncoming",
+        "detail": "Tasks and events by day, week or month"
+      },
+      {
+        "screen": "graph",
+        "title": "Ideas that\nfind each other",
+        "detail": "Link notes and see how they connect"
+      },
+      {
+        "screen": "start",
+        "title": "Your files.\nYour choice",
+        "detail": "iCloud Drive, this iPhone, or a folder you have. No account."
+      }
+    ],
+    "notes": {
+      "Travel/Lisbon in May.md": [
+        "---",
+        "tags: [travel]",
+        "---",
+        "Five days in May, with [[Packing list]] done early.",
+        "",
+        "## Plan",
+        "",
+        "| Day | Where | Cost |",
+        "| --- | --- | ---: |",
+        "| Friday | Alfama, castle | €20 |",
+        "| Saturday | Sintra by train | €45 |",
+        "| Sunday | Belém, ocean | €15 |",
+        "",
+        "## To do",
+        "",
+        "- [x] Book the flat",
+        "- [ ] Buy train tickets 📅 {+1}",
+        "- [ ] Ask Maya about cafés 📅 {+3}",
+        "",
+        "> Sunset at Miradouro da Graça, before nine.",
+        ""
+      ],
+      "Travel/Packing list.md": [
+        "- [x] Passport",
+        "- [ ] Camera charger 📅 {+5}",
+        "- [ ] Light jacket",
+        "",
+        "For [[Lisbon in May]]. #travel"
+      ],
+      "Work/Weekly meeting.md": [
+        "With Maya and Tom about [[Website ideas]].",
+        "",
+        "- [ ] Send the offer 📅 {+0} 🕒 15:00",
+        "- [ ] Share meeting notes 📅 {+0} 🕒 16:30",
+        "- [x] Book the room 📅 {+0}",
+        "",
+        "#work"
+      ],
+      "Work/Website ideas.md": [
+        "A calm first page, one clear button. See [[Brand voice]] and [[Weekly meeting]].",
+        "",
+        "- [ ] Draft the headline 📅 {+2}",
+        "",
+        "#work"
+      ],
+      "Work/Brand voice.md": [
+        "Short sentences. Friendly, never loud.",
+        "",
+        "Used in [[Website ideas]]. #work"
+      ],
+      "Reading list.md": [
+        "Books for [[Lisbon in May]] and after. See [[Ideas]].",
+        "",
+        "- [ ] Return library books 📅 {-1}",
+        "",
+        "#home"
+      ],
+      "Ideas.md": [
+        "A small herb garden on the balcony, maybe [[Sunday pasta]] with fresh basil.",
+        "",
+        "#home"
+      ],
+      "Sunday pasta.md": [
+        "Tomatoes, garlic, basil. From [[Ideas]].",
+        "",
+        "- [ ] Buy tomatoes 📅 {+0}",
+        "",
+        "#home"
+      ],
+      "Morning run.md": [
+        "5 km in 28 minutes. Next goal in [[Ideas]].",
+        "",
+        "- [ ] Run 6 km 📅 {+1} 🕒 07:30"
+      ],
+      "Boards/New website.md": [
+        "---",
+        "",
+        "kanban-plugin: board",
+        "",
+        "---",
+        "",
+        "## To do",
+        "",
+        "- [ ] Write the first page #copy 📅 {+2}",
+        "\tOne promise, one picture, one button",
+        "- [ ] Choose photographs #design",
+        "- [ ] Test on small phones ⏫ 📅 {+4}",
+        "\t- [x] iPhone SE",
+        "\t- [ ] Older Android",
+        "- [ ] Ask five people to try it #research 📅 {+7}",
+        "",
+        "## Doing",
+        "",
+        "- [ ] New colours #design 📅 {+1}",
+        "",
+        "## Done",
+        "",
+        "**Complete**",
+        "- [x] Collect ideas",
+        ""
+      ]
+    }
+  },
+  "pl": {
+    "folder": "Notatki",
+    "note": "Lizbona w maju",
+    "board": "Nowa strona",
+    "slides": [
+      {
+        "screen": "today",
+        "title": "Twój dzień\nbez zamieszania",
+        "detail": "Zadania ze wszystkich notatek na jednej liście"
+      },
+      {
+        "screen": "note",
+        "title": "Ty piszesz,\nwygląd robi się sam",
+        "detail": "Nagłówki, tabele i listy zadań w zwykłym Markdownie",
+        "look": "blue"
+      },
+      {
+        "screen": "board",
+        "title": "Tablice na\nwiększe plany",
+        "detail": "Karty, daty i tagi zapisane w zwykłym pliku"
+      },
+      {
+        "screen": "dark",
+        "title": "Wygodnie także\nwieczorem",
+        "detail": "Jasny lub ciemny wygląd, tak jak w całym iPhonie",
+        "look": "dark"
+      },
+      {
+        "screen": "calendar",
+        "title": "Widzisz, co\nprzed Tobą",
+        "detail": "Zadania i wydarzenia w dniu, tygodniu i miesiącu"
+      },
+      {
+        "screen": "graph",
+        "title": "Pomysły, które\nsię łączą",
+        "detail": "Linkuj notatki i zobacz, co jest ze sobą związane"
+      },
+      {
+        "screen": "start",
+        "title": "Twoje pliki,\nTwój wybór",
+        "detail": "iCloud Drive, ten iPhone albo folder, który już masz. Bez konta."
+      }
+    ],
+    "notes": {
+      "Podróże/Lizbona w maju.md": [
+        "---",
+        "tags: [podróże]",
+        "---",
+        "Pięć dni w maju, a [[Lista do spakowania]] gotowa wcześniej.",
+        "",
+        "## Plan",
+        "",
+        "| Dzień | Gdzie | Koszt |",
+        "| --- | --- | ---: |",
+        "| Piątek | Alfama, zamek | 20 € |",
+        "| Sobota | Sintra pociągiem | 45 € |",
+        "| Niedziela | Belém, ocean | 15 € |",
+        "",
+        "## Do zrobienia",
+        "",
+        "- [x] Zarezerwować mieszkanie",
+        "- [ ] Kupić bilety na pociąg 📅 {+1}",
+        "- [ ] Zapytać Maję o kawiarnie 📅 {+3}",
+        "",
+        "> Zachód słońca na Miradouro da Graça, przed dziewiątą.",
+        ""
+      ],
+      "Podróże/Lista do spakowania.md": [
+        "- [x] Paszport",
+        "- [ ] Ładowarka do aparatu 📅 {+5}",
+        "- [ ] Lekka kurtka",
+        "",
+        "Na wyjazd: [[Lizbona w maju]]. #podróże"
+      ],
+      "Praca/Spotkanie zespołu.md": [
+        "Z Mają i Tomkiem o stronie: [[Pomysły na stronę]].",
+        "",
+        "- [ ] Wysłać ofertę 📅 {+0} 🕒 15:00",
+        "- [ ] Podsumować spotkanie 📅 {+0} 🕒 16:30",
+        "- [x] Zarezerwować salę 📅 {+0}",
+        "",
+        "#praca"
+      ],
+      "Praca/Pomysły na stronę.md": [
+        "Spokojna pierwsza strona, jeden wyraźny przycisk. Zobacz [[Jak piszemy]] i [[Spotkanie zespołu]].",
+        "",
+        "- [ ] Napisać nagłówek 📅 {+2}",
+        "",
+        "#praca"
+      ],
+      "Praca/Jak piszemy.md": [
+        "Krótkie zdania. Życzliwie i bez krzyku.",
+        "",
+        "Dla strony: [[Pomysły na stronę]]. #praca"
+      ],
+      "Do przeczytania.md": [
+        "Książki na wyjazd ([[Lizbona w maju]]) i na później. Zobacz [[Pomysły]].",
+        "",
+        "- [ ] Oddać książki do biblioteki 📅 {-1}",
+        "",
+        "#dom"
+      ],
+      "Pomysły.md": [
+        "Mały ogródek z ziołami na balkonie, a potem [[Niedzielny makaron]] ze świeżą bazylią.",
+        "",
+        "#dom"
+      ],
+      "Niedzielny makaron.md": [
+        "Pomidory, czosnek, bazylia. Z notatki [[Pomysły]].",
+        "",
+        "- [ ] Kupić pomidory 📅 {+0}",
+        "",
+        "#dom"
+      ],
+      "Poranny bieg.md": [
+        "5 km w 28 minut. Następny cel: [[Pomysły]].",
+        "",
+        "- [ ] Przebiec 6 km 📅 {+1} 🕒 07:30"
+      ],
+      "Tablice/Nowa strona.md": [
+        "---",
+        "",
+        "kanban-plugin: board",
+        "",
+        "---",
+        "",
+        "## Do zrobienia",
+        "",
+        "- [ ] Napisać pierwszą stronę #teksty 📅 {+2}",
+        "\tJedna obietnica, jedno zdjęcie, jeden przycisk",
+        "- [ ] Wybrać zdjęcia #projekt",
+        "- [ ] Sprawdzić na małych telefonach ⏫ 📅 {+4}",
+        "\t- [x] iPhone SE",
+        "\t- [ ] Starszy Android",
+        "- [ ] Poprosić pięć osób o test #badania 📅 {+7}",
+        "",
+        "## W toku",
+        "",
+        "- [ ] Nowe kolory #projekt 📅 {+1}",
+        "",
+        "## Gotowe",
+        "",
+        "**Complete**",
+        "- [x] Zebrać pomysły",
+        ""
+      ]
+    }
+  }
+}
