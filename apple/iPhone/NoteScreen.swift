@@ -111,6 +111,19 @@ struct NoteScreen: View {
     }
 }
 
+private extension UIResponder {
+    private static weak var first: UIResponder?
+
+    /// Whether a field or a text has the keyboard, as the system sees it.
+    static var writesText: Bool {
+        first = nil
+        UIApplication.shared.sendAction(#selector(tellFirst), to: nil, from: nil, for: nil)
+        return first is any UITextInput
+    }
+
+    @objc private func tellFirst() { Self.first = self }
+}
+
 /// The headings of the note. A tap goes to one.
 private struct OutlineSheet: View {
     let headings: [Heading]
@@ -199,9 +212,17 @@ private struct NoteHeader: View {
         .onChange(of: document.path, initial: true) { title = document.title }
         .task {
             guard isNew, document.body.isEmpty else { return }
-            // While the screen is still sliding in, the system may refuse the focus.
-            for _ in 0..<60 where !naming && !Task.isCancelled {
-                naming = true
+            // While the screen is still sliding in, the system may refuse the focus or take it back, and `naming` does not show that.
+            var held = 0
+            for _ in 0..<100 where held < 6 && !Task.isCancelled {
+                if UIResponder.writesText {
+                    held += 1
+                } else {
+                    held = 0
+                    // Setting what is set already asks for nothing.
+                    if naming { naming = false; await Task.yield() }
+                    naming = true
+                }
                 try? await Task.sleep(for: .milliseconds(50))
             }
         }

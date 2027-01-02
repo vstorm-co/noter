@@ -96,8 +96,9 @@ export const test = base.extend<{ files: Record<string, string> | null; app: App
   app: async ({ page, files }, use) => {
     const problems: string[] = [];
     page.on("pageerror", (error) => problems.push(String(error)));
+    // WebKit says this when a page goes away while `/changes`, which only these tests ask for, is still on its way.
     // The policy for content writes its refusals here. Playwright breaks it in WebKit itself when it takes a picture.
-    page.on("console", (message) => { if (message.type() === "error" && !message.text().includes("422") && !(process.env["LOOK"] && message.text().includes("stylesheet"))) problems.push(`${message.text()} ${message.location().url}`); });
+    page.on("console", (message) => { if (message.type() === "error" && !message.text().includes("422") && !(message.text().includes("/changes") && message.text().includes("access control")) && !(process.env["LOOK"] && message.text().includes("stylesheet"))) problems.push(`${message.text()} ${message.location().url}`); });
     const app = await start(page, files);
     await use(app);
     app.stop();
