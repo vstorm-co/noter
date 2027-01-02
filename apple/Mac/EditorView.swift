@@ -17,6 +17,7 @@ final class EditorProxy {
         guard top < 40 || abs(top - lastTop) > 6 else { return }
         let now = top >= 40 && top > lastTop
         lastTop = top
+        findCurrent()
         guard now != down else { return }
         down = now
         // The text may be scrolled while SwiftUI is updating its views.
@@ -26,6 +27,32 @@ final class EditorProxy {
     @ObservationIgnored fileprivate var onFollow: (String?, TimeInterval) -> Void = { _, _ in }
     /// Marks what is being heard in the note on screen; nil when nothing is.
     func follow(_ recording: String?, at time: TimeInterval = 0) { onFollow(recording, time) }
+
+    /// The headings of the note and the one being read, while the outline is on screen.
+    private(set) var headings: [Heading] = []
+    private(set) var current: Int?
+    @ObservationIgnored var showsOutline = false { didSet { if !showsOutline { (headings, current) = ([], nil) } } }
+
+    func readHeadings() {
+        guard showsOutline, let textView else { return }
+        let found = textView.engine.headings()
+        if headings != found { headings = found }
+        findCurrent()
+    }
+
+    private func findCurrent() {
+        guard showsOutline, let textView, let layout = textView.layout, let container = textView.textContainer, textView.textStorage?.length ?? 0 > 0 else { return }
+        // A heading a little below the edge is what the eyes are on.
+        let top = textView.visibleRect.minY - textView.textContainerOrigin.y + 90
+        let index = layout.characterIndexForGlyph(at: layout.glyphIndex(for: NSPoint(x: 0, y: top), in: container))
+        let now = (headings.last { $0.id <= index } ?? headings.first)?.id
+        if current != now { current = now }
+    }
+
+    func show(_ heading: Heading) { textView?.show(heading) }
+    func toggleFold() { textView.map { $0.engine.toggleFold(at: $0.sectionStart) } }
+    func foldAll() { textView?.engine.foldAll() }
+    func unfoldAll() { textView?.engine.unfoldAll() }
 
     func toggleCheckbox() {
         guard let textView else { return }
@@ -130,11 +157,10 @@ final class EditorCoordinator: NSObject, NSTextViewDelegate {
     var onScroll: (CGFloat) -> Void = { _ in }
 
     override init() {
-        textView = MarkdownTextView(frame: .zero, textContainer: engine.container)
+        textView = MarkdownTextView(engine: engine)
         column = EditorColumn(textView: textView)
         super.init()
         engine.renumbered = { [weak self] in self?.textView.renumbered }
-        textView.target = { [weak self] in self?.engine.target(at: $0) }
         engine.onRestyle = { [weak self] in self?.column.needsLayout = true }
         column.onWidth = { [weak self] in self?.engine.fitTables() }
         engine.onMark = { [weak self] in self?.textView.needsDisplay = true }
@@ -205,11 +231,12 @@ final class EditorCoordinator: NSObject, NSTextViewDelegate {
         shown = ObjectIdentifier(document)
         reported = text
         textView.slash.close()
-        let caret = textView.selectedRange()
+        let (caret, folded) = (textView.selectedRange(), isNew ? [] : engine.foldedLines)
         engine.replacing = true
         engine.forgetCaret()
         engine.prepare(for: text)
         textView.string = text
+        engine.fold(lines: folded)
         let location = isNew ? 0 : min(caret.location, (text as NSString).length)
         textView.setSelectedRange(NSRange(location: location, length: 0))
         textView.undoManager?.removeAllActions()
@@ -246,7 +273,8 @@ final class EditorCoordinator: NSObject, NSTextViewDelegate {
     }
 
     func textView(_ view: NSTextView, willChangeSelectionFromCharacterRange old: NSRange, toCharacterRange new: NSRange) -> NSRange {
-        engine.replacing ? new : engine.pastSeparator(from: old, to: new)
+        guard !engine.replacing else { return new }
+        return engine.pastSeparator(from: old, to: engine.outsideFolds(from: old, to: new, byKey: NSApp.currentEvent?.type == .keyDown))
     }
 
     func textViewDidChangeSelection(_ notification: Notification) {

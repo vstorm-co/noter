@@ -7,7 +7,7 @@ import UniformTypeIdentifiers
 @Observable
 final class AppModel: NotesModel, MeetingModel {
     enum Place: Hashable { case all, today, calendar, graph, folder(String), tag(String), board(String), trash, settings }
-    enum Panel: Equatable { case history, terminal, changes, sync, devices }
+    enum Panel: Equatable { case outline, history, terminal, changes, sync, devices }
 
     private(set) var git: GitStatus?
     private(set) var syncing = false
@@ -18,10 +18,14 @@ final class AppModel: NotesModel, MeetingModel {
     var place = Place.all {
         didSet {
             if case .board(let path) = place { Task { await openBoard(path) } } else { noteBeside = false }
-            growsFrom = nil
+            (growsFrom, selection) = (nil, [])
             if place == .graph { graphAround = nil }
         }
     }
+    /// Notes chosen in the list, when there is more than the open one.
+    private(set) var selection: Set<String> = []
+    /// Where a range of notes starts.
+    @ObservationIgnored private var anchor: String?
     /// The open note is shown next to the board.
     var noteBeside = false
     /// Where on the window the note beside grew from, and where it goes back to.
@@ -30,7 +34,13 @@ final class AppModel: NotesModel, MeetingModel {
     var graphAround: String?
     var panel: Panel?
     /// Versions belong to a note or a board. The panel waits while the screen shows something else, such as a file or Today.
-    var shownPanel: Panel? { panel == .history && !showsVersions ? nil : panel }
+    var shownPanel: Panel? { panel == .history && !showsVersions || panel == .outline && !showsNote ? nil : panel }
+    var showsNote: Bool {
+        switch place {
+        case .today, .calendar, .trash, .settings, .graph, .board: false
+        case .all, .folder, .tag: document != nil && openFile == nil
+        }
+    }
     var showsVersions: Bool {
         switch place {
         case .today, .calendar, .trash, .settings: false
@@ -134,6 +144,43 @@ final class AppModel: NotesModel, MeetingModel {
         case .folder(let folder): notes.filter { !$0.board && $0.path.hasPrefix(folder + "/") }
         case .tag(let tag): notes.filter { !$0.board && $0.has(tag: tag) }
         }
+    }
+
+    // MARK: Several notes
+
+    var selectedNotes: [String] { visibleNotes.map(\.path).filter(selection.contains) }
+
+    /// A click in the list: on its own it opens the note, with ⌘ it adds or removes it, with ⇧ it takes all up to it.
+    func choose(_ path: String, adding: Bool, range: Bool) async {
+        guard adding || range else {
+            (selection, anchor) = ([], path)
+            return await show(path)
+        }
+        let all = visibleNotes.map(\.path)
+        let start = anchor.flatMap { all.contains($0) ? $0 : nil } ?? document?.path
+        var chosen = selection
+        if chosen.isEmpty, let open = document?.path, all.contains(open) { chosen = [open] }
+        if range, let start, let from = all.firstIndex(of: start), let to = all.firstIndex(of: path) {
+            chosen = Set(all[min(from, to)...max(from, to)])
+            anchor = start
+        } else {
+            if chosen.remove(path) == nil { chosen.insert(path) }
+            anchor = path
+        }
+        // One note is not a selection, only the note itself.
+        selection = chosen.count > 1 ? chosen : []
+    }
+
+    func endSelection() { selection = [] }
+
+    /// What an action from the menu of this note is about.
+    func targets(of path: String) -> [String] { selection.contains(path) ? selectedNotes : [path] }
+
+    func copyAddress(of path: String) async {
+        guard let address = await address(of: path) else { return }
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(address, forType: .string)
+        message = tr("The link is copied. It opens this note from any app on this Mac.")
     }
 
     override func present(_ path: String) async {
@@ -246,7 +293,8 @@ final class AppModel: NotesModel, MeetingModel {
     func open(_ target: LinkTarget, from source: String? = nil) async {
         guard let from = source ?? document?.path, let vault else { return }
         if !target.wiki, let url = URL(string: target.name), let scheme = url.scheme {
-            // A note may come from anyone, so it can only open web pages and mail.
+            // A note may come from anyone, so it can only open web pages, mail and other notes.
+            if scheme.lowercased() == "noter" { return await open(address: target.name) }
             if ["http", "https", "mailto"].contains(scheme.lowercased()) { NSWorkspace.shared.open(url) }
             return
         }

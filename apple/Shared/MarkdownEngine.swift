@@ -51,6 +51,7 @@ final class MarkdownEngine: NSObject, @preconcurrency NSLayoutManagerDelegate, @
         layout.spoken = nil
         fading?.cancel()
         layout.fresh = ([], 0)
+        layout.folds = []
     }
 
     // MARK: Writing of others
@@ -146,6 +147,7 @@ final class MarkdownEngine: NSObject, @preconcurrency NSLayoutManagerDelegate, @
         // The marked lines have moved.
         if !layout.fresh.lines.isEmpty { layout.fresh = ([], 0) }
         let text = storage.mutableString
+        defer { moveFolds(edited: range, delta: delta) }
         guard text.length > 0 else { return }
         if let moved = renumbered() { return moved.forEach { style.apply(to: storage, in: $0) } }
         // Blocks and headings also depend on the line before and after them.
@@ -279,6 +281,9 @@ final class MarkdownEngine: NSObject, @preconcurrency NSLayoutManagerDelegate, @
                 result[i] = startsLine(at) ? .controlCharacter : .null
                 changed = true
             }
+        }
+        for fold in layout.folds where fold.location <= characterIndexes[range.length - 1] && NSMaxRange(fold) > characterIndexes[0] {
+            for i in 0..<range.length where NSLocationInRange(characterIndexes[i], fold) { (result[i], changed) = (.null, true) }
         }
         guard changed else { return 0 }
         manager.setGlyphs(glyphs, properties: result, characterIndexes: characterIndexes, font: font, forGlyphRange: range)

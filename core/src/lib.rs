@@ -2,6 +2,7 @@
 
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
+mod address;
 mod board;
 mod error;
 mod git;
@@ -580,6 +581,30 @@ impl Noter {
         let old = self.vault.read(&path)?;
         let new = property::edit(&old, &edit)?;
         if new == old { Ok(()) } else { self.replace(&mut state, &path, &old, &new, VersionReason::Edit) }
+    }
+
+    /// Adds a tag to the properties of a note, or takes it away. Returns whether the note changed: a tag that is already
+    /// there, also in the text, is not written again.
+    pub fn set_tag(&self, path: String, tag: String, on: bool) -> Result<bool> {
+        let mut state = self.lock();
+        let old = self.vault.read(&path)?;
+        let new = property::with_tag(&old, &tag, on)?;
+        if new == old {
+            return Ok(false);
+        }
+        self.replace(&mut state, &path, &old, &new, VersionReason::Edit)?;
+        Ok(true)
+    }
+
+    /// The address that opens this note from another app.
+    pub fn note_address(&self, path: String) -> String {
+        address::of(&path)
+    }
+
+    /// The note that an address from another app means. Nothing outside of the notes can be reached this way.
+    pub fn note_at(&self, address: String) -> Result<Option<String>> {
+        let notes = self.notes()?;
+        Ok(address::find(&address, notes.iter().map(|n| n.path.as_str())).map(str::to_owned))
     }
 
     /// Properties to offer while writing them.

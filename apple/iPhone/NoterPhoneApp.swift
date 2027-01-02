@@ -43,7 +43,7 @@ struct RootView: View {
         .preferredColorScheme(Preference.colorScheme(appearance))
         .quickLookPreview($model.preview)
         .task { await model.prepare() }
-        .onOpenURL { if $0 == TodayLink.url { model.tab = .today } }
+        .onOpenURL { url in if url == TodayLink.url { model.tab = .today } else { Task { await model.open(address: url.absoluteString) } } }
         .onChange(of: scenePhase) { _, phase in
             switch phase {
             case .background: Task { await model.pause() }
@@ -71,6 +71,10 @@ struct MainTabs: View {
         .animation(.smooth(duration: 0.25), value: model.message)
     }
 
+    /// Keeps a message off the button for a new note.
+    private let aboveNewNote: CGFloat = 76
+    private var undo: (name: String, run: () -> Void)? { model.undo == nil ? nil : (name: tr("Undo"), run: { model.takeBack() }) }
+
     private func stack(_ screens: Binding<[PhoneModel.Screen]>, @ViewBuilder root: () -> some View) -> some View {
         NavigationStack(path: screens) {
             root().navigationDestination(for: PhoneModel.Screen.self) { screen in
@@ -87,7 +91,7 @@ struct MainTabs: View {
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             VStack(spacing: 0) {
-                if let message = model.message { Notice(text: message) { model.message = nil } }
+                if let message = model.message { Notice(text: message, action: undo) { model.message = nil }.padding(.bottom, aboveNewNote) }
                 RecordingBar(model: model)
             }
         }

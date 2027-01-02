@@ -61,6 +61,25 @@ test.describe("notes", () => {
     await expect(editor(page)).toContainText("wholemeal");
   });
 
+  test("keeps a name that is written in the same moment as the note opens", async ({ app: { page, notes } }) => {
+    await show(page, "Bread");
+    // A slow computer draws the note late. What is typed before that must stay.
+    await page.evaluate(() => {
+      new MutationObserver((_, watching) => {
+        const field = document.querySelector<HTMLTextAreaElement>("textarea.title");
+        if (!field || field.value !== "Places to see") return;
+        watching.disconnect();
+        field.value = "Places";
+        field.dispatchEvent(new Event("input", { bubbles: true }));
+      }).observe(document.body, { childList: true, subtree: true });
+    });
+    await page.locator(".note-row", { has: page.locator("strong", { hasText: "Places to see" }) }).click();
+    await page.waitForTimeout(300);
+    await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue("Places");
+    await page.getByRole("textbox", { name: "Title" }).press("Enter");
+    await expect.poll(() => notes.has("Places.md")).toBe(true);
+  });
+
   test("creates, renames with links, moves, deletes and restores", async ({ app: { page, notes } }) => {
     await page.getByRole("button", { name: /^New note/ }).click();
     await expect(page.getByRole("textbox", { name: "Title" })).toHaveValue("Untitled");

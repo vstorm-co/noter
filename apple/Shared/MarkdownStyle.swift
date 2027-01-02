@@ -21,6 +21,8 @@ nonisolated extension NSAttributedString.Key {
     /// A short background behind inline code and highlights.
     static let pill = Self("noter.pill")
     static let rule = Self("noter.rule")
+    /// The level of a heading, on its whole line.
+    static let heading = Self("noter.heading")
     /// A `FieldLabel` shown instead of a task's date or repeat rule while the caret is elsewhere.
     static let date = Self("noter.date")
     /// The language of the code, empty when none is named. Set on lines after which the block is open, so an edit does not
@@ -278,7 +280,7 @@ struct MarkdownStyle {
                 // At the end of the note the next line is about to be written, and should not move then.
                 let isApart = !next.isEmpty && next.allSatisfy(\.isWhitespace)
                 storage.addAttributes([
-                    .font: look.heading(size), .kern: look.style.face == .mono ? 0 : -0.01 * size * look.scale,
+                    .heading: level, .font: look.heading(size), .kern: look.style.face == .mono ? 0 : -0.01 * size * look.scale,
                     .paragraphStyle: look.paragraph(height: look.line((level == 1 ? 30 : 24) * look.style.headings), before: Self.gap * look.style.paragraphs, after: isApart ? 0 : 7),
                 ], range: line)
                 hide(found.range)

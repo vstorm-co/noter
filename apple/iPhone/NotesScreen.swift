@@ -99,13 +99,48 @@ struct NoteList: View {
     let model: PhoneModel
     let title: String
     let notes: [NoteSummary]
+    /// Nil when notes are not being chosen.
+    @State private var chosen: Set<String>?
+    @State private var tagging = false
+    @State private var tag = ""
 
     var body: some View {
         List {
-            ForEach(notes, id: \.path) { NoteRow(model: model, note: $0) }
+            ForEach(notes, id: \.path) { note in
+                NoteRow(model: model, note: note, chosen: chosen?.contains(note.path)) { if chosen?.remove(note.path) == nil { chosen?.insert(note.path) } }
+            }
             if notes.isEmpty { EmptyPlace(symbol: "doc.text", title: tr("No notes here yet.")).listRow().listRowSeparator(.hidden) }
         }
-        .pageList().navigationTitle(title).refreshable { await model.refresh() }.newNoteButton(model)
+        .pageList().navigationTitle(chosen.map { tr("Chosen notes: \($0.count)") } ?? title).refreshable { await model.refresh() }.newNoteButton(model, isShown: chosen == nil)
+        .toolbar {
+            if !notes.isEmpty {
+                ToolbarItem(placement: .topBarTrailing) { Button(chosen == nil ? tr("Choose") : tr("Cancel")) { withAnimation(.smooth(duration: 0.24)) { chosen = chosen == nil ? [] : nil } } }
+            }
+            if let chosen {
+                ToolbarItemGroup(placement: .bottomBar) {
+                    Menu(tr("Move to"), systemImage: "folder") {
+                        Button(tr("Main folder")) { act { await model.move($0, to: "") } }
+                        ForEach(model.folders, id: \.self) { folder in Button(folder) { act { await model.move($0, to: folder) } } }
+                    }
+                    .disabled(chosen.isEmpty)
+                    Button(tr("Add a tag"), systemImage: "tag") { tag = ""; tagging = true }.disabled(chosen.isEmpty)
+                    Spacer()
+                    Button(tr("Move to Trash"), systemImage: "trash") { act { await model.delete($0) } }.disabled(chosen.isEmpty)
+                }
+            }
+        }
+        .toolbar(chosen == nil ? .automatic : .hidden, for: .tabBar)
+        .alert(tr("Add a tag"), isPresented: $tagging) {
+            TextField(tr("Name"), text: $tag).textInputAutocapitalization(.never)
+            Button(tr("Cancel"), role: .cancel) {}
+            Button(tr("Add")) { let tag = tag.trimmingCharacters(in: CharacterSet(charactersIn: "# ")); if !tag.isEmpty { act { await model.tag($0, with: tag) } } }
+        }
+    }
+
+    private func act(_ work: @escaping ([String]) async -> Void) {
+        let paths = notes.map(\.path).filter { chosen?.contains($0) == true }
+        withAnimation(.smooth(duration: 0.24)) { chosen = nil }
+        Task { await work(paths) }
     }
 }
 
@@ -173,13 +208,13 @@ private struct TrashedNote: View {
 
 extension View {
     /// Within reach of the thumb on every list of notes.
-    func newNoteButton(_ model: PhoneModel) -> some View {
+    func newNoteButton(_ model: PhoneModel, isShown: Bool = true) -> some View {
         overlay(alignment: .bottomTrailing) {
             Button { Task { await model.create() } } label: {
                 Image(systemName: "square.and.pencil").font(.title3.weight(.medium)).frame(width: 56, height: 56).contentShape(Circle())
             }
             .buttonStyle(.plain).foregroundStyle(Color(\.accent)).glass(in: Circle()).padding(.trailing, 20).padding(.bottom, 16)
-            .accessibilityLabel(tr("New Note"))
+            .accessibilityLabel(tr("New Note")).opacity(isShown ? 1 : 0).disabled(!isShown)
         }
         .contentMargins(.bottom, 88, for: .scrollContent)
     }

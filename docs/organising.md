@@ -9,6 +9,15 @@ Folders in the sidebar are folders on disk. Move a note from its **More** menu; 
 Right-click a note and choose **Pin to top** to keep it first in lists; on iPhone, swipe it to the right. Noter writes
 `pinned: true` in the properties of the note, so it is pinned on every device.
 
+## Several notes at once
+
+On the Mac, hold ⌘ and click notes in the list, or hold ⇧ to take all notes up to the one you click. The bar below the list moves them,
+gives them a tag or puts them in the Trash, and they can be dragged to a folder together. On iPhone, open **All Notes**, a folder or a
+tag and tap **Choose**.
+
+The message afterwards has **Undo**, which takes the whole action back. Links to moved notes are corrected both ways. A note that could
+not be moved, for example because the folder already has one with its name, stays where it was, and the message names it.
+
 ## Tags
 
 Write `#work` or `#work/plan` in the text, or `tags:` in the properties. Both end up in one list in the sidebar.
@@ -21,6 +30,14 @@ Renaming a note updates the links to it.
 
 **Similar notes** below them are about the same things but not linked yet. The button next to one inserts a link at the cursor.
 Noter compares rare words on this device, without a language model. Turn the list off in Settings › Editor.
+
+### From other apps
+
+**Copy link to note** in the menu of a note gives an address such as `noter://note/Work/Plan.md`. Paste it in a calendar, a task or a
+mail, and it opens the note in Noter. The same address works on the Mac and on iPhone when both have the note.
+
+Such a link only opens notes of the folder that is open in Noter; it cannot change or delete anything. It still works after you move the
+note, as long as no other note has the same name. After you rename the note, copy the link again.
 
 ## Search
 

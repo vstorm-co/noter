@@ -44,6 +44,17 @@ its cell. In such a wide table the row with the caret shows its Markdown while y
 
 In the file a table stays plain Markdown. Tables longer than 400 rows are shown as text, so that writing stays fast.
 
+## Outline and folding
+
+**Outline** (⇧⌘O) lists the headings of the note next to it and marks the one you are reading. Click a heading to go there. On iPhone
+it is in the **…** menu of the note.
+
+To fold a section, move the pointer to its heading and click the arrow on the left; on iPhone, touch the arrow on the right. The dots
+after a heading show that something is hidden there. ⌥⌘[ folds the section with the caret, and ⌥⌘] unfolds everything.
+
+Folding only changes what you see, not the file. When you delete at the edge of hidden text, or find a word in it, the section opens
+first. A note that you open again starts unfolded.
+
 ## Tasks and dates
 
 Click a checkbox to complete a task. Add a due date with `/today`, or write it as `📅 2026-12-30`, with an optional
@@ -79,6 +90,8 @@ Below each note Noter shows the number of words and the time of reading. On iPho
 | ⌘S | Save now |
 | ⌘B, ⌘I | Bold, italic |
 | ⌘L | Checkbox |
+| ⇧⌘O | Outline |
+| ⌥⌘[, ⌥⌘] | Fold or unfold the section, unfold all |
 | ⇧⌘H | Version history |
 | ⇧⌘T | Terminal |
 | ⇧⌘S | Sync with Git |

@@ -1,6 +1,7 @@
 import AppKit
 
 final class MarkdownTextView: CaretTextView {
+    let engine: MarkdownEngine
     var onOpen: (LinkTarget) -> Void = { _ in }
     var onAttach: (_ name: String, _ data: Data) -> Void = { _, _ in }
     var onFiles: ([URL]) -> Void = { _ in }
@@ -8,8 +9,14 @@ final class MarkdownTextView: CaretTextView {
     var onPromised: ([URL]) async -> Void = { _ in }
     var onRecord: () -> Void = {}
     var completions: (String) -> [String] = { _ in [] }
-    var target: (Int) -> LinkTarget? = { _ in nil }
     var onFocus: () -> Void = {}
+
+    init(engine: MarkdownEngine) {
+        self.engine = engine
+        super.init(frame: .zero, textContainer: engine.container)
+    }
+
+    @available(*, unavailable) required init?(coder: NSCoder) { nil }
 
     override func becomeFirstResponder() -> Bool {
         defer {
@@ -28,6 +35,7 @@ final class MarkdownTextView: CaretTextView {
 
     override func draw(_ dirty: NSRect) {
         layout?.drawMarks(at: textContainerOrigin, margin: 10)
+        drawFolds(in: dirty)
         super.draw(dirty)
     }
 
@@ -224,6 +232,7 @@ final class MarkdownTextView: CaretTextView {
 
     /// Keys, dictation and Voice Control all pass through here.
     override func shouldChangeText(in range: NSRange, replacementString text: String?) -> Bool {
+        if let text, !engine.allowsEdit(of: range, with: text) { return false }
         slashTyped = text == "/"
         return super.shouldChangeText(in: range, replacementString: text)
     }
@@ -310,16 +319,101 @@ final class MarkdownTextView: CaretTextView {
         setSelectedRange(NSRange(location: caret.location + shift, length: caret.length))
     }
 
+    // MARK: Folding
+
+    /// The heading under the pointer, which shows its arrow.
+    private var pointed: Int? { didSet { if pointed != oldValue { needsDisplay = true } } }
+
+    private func drawFolds(in dirty: NSRect) {
+        guard let layout, let container = textContainer, let storage = textStorage, storage.length > 0 else { return }
+        let glyphs = layout.glyphRange(forBoundingRect: dirty.offsetBy(dx: -textContainerOrigin.x, dy: -textContainerOrigin.y), in: container)
+        let visible = layout.characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
+        // A folded heading keeps its arrow.
+        var arrows = layout.folds.filter { $0.location > 0 && NSLocationInRange($0.location - 1, visible) }.map { characters.lineRange(for: NSRange(location: $0.location, length: 0)).location }
+        if let pointed, pointed < storage.length, !arrows.contains(pointed), engine.section(at: pointed) != nil { arrows.append(pointed) }
+        layout.drawFolds(in: visible, at: textContainerOrigin, arrows: arrows)
+    }
+
+    /// The heading of the section with the caret.
+    var sectionStart: Int {
+        let caret = selectedRange().location
+        return engine.headings().last { $0.id <= caret }?.id ?? 0
+    }
+
+    /// Puts the caret after a heading and brings it to the top of the window.
+    func show(_ heading: Heading) {
+        guard let layout, let container = textContainer, let column = superview, let clip = enclosingScrollView?.contentView, heading.id < characters.length else { return }
+        engine.reveal(heading.id)
+        let line = characters.lineRange(for: NSRange(location: heading.id, length: 0))
+        window?.makeFirstResponder(self)
+        setSelectedRange(NSRange(location: NSMaxRange(line) - (characters.character(at: NSMaxRange(line) - 1) == 10 ? 1 : 0), length: 0))
+        layout.ensureLayout(forCharacterRange: NSRange(location: 0, length: NSMaxRange(line)))
+        column.layoutSubtreeIfNeeded()
+        let area = layout.boundingRect(forGlyphRange: layout.glyphRange(forCharacterRange: line, actualCharacterRange: nil), in: container)
+        let top = convert(NSPoint(x: 0, y: area.minY + textContainerOrigin.y), to: column).y - 64
+        let place = NSPoint(x: 0, y: min(max(top, 0), max(column.frame.height - clip.bounds.height, 0)))
+        NSAnimationContext.runAnimationGroup { context in
+            context.duration = NSWorkspace.shared.accessibilityDisplayShouldReduceMotion ? 0 : 0.28
+            context.timingFunction = CAMediaTimingFunction(name: .easeInEaseOut)
+            clip.animator().setBoundsOrigin(place)
+        }
+        enclosingScrollView?.reflectScrolledClipView(clip)
+    }
+
+    /// The line under the pointer, when it is a heading.
+    private func heading(at event: NSEvent) -> Int? {
+        guard let layout, let container = textContainer, let storage = textStorage, storage.length > 0 else { return nil }
+        let point = convert(event.locationInWindow, from: nil)
+        let place = NSPoint(x: max(point.x - textContainerOrigin.x, 0), y: point.y - textContainerOrigin.y)
+        let glyph = layout.glyphIndex(for: place, in: container)
+        let line = layout.lineFragmentRect(forGlyphAt: glyph, effectiveRange: nil)
+        let index = layout.characterIndexForGlyph(at: glyph)
+        guard place.y >= line.minY, place.y <= line.maxY, index < storage.length, storage.attribute(.heading, at: index, effectiveRange: nil) != nil else { return nil }
+        return characters.lineRange(for: NSRange(location: index, length: 0)).location
+    }
+
+    /// The heading whose arrow or dots are under the pointer.
+    private func foldSign(at event: NSEvent) -> Int? {
+        guard let layout, let heading = heading(at: event) else { return nil }
+        let fold = engine.fold(behind: heading)
+        guard fold != nil || engine.section(at: heading) != nil else { return nil }
+        let point = convert(event.locationInWindow, from: nil)
+        let place = NSPoint(x: point.x - textContainerOrigin.x, y: point.y - textContainerOrigin.y)
+        return ([layout.arrowRect(at: heading)] + (fold.map { [layout.dotsRect(of: $0)] } ?? [])).contains { $0.insetBy(dx: -2, dy: -3).contains(place) } ? heading : nil
+    }
+
+    private var pointer: NSTrackingArea?
+
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        guard pointer == nil else { return }
+        let area = NSTrackingArea(rect: .zero, options: [.mouseMoved, .mouseEnteredAndExited, .activeInKeyWindow, .inVisibleRect], owner: self)
+        addTrackingArea(area)
+        pointer = area
+    }
+
+    override func mouseMoved(with event: NSEvent) {
+        super.mouseMoved(with: event)
+        pointed = heading(at: event)
+        if pointed != nil, foldSign(at: event) != nil { NSCursor.pointingHand.set() }
+    }
+
+    override func mouseExited(with event: NSEvent) {
+        super.mouseExited(with: event)
+        pointed = nil
+    }
+
     // MARK: Mouse
 
     override func mouseDown(with event: NSEvent) {
+        if let heading = foldSign(at: event) { return engine.toggleFold(at: heading) }
         if event.clickCount == 1, !event.modifierFlags.contains(.shift), openRow(at: event) { return }
         if event.clickCount == 1, let hit = character(at: event) {
             if let widget = (textStorage?.attribute(.widget, at: hit, effectiveRange: nil) as? Int).flatMap(Widget.init),
                widget != .bullet, layout?.revealedWidget?.contains(hit) != true {
                 return toggleCheckbox(inLineAt: hit)
             }
-            if let target = target(hit),
+            if let target = engine.target(at: hit),
                event.modifierFlags.contains(.command) || !paragraphHasCaret(hit) {
                 return onOpen(target)
             }

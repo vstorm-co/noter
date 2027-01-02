@@ -288,6 +288,42 @@ pub fn edit(text: &str, edit: &PropertyEdit) -> Result<String> {
     if same { Ok(new) } else { Err(NoterError::InvalidEdit) }
 }
 
+/// The note with or without a tag in its properties. Words of the tag are joined, because a space would end it.
+pub fn with_tag(text: &str, tag: &str, on: bool) -> Result<String> {
+    let tag = tag.trim().trim_start_matches('#').split_whitespace().collect::<Vec<_>>().join("-");
+    if tag.contains(',') || !parse::is_tag(&tag) {
+        return Err(NoterError::InvalidEdit);
+    }
+    let same = |other: &str| fold(other.trim_start_matches('#')) == fold(&tag);
+    if on && parse::parse(text).tags.iter().any(|t| same(t)) {
+        return Ok(text.to_owned());
+    }
+    let properties = read(text).properties;
+    let held = properties.iter().find(|p| p.standard.as_deref() == Some(TAGS));
+    let name = held.map_or(TAGS, |p| &p.name).to_owned();
+    // Some notes have them in one line of text, without brackets.
+    let mut values: Vec<String> = match held {
+        Some(p) if p.kind == PropertyKind::List => p.values.clone(),
+        Some(p) => {
+            p.values.iter().flat_map(|v| v.split([',', ' '])).filter(|v| !v.is_empty()).map(str::to_owned).collect()
+        }
+        None => Vec::new(),
+    };
+    if on {
+        values.push(tag);
+    } else {
+        let before = values.len();
+        values.retain(|v| !same(v));
+        if values.len() == before {
+            return Ok(text.to_owned());
+        }
+    }
+    edit(
+        text,
+        &if values.is_empty() { PropertyEdit::Remove { name } } else { PropertyEdit::Set { name, values, list: true } },
+    )
+}
+
 /// Whether the note stays at the top of lists.
 pub fn is_pinned(properties: &[Property]) -> bool {
     let pinned = properties.iter().find(|p| p.name == PINNED);

@@ -10,13 +10,28 @@ nonisolated final class MarkdownLayoutManager: NSLayoutManager {
     var spoken: NSRange?
     /// Lines that another program just wrote, and how strongly they are tinted.
     var fresh: (lines: [NSRange], strength: CGFloat) = ([], 0)
+    /// Characters of folded sections, in order. They take no room and nothing is drawn for them.
+    var folds: [NSRange] = []
     /// How much larger than standard the text is.
     var scale: CGFloat = 1
+
+    /// What is drawn for an attribute, without the parts that are folded.
+    func enumerate(_ name: NSAttributedString.Key, in characters: NSRange, _ draw: (Any?, NSRange) -> Void) {
+        textStorage?.enumerateAttribute(name, in: characters) { value, part, _ in
+            if value != nil, fold(around: part.location) == nil { draw(value, part) }
+        }
+    }
+
+    /// A section folded at the very end of a note would leave an empty line behind.
+    override func setExtraLineFragmentRect(_ rect: CGRect, usedRect used: CGRect, textContainer container: NSTextContainer) {
+        let isFolded = folds.last.map { NSMaxRange($0) == textStorage?.length } ?? false
+        super.setExtraLineFragmentRect(isFolded ? CGRect(x: rect.minX, y: rect.minY, width: rect.width, height: 0) : rect, usedRect: isFolded ? CGRect(x: used.minX, y: used.minY, width: 0, height: 0) : used, textContainer: container)
+    }
 
     override func drawBackground(forGlyphRange glyphs: NSRange, at origin: CGPoint) {
         guard let storage = textStorage, let container = textContainers.first else { return }
         let characters = characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
-        storage.enumerateAttribute(.block, in: characters) { value, part, _ in
+        enumerate(.block, in: characters) { value, part in
             guard value != nil else { return }
             var run = NSRange()
             storage.attribute(.block, at: part.location, longestEffectiveRange: &run, in: NSRange(location: 0, length: storage.length))
@@ -26,8 +41,9 @@ nonisolated final class MarkdownLayoutManager: NSLayoutManager {
         }
         #if os(iOS)
         drawMarks(at: origin, margin: 0)
+        drawFolds(in: characters, at: origin, arrows: arrows(in: characters))
         #endif
-        storage.enumerateAttribute(.pill, in: characters) { value, part, _ in
+        enumerate(.pill, in: characters) { value, part in
             guard let color = value as? PlatformColor else { return }
             let run = glyphRange(forCharacterRange: part, actualCharacterRange: nil)
             color.setFill()
@@ -40,13 +56,13 @@ nonisolated final class MarkdownLayoutManager: NSLayoutManager {
         }
         drawTables(in: characters, at: origin)
         super.drawBackground(forGlyphRange: glyphs, at: origin)
-        storage.enumerateAttribute(.rule, in: characters) { value, part, _ in
+        enumerate(.rule, in: characters) { value, part in
             guard value != nil, active.location == NSNotFound || !active.contains(part.location) else { return }
             let line = lineFragmentRect(forGlyphAt: glyphIndexForCharacter(at: part.location), effectiveRange: nil)
             Theme.ring.withAlphaComponent(0.5).setFill()
             PlatformPath(rect: CGRect(x: origin.x, y: origin.y + line.midY.rounded(), width: container.size.width, height: 1)).fill()
         }
-        storage.enumerateAttribute(.picture, in: characters) { value, range, _ in
+        enumerate(.picture, in: characters) { value, range in
             guard let image = value as? PlatformImage else { return }
             let last = glyphIndexForCharacter(at: NSMaxRange(range) - 1)
             let used = lineFragmentUsedRect(forGlyphAt: last, effectiveRange: nil)
@@ -78,13 +94,12 @@ nonisolated final class MarkdownLayoutManager: NSLayoutManager {
 
     override func drawGlyphs(forGlyphRange glyphs: NSRange, at origin: CGPoint) {
         super.drawGlyphs(forGlyphRange: glyphs, at: origin)
-        guard let storage = textStorage else { return }
         let characters = characterRange(forGlyphRange: glyphs, actualGlyphRange: nil)
-        storage.enumerateAttribute(.widget, in: characters) { value, range, _ in
+        enumerate(.widget, in: characters) { value, range in
             guard let kind = (value as? Int).flatMap(Widget.init), revealedWidget?.location != range.location else { return }
             draw(kind, in: widgetRect(at: range.location).offsetBy(dx: origin.x, dy: origin.y))
         }
-        storage.enumerateAttribute(.date, in: characters) { value, range, _ in
+        enumerate(.date, in: characters) { value, range in
             guard let label = value as? FieldLabel, active.location == NSNotFound || !active.contains(range.location) else { return }
             draw(label, at: range.location, origin: origin)
         }
@@ -184,7 +199,7 @@ nonisolated extension PlatformPath {
     #endif
 }
 
-nonisolated private extension PlatformImage {
+nonisolated extension PlatformImage {
     static func symbol(_ name: String, size: CGFloat, color: PlatformColor) -> PlatformImage? {
         #if os(macOS)
         let look = PlatformImage.SymbolConfiguration(pointSize: size, weight: .medium).applying(.init(paletteColors: [color]))

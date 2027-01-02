@@ -110,6 +110,7 @@ struct MainView: View {
         if let message = model.message {
             HStack(spacing: 10) {
                 Text(message).font(.system(size: 13)).lineLimit(3).textSelection(.enabled)
+                if model.undo != nil { Button(tr("Undo"), action: model.takeBack).buttonStyle(.press).font(.system(size: 13, weight: .semibold)).foregroundStyle(Color(\.accent)) }
                 IconButton(symbol: "xmark", label: tr("Close message")) { model.message = nil }
             }
             .padding(.leading, 18).padding(.trailing, 6).padding(.vertical, 5)
@@ -447,6 +448,10 @@ private struct NoteList: View {
             }
         }
         .frame(maxWidth: .infinity)
+        .overlay(alignment: .bottom) {
+            if !model.selection.isEmpty { SelectionBar(model: model).padding(.bottom, 14).transition(reduceMotion ? .opacity : .move(edge: .bottom).combined(with: .opacity)) }
+        }
+        .animation(.smooth(duration: 0.24), value: model.selection.isEmpty)
         .takesFiles(model, into: model.currentFolder)
         .background(PaneBackground(color: \.content, from: .window))
     }
@@ -460,8 +465,11 @@ private struct NoteList: View {
     }
 
     private func row(_ note: NoteSummary) -> some View {
-        let selected = model.document?.path == note.path
-        return Button { Task { await model.show(note.path) } } label: {
+        let selected = model.selection.isEmpty ? model.document?.path == note.path : model.selection.contains(note.path)
+        return Button {
+            let keys = NSEvent.modifierFlags
+            Task { await model.choose(note.path, adding: keys.contains(.command), range: keys.contains(.shift)) }
+        } label: {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text(note.title).font(.system(size: 14, weight: .semibold)).lineLimit(1)
@@ -484,20 +492,104 @@ private struct NoteList: View {
         .buttonStyle(.press)
         .disabled(!note.readable)
         .accessibilityAddTraits(selected ? .isSelected : [])
-        .draggable(note.path)
-        .contextMenu {
+        .draggable(model.targets(of: note.path).joined(separator: "\n"))
+        .contextMenu { if model.selection.contains(note.path) { several } else { actions(of: note) } }
+    }
+
+    @ViewBuilder private var several: some View {
+        MoveItems(model: model, paths: model.selectedNotes)
+        Divider()
+        Button(tr("Move to Trash")) { let paths = model.selectedNotes; model.endSelection(); Task { await model.delete(paths) } }
+    }
+
+    private func actions(of note: NoteSummary) -> some View {
+        Group {
             Button(note.pinned ? tr("Unpin") : tr("Pin to top")) { Task { await model.pin(note) } }
-            Menu(tr("Move to")) {
-                Button(tr("Main folder")) { Task { await model.move(note.path, to: "") } }
-                ForEach(model.folders, id: \.self) { folder in Button(folder) { Task { await model.move(note.path, to: folder) } } }
-            }
+            MoveItems(model: model, paths: [note.path])
             ExportMenu(model: model, path: note.path)
+            Button(tr("Copy link to note")) { Task { await model.copyAddress(of: note.path) } }
             Button(tr("Show in Finder")) {
                 if let vault = model.vault { NSWorkspace.shared.activateFileViewerSelecting([vault.appending(path: note.path)]) }
             }
             Divider()
             Button(tr("Move to Trash")) { Task { await model.delete(note.path) } }
         }
+    }
+}
+
+private struct MoveItems: View {
+    let model: AppModel
+    let paths: [String]
+    var isIcon = false
+
+    var body: some View {
+        Menu {
+            Button(tr("Main folder")) { move(to: "") }
+            ForEach(model.folders, id: \.self) { folder in Button(folder) { move(to: folder) } }
+        } label: {
+            if isIcon { Image(systemName: "folder").font(.system(size: 14.5)).frame(width: 34, height: 34) } else { Text(tr("Move to")) }
+        }
+    }
+
+    private func move(to folder: String) {
+        model.endSelection()
+        Task { await model.move(paths, to: folder) }
+    }
+}
+
+/// What can be done with the chosen notes.
+private struct SelectionBar: View {
+    let model: AppModel
+    @State private var tagging = false
+
+    var body: some View {
+        HStack(spacing: 0) {
+            Text("\(model.selectedNotes.count)").font(.system(size: 13, weight: .semibold)).monospacedDigit().padding(.leading, 12).padding(.trailing, 4)
+                .contentTransition(.numericText()).accessibilityLabel(tr("Chosen notes: \(model.selectedNotes.count)"))
+            MoveItems(model: model, paths: model.selectedNotes, isIcon: true)
+                .menuStyle(.button).buttonStyle(.icon).menuIndicator(.hidden).fixedSize().accessibilityLabel(tr("Move to"))
+            IconButton(symbol: "tag", label: tr("Add a tag")) { tagging = true }
+                .popover(isPresented: $tagging, arrowEdge: .top) {
+                    TagField(known: model.tags.map(\.tag)) { tag in
+                        tagging = false
+                        let paths = model.selectedNotes
+                        model.endSelection()
+                        Task { await model.tag(paths, with: tag) }
+                    }
+                }
+            IconButton(symbol: "trash", label: tr("Move to Trash")) {
+                let paths = model.selectedNotes
+                model.endSelection()
+                Task { await model.delete(paths) }
+            }
+            IconButton(symbol: "xmark", label: tr("End selection")) { model.endSelection() }
+        }
+        .padding(3).floating()
+        .onExitCommand { model.endSelection() }
+    }
+}
+
+private struct TagField: View {
+    let known: [String]
+    let onPick: (String) -> Void
+    @State private var text = ""
+    @FocusState private var focused: Bool
+    private var typed: String { text.trimmingCharacters(in: CharacterSet(charactersIn: "# ")) }
+
+    var body: some View {
+        let offered = known.filter { typed.isEmpty || $0.localizedStandardContains(typed) }.prefix(6)
+        VStack(alignment: .leading, spacing: 2) {
+            TextField(tr("Add a tag"), text: $text).textFieldStyle(.plain).font(.system(size: 13.5)).focused($focused)
+                .onSubmit { if !typed.isEmpty { onPick(typed) } }.padding(.horizontal, 10).padding(.vertical, 7)
+            ForEach(offered, id: \.self) { tag in
+                Button { onPick(tag) } label: {
+                    Text("#" + tag).font(.system(size: 13)).lineLimit(1).frame(maxWidth: .infinity, alignment: .leading).padding(.horizontal, 10).padding(.vertical, 5)
+                        .hoverSurface(selected: false).contentShape(Rectangle())
+                }
+                .buttonStyle(.press)
+            }
+        }
+        .padding(8).frame(width: 220).onAppear { focused = true }
     }
 }
 
@@ -592,6 +684,7 @@ private struct NoteView: View {
                     if let path = model.document?.path { Task { await model.record(in: path) } }
                 }
                 .disabled(model.recorder.isActive)
+                if model.showsNote { IconButton(symbol: "list.bullet.indent", label: tr("Outline"), active: model.panel == .outline) { toggle(.outline) } }
                 IconButton(symbol: "clock.arrow.circlepath", label: tr("Version history"), active: model.panel == .history) { toggle(.history) }
                 IconButton(symbol: "terminal", label: "Terminal", active: model.panel == .terminal) {
                     if model.panel == .terminal { model.panel = nil } else { Task { await model.openTerminalPanel() } }
@@ -599,6 +692,7 @@ private struct NoteView: View {
                 Menu {
                     Button(tr("Add property")) { model.addingProperty = true }
                     Button(tr("Show connections")) { model.showConnections() }
+                    if let path = model.document?.path { Button(tr("Copy link to note")) { Task { await model.copyAddress(of: path) } } }
                     Button(tr("Attach Files…")) { model.editor.chooseFiles() }
                     if let path = model.document?.path { ExportMenu(model: model, path: path) }
                     ForEach(model.recordingsToTranscribe, id: \.self) { name in

@@ -24,6 +24,7 @@ struct NoterApp: App {
                     }
                 }
                 .task { await delegate.model.prepare() }
+                .onOpenURL { url in Task { await delegate.model.open(address: url.absoluteString) } }
         }
         .windowStyle(.hiddenTitleBar)
         .defaultSize(width: 1320, height: 860)
@@ -139,6 +140,11 @@ private struct NoterCommands: Commands {
             .keyboardShortcut("s", modifiers: [.command, .control]).disabled(model.vault == nil)
             Button(SidebarPart.calendar.name) { model.place = .calendar }.keyboardShortcut("k", modifiers: [.command, .control]).disabled(model.vault == nil)
             Button(SidebarPart.graph.name) { model.place = .graph }.keyboardShortcut("g", modifiers: [.command, .control]).disabled(model.vault == nil)
+            Button(tr("Outline")) { model.panel = model.panel == .outline ? nil : .outline }
+                .keyboardShortcut("o", modifiers: [.command, .shift]).disabled(!model.showsNote)
+            Button(tr("Fold or unfold the section")) { model.editor.toggleFold() }.keyboardShortcut("[", modifiers: [.command, .option]).disabled(model.document == nil)
+            Button(tr("Fold all sections")) { model.editor.foldAll() }.disabled(model.document == nil)
+            Button(tr("Unfold all sections")) { model.editor.unfoldAll() }.keyboardShortcut("]", modifiers: [.command, .option]).disabled(model.document == nil)
             Button(tr("Version history")) { model.panel = model.panel == .history ? nil : .history }
                 .keyboardShortcut("h", modifiers: [.command, .shift]).disabled(!model.showsVersions)
             Button("Terminal") { Task { await model.openTerminalPanel() } }

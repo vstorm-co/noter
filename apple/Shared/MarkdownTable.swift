@@ -249,7 +249,7 @@ nonisolated extension MarkdownLayoutManager {
 
     func drawTables(in characters: NSRange, at origin: CGPoint) {
         guard let storage = textStorage else { return }
-        storage.enumerateAttribute(.table, in: characters) { value, part, _ in
+        enumerate(.table, in: characters) { value, part in
             guard let row = value as? TableRow else { return }
             let line = storage.mutableString.lineRange(for: NSRange(location: part.location, length: 0))
             let rect = rowRect(of: line, row: row).offsetBy(dx: origin.x, dy: origin.y)
